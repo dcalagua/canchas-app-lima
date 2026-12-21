@@ -67,6 +67,7 @@ ERRORES = {
     "base_no_disponible": "El cobro directo aún no está disponible en este ambiente.",
     "culqi_solo_peru": "Culqi cobra solo en soles: está disponible para clubes en Perú.",
     "sin_canchas": "Primero registra tu cancha: los cobros directos son para clubes con canchas.",
+    "solo_dueno": "Solo el dueño del local puede configurar los cobros.",
     "titular_requerido": "Escribe el nombre del titular (como aparece en el comprobante).",
     "celular_invalido": "El celular debe tener 9 dígitos y empezar con 9.",
     "cuenta_requerida": "Elige el banco y escribe el número de cuenta o el CCI.",
@@ -238,8 +239,8 @@ def tarjeta_comision(est: dict, email: str, iso: str) -> str:
             f"<div class='kpi'><small>Comisiones por pagar</small><b>{_plata(deuda, iso)}</b><small>se paga sola al recargar</small></div>"
             f"<div class='kpi'><small>Tope antes de pausar cobros</small><b>{_plata(tope, iso)}</b></div></div>"
             + aviso
-            + "<div class='acciones' style='margin-top:14px'><a class='btn' href='/mi-billetera#recargar'>Recargar saldo</a>"
-            f"<a class='btn sec' href='{PLAY_URL}' rel='noopener'>O desde la app</a></div></section>")
+            + "<div class='acciones' style='margin-top:14px'><a class='btn cc-rec' href='/mi-billetera#recargar'>Recargar saldo</a></div>"
+            f"<p class='sub cc-app'>También puedes recargar <a href='{PLAY_URL}' rel='noopener'>desde la app</a>.</p></section>")
 
 
 SUB_COBROS = f"El pago de cada reserva llega directo a tu cuenta. {MARCA} cobra solo su comisión por reserva."
@@ -379,9 +380,20 @@ def _bloque_culqi(est: dict) -> str:
     return _panel(titulo, sub, cont, icono="tarjeta", id_="tCulqi")
 
 
+def _solo_dueno(email: str) -> JSONResponse | None:
+    """Los cobros del club los configura SOLO el dueño: Recepción recibe 403
+    aunque llame directo al endpoint."""
+    if datos.canchas_de_dueno(email):
+        return None
+    return _err("solo_dueno" if permisos.es_solo_encargado(email) else "sin_canchas", 403)
+
+
 @router.post("/anfitrion/cobros-club/culqi")
 async def conectar_culqi(request: Request) -> JSONResponse:
     ses, b, malo = await _cuerpo(request)
+    if malo is not None:
+        return malo
+    malo = await run_in_threadpool(_solo_dueno, ses["email"])
     if malo is not None:
         return malo
     status, r = await run_in_threadpool(cdw.conectar_culqi, ses["email"], str(b.get("public_key") or ""),
@@ -397,6 +409,9 @@ async def desconectar_culqi(request: Request) -> JSONResponse:
     ses, _b, malo = await _cuerpo(request)
     if malo is not None:
         return malo
+    # Quien ya no tiene canchas sí puede retirar su propia llave; Recepción no.
+    if await run_in_threadpool(permisos.es_solo_encargado, ses["email"]):
+        return _err("solo_dueno", 403)
     ok = await run_in_threadpool(cd.borrar_culqi, ses["email"])
     print(f"[cobros-club-web] {ses['email']} desconectó su Culqi ok={ok}", flush=True)
     return JSONResponse({"ok": bool(ok)})
@@ -405,6 +420,9 @@ async def desconectar_culqi(request: Request) -> JSONResponse:
 @router.post("/anfitrion/cobros-club/medios")
 async def guardar_medios(request: Request) -> JSONResponse:
     ses, b, malo = await _cuerpo(request)
+    if malo is not None:
+        return malo
+    malo = await run_in_threadpool(_solo_dueno, ses["email"])
     if malo is not None:
         return malo
     medios = b.get("medios")
@@ -431,8 +449,9 @@ async def subir_qr(request: Request) -> JSONResponse:
 
 
 def _subir_qr(email: str, crudo: bytes) -> JSONResponse:
-    if not datos.canchas_de_dueno(email):
-        return _err("sin_canchas", 403)
+    malo = _solo_dueno(email)
+    if malo is not None:
+        return malo
     if not almacen.disponible():
         return _err("La subida de imágenes no está disponible en este momento.", 503)
     if not crudo or len(crudo) > cd.VOUCHER_MAX_BYTES:

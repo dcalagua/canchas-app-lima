@@ -77,8 +77,8 @@ SECCIONES = [("hoy", "Hoy", "/anfitrion/mis-canchas", "calendario"), ("calendari
 GRUPOS_MENU = [
     ("Mi club", [
         ("mis-canchas", "Mis canchas", "Registra y administra: canchas, agenda, reservas, cuenta", "#3056ED", "cancha", "/anfitrion/mis-canchas", True),
-        ("cobros-club", "Cobros del club", "Tu Culqi, tus medios de pago manuales y la comisión", "#3056ED", "billete", "/anfitrion/cobros-club", True),
-        ("pagos-por-confirmar", "Pagos por confirmar", "Comprobantes de Yape, Plin o transferencia que debes revisar", "#946200", "recibo", "/anfitrion/pagos-por-confirmar", True),
+        ("cobros-club", "Cobros del club", "Tu cobro en línea, tus medios de pago manuales y la comisión", "#3056ED", "billete", "/anfitrion/cobros-club", True),
+        ("pagos-por-confirmar", "Pagos por confirmar", "Comprobantes de pago que debes revisar", "#946200", "recibo", "/anfitrion/pagos-por-confirmar", True),
         ("encargados", "Encargados", "Invita a tu recepción a operar el local: agenda, reservas y pagos", "#2F6FDE", "auricular", "/anfitrion/encargados", True),
         ("reglas", "Reglas de reserva", "Horario por día, días cerrados, precios por franja y cancelación", "#2F6FDE", "portapapeles", "/anfitrion/reglas", True),
         ("disponibilidad", "Disponibilidad", "Abre o cierra turnos de tus canchas", "#7E98FF", "interruptor", "/anfitrion/disponibilidad", True),
@@ -187,7 +187,8 @@ def pagina_menu(request: Request) -> HTMLResponse:
     # Rediseño (16-nov-2026): el inicio es un TABLERO; los módulos viven en la barra
     # (`web/nav_anfitrion.py`). Las invitaciones de encargado van arriba del tablero.
     from web import anfitrion_inicio
-    return anfitrion_inicio.render(ses, enc_html, n_vouchers, request.query_params.get("cancha", ""))
+    return anfitrion_inicio.render(ses, enc_html, n_vouchers, request.query_params.get("cancha", ""),
+                                   request.query_params.get("m", ""))
 
 
 def _contexto(request: Request, volver: str, seccion: str = "hoy", sin_canchas_ok: bool = False, accion: str = ""):
@@ -246,7 +247,7 @@ def _hoy(canchas: list[dict]) -> date:
 
 
 def _tarjeta_res(r: dict, c: dict | None, hoy: date) -> str:
-    from web.anfitrion_negocio import es_noshow, grupo_medio  # filtro Online/Efectivo/Manual y no-show (reservas_dueno_screen)
+    from web.anfitrion_negocio import es_noshow, grupo_medio, total_con_extras  # filtro Online/Efectivo/Manual y no-show (reservas_dueno_screen)
     sim = r.get("moneda") or (c and _moneda_de(c)[0]) or "S/"
     pagado = bool(r.get("pagado"))
     medio = str(r.get("medio_pago") or "")
@@ -261,6 +262,7 @@ def _tarjeta_res(r: dict, c: dict | None, hoy: date) -> str:
         pill = "<span class='pill warn'>Cobrar en la cancha</span>"
     jugador = (r.get("jugador") or r.get("usuario") or "Jugador").strip()
     tel = str(r.get("telefono") or "").strip()
+    wa = _wa_de(tel, _pais_de(c or {}))
     ini = (jugador[:1] or "?").upper()
     fecha = str(r.get("fecha") or "")
     dia = horarios.etiqueta_dia(fecha, hoy)
@@ -273,9 +275,9 @@ def _tarjeta_res(r: dict, c: dict | None, hoy: date) -> str:
             f"<div class='sub anf-res-cancha'>{e((c or {}).get('nombre') or 'Cancha')}</div>"
             f"<div class='quien'><span class='av' aria-hidden='true'>{e(ini)}</span><div><b>{e(jugador)}</b>"
             f"<div class='sub anf-res-det'>{e(r.get('usuario') or '')}{(' · ' + e(tel)) if tel else ''}{' · reserva web' if web else ''}</div></div>"
-            f"<b class='anf-precio'>{e(sim)} {int(r.get('precio') or 0):.2f}</b></div>"
+            f"<b class='anf-precio'>{e(sim)} {total_con_extras(r):.2f}</b></div>"
             f"<div class='acc'>{pill}" + (f"<span class='pill gris'>{medio_txt}</span>" if medio_txt and not (pagado and medio in ("yape", "tarjeta")) else "")
-            + (f"<a class='btn sec' href='https://wa.me/{e(''.join(ch for ch in tel if ch.isdigit()))}' target='_blank' rel='noopener' aria-label='WhatsApp a {e(jugador)}'>{iconos.svg('whatsapp', 16, 'ic-l anf-ib')}WhatsApp</a>" if tel else "")
+            + (f"<a class='btn sec' href='https://wa.me/{wa}' target='_blank' rel='noopener' aria-label='WhatsApp a {e(jugador)}'>{iconos.svg('whatsapp', 16, 'ic-l anf-ib')}WhatsApp</a>" if wa else "")
             + ("" if noshow else (f"<button type='button' class='btn' data-pagar='{e(r.get('id'))}' data-v='1'>{iconos.svg('check', 16, 'ic-l anf-ib')}Marcar pagada</button>" if not pagado
                else (f"<button type='button' class='btn sec' data-pagar='{e(r.get('id'))}' data-v='0'>{iconos.svg('deshacer', 16, 'ic-l anf-ib')}Marcar por cobrar</button>" if medio not in ("yape", "tarjeta") else "")))
             + ("" if noshow or (pagado and medio in ("yape", "tarjeta")) else f"<button type='button' class='btn sec' data-noshow='{e(r.get('id'))}'>No-show</button>")
@@ -315,16 +317,16 @@ def pagina_reservas(request: Request) -> HTMLResponse:
                 out += "".join(_tarjeta_res(x, por_id.get(x.get("cancha_id")), hoy) for x in lst if str(x.get("fecha")) == f) + "</div>"
         return out
     # Filtro por ORIGEN del cobro + mini libro de caja (reservas_dueno_screen); se aplica en el navegador.
-    from web.anfitrion_negocio import JS_FILTRO_RESERVAS, es_noshow
+    from web.anfitrion_negocio import JS_FILTRO_RESERVAS, es_noshow, total_con_extras
     # Cobrado / por cobrar POR MONEDA (un dueño con locales en dos países no suma soles con dólares).
-    cob: dict[str, int] = {}
-    pen: dict[str, int] = {}
+    cob: dict[str, float] = {}
+    pen: dict[str, float] = {}
     for r in filas:
         if es_noshow(r):
             continue
         s = r.get("moneda") or (_moneda_de(por_id[r["cancha_id"]])[0] if r.get("cancha_id") in por_id else "S/")
         dest = cob if r.get("pagado") else pen
-        dest[s] = dest.get(s, 0) + int(r.get("precio") or 0)
+        dest[s] = dest.get(s, 0) + total_con_extras(r)
     sim = _moneda_de(canchas[0])[0] if canchas else "S/"
 
     def _por_moneda(d: dict) -> str:
@@ -649,7 +651,7 @@ def _mis_canchas(request: Request, volver: str, seccion: str, *, cancha: str = "
     bloq = datos.bloqueos_de(ids, fechas)
     desc = _descuentos_varias(ids, fechas)
     ocup = {(str(r.get("cancha_id")), str(r.get("fecha"))[:10], str(r.get("hora_inicio"))): r for r in filas}
-    from web.anfitrion_negocio import es_noshow
+    from web.anfitrion_negocio import es_noshow, total_con_extras
 
     # Línea de tiempo común a todas las columnas (de la primera hora a la última).
     info, ini_min, fin_min = [], 24 * 60, 0
@@ -711,7 +713,7 @@ def _mis_canchas(request: Request, volver: str, seccion: str, *, cancha: str = "
                 est = "no vino" if ns else ("pagada" if pag else "cobrar")
                 res_json[rid] = {"id": rid, "jugador": r.get("jugador") or "", "usuario": r.get("usuario") or "",
                                  "telefono": str(r.get("telefono") or ""), "wa": _wa_de(str(r.get("telefono") or ""), _pais_de(x)),
-                                 "precio": int(r.get("precio") or 0), "pagado": pag, "medio": str(r.get("medio_pago") or ""),
+                                 "precio": round(total_con_extras(r), 2), "pagado": pag, "medio": str(r.get("medio_pago") or ""),
                                  "fecha": fr, "ini": h, "fin": fin_r, "web": rid.startswith("web_"), "noshow": ns, "empezo": pasado,
                                  "cancha": x["id"]}
                 evs += (f"<button type='button' class='mc-ev res {'ns' if ns else ('ok' if pag else 'ef')}{' pas' if pasado else ''}'"
@@ -747,7 +749,7 @@ def _mis_canchas(request: Request, volver: str, seccion: str, *, cancha: str = "
     horas = "".join(f"<span style='top:{_px(m)}px'>{m // 60 % 24:02d}:00</span>" for m in range(ini_min, fin_min, 60))
     n = len(info)
     cal = (f"<div class='mc-dias' role='group' aria-label='{'Cancha' if vista == 'dia' else 'Día'}'>{chips}</div>"
-           f"<div class='mc-scroll'><div class='mc-cal {vista} mc-n{min(n, 16)}' id='mcCal' data-dia='{sel_col}'>"
+           f"<div class='mc-scroll{' ancho' if vista == 'dia' and n >= 4 else ''}'><div class='mc-cal {vista} mc-n{min(n, 16)}' id='mcCal' data-dia='{sel_col}'>"
            f"<div class='mc-cal-cab'><div class='mc-esq'></div>{cab}</div>"
            f"<div class='mc-cal-cuerpo'><div class='mc-horas' style='height:{alto}px'>{horas}</div>{cuerpos}</div></div></div>")
 
@@ -799,7 +801,9 @@ def _mis_canchas(request: Request, volver: str, seccion: str, *, cancha: str = "
                                          "warn", "<a href='/pro'>Ver Pro ›</a>", ico="estrella"))
     derecha = (_ficha_cancha(c, email, es_dueno) + pro_aviso
                + f"<section class='va-panel mc-calp' aria-label='Calendario de {e(c.get('nombre') or 'la cancha')}'>{barra}{cal}</section>" + pie)
-    cuerpo = (va.cabecera("Mis canchas", sub, acciones=acciones)
+    titulo = {"calendario": "Calendario", "canchas": "Canchas"}.get(seccion, "Mis canchas")
+    # "Calendario" es una pestaña de primer nivel: su título coincide con ella y no lleva "volver".
+    cuerpo = (va.cabecera(titulo, sub, volver="" if seccion == "calendario" else "/anfitrion", acciones=acciones)
               + aviso_ok + _banner_cobros(email) + _avisos_mis_canchas(email, propias, hoy)
               + f"<div class='mc-lado'>{_lista_locales(grupos, c, email, vista, desde)}<div class='mc-der'>{derecha}</div></div>"
               + _MODAL_MC.replace("⟦CLIENTES⟧", ops_cli).replace("⟦SIM⟧", e(_moneda_de(c)[0])).replace("⟦MARCA⟧", MARCA)
@@ -809,7 +813,6 @@ def _mis_canchas(request: Request, volver: str, seccion: str, *, cancha: str = "
               "<script>var CAL=JSON.parse(document.getElementById('mcCalJ').textContent);"
               "var RES=JSON.parse(document.getElementById('mcResJ').textContent);"
               f"var ICO={ui.json_js(ico)};</script><script>{va.JS}{_JS_MC}</script>")
-    titulo = {"calendario": "Calendario", "canchas": "Canchas"}.get(seccion, "Mis canchas")
     return ui.shell(titulo, _anf(va.vista(cuerpo, "vmc")), sesion=ses, ancho=True, titulo_tab=f"{titulo} · Modo anfitrión · {MARCA}")
 
 
@@ -894,6 +897,7 @@ function $(id){return document.getElementById(id)}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function fechaTxt(iso){var d=new Date(iso+'T12:00:00');return d.toLocaleDateString('es-PE',{weekday:'short',day:'numeric',month:'short'})}
 function cdat(id){return (CAL.canchas||{})[id]||{nombre:CAL.nombre,moneda:CAL.moneda,lugar:''}}
+function plata(n){n=Number(n)||0;return n%1?n.toFixed(2):String(n)}
 function online(r){return r.pagado&&(r.medio==='yape'||r.medio==='tarjeta')}
 function estadoTxt(r){return r.noshow?'no vino':(online(r)?'pagada en línea':(r.pagado?'pagada':'cobrar en cancha'))}
 async function post(url,body){var r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})});var j={};try{j=await r.json()}catch(e){}return j}
@@ -908,6 +912,11 @@ function refrescar(msg){var k=cel?[cel.dataset.c,cel.dataset.f,cel.dataset.h]:nu
     CALG.className=g.className;CALG.innerHTML=g.innerHTML;cel=null;origen=null;pcgCargando(false);
     if(k){var n=CALG.querySelector(".mc-ev[data-c='"+k[0]+"'][data-f='"+k[1]+"'][data-h='"+k[2]+"']");if(n){origen=n;n.focus({preventScroll:true})}}
     if(msg&&window.pcgToast)pcgToast(msg)}).catch(function(){pcgRecargar(msg)})}
+// ── vista Día: desplazamiento propio solo si las canchas no caben a lo ancho; si caben, los
+// encabezados quedan fijos bajo la barra al bajar la página ──
+var CAJA=CALG&&CALG.classList.contains('dia')&&CALG.closest('.mc-scroll');
+function ajustarAncho(){CAJA.classList.toggle('ancho',CALG.offsetWidth>CAJA.clientWidth+1)}
+if(CAJA){ajustarAncho();window.addEventListener('resize',ajustarAncho)}
 // ── días (celular): una columna a la vez ──
 var dias=document.querySelector('.mc-dias');
 function elegirDia(i){if(!CALG)return;CALG.dataset.dia=i;if(dias)dias.querySelectorAll('[data-dia]').forEach(function(b){var on=b.dataset.dia===String(i);b.classList.toggle('sel',on);b.setAttribute('aria-pressed',on?'true':'false')})}
@@ -936,7 +945,7 @@ function abrirMenu(b){cel=b;origen=b;var t=b.dataset.t,c=cdat(b.dataset.c),tit='
     its=CAL.pro?it('manual','Registrar reserva manual','manual')+it('bloq','Bloquear este turno','bloq')+it('dia','Bloquear todo el día','dia'):NOPRO+"<a role='menuitem' class='mc-mi' href='/pro'><span class='mc-mi-ic'>"+(ICO.dia||'')+"</span>Ver "+'⟦MARCA⟧ Pro'+"</a>"}
   else if(t==='bloq'){tit=fechaTxt(b.dataset.f)+' · '+b.dataset.h+' – '+b.dataset.fin;sub=c.nombre+' · bloqueado: nadie puede reservarlo';
     its=CAL.pro?it('desbloq','Desbloquear este turno','bloq')+it('desdia','Desbloquear todo el día','dia'):NOPRO}
-  else{var r=RES[b.dataset.rid];if(!r)return;tit=(r.jugador||r.usuario||'Reserva').split(' ')[0]+' · '+fechaTxt(r.fecha)+' · '+r.ini;sub=c.nombre+' · '+estadoTxt(r)+' · '+c.moneda+' '+r.precio;
+  else{var r=RES[b.dataset.rid];if(!r)return;tit=(r.jugador||r.usuario||'Reserva').split(' ')[0]+' · '+fechaTxt(r.fecha)+' · '+r.ini;sub=c.nombre+' · '+estadoTxt(r)+' · '+c.moneda+' '+plata(r.precio);
     if(!r.noshow){if(!r.pagado)its+=it('pagar','Marcar como pagada','pagar','ok');else if(!online(r))its+=it('porcobrar','Marcar por cobrar','pagar')}
     if(r.wa)its+=it('wa','Enviar recordatorio por WhatsApp','wa','',waUrl(r));
     its+=it('detalle','Ver detalle de la reserva','det');
@@ -1437,8 +1446,9 @@ def pagina_ingresos(request: Request) -> HTMLResponse:
     def _lista(titulo: str, filas_html: str, vacio: str) -> str:
         return va.panel(filas_html or f"<p class='mc-vacio'>{vacio}</p>", titulo)
     cuerpo = (
-        va.cabecera("Ingresos", "La misma billetera que ves en la app.", volver="/anfitrion/mis-canchas",
-                    acciones="<a class='btn sec' href='/mi-billetera#recargar'>Recargar saldo</a>")
+        va.cabecera("Ingresos", "La misma billetera que ves en la app.", volver="",
+                    # con cobro directo, la tarjeta de comisión ya trae su "Recargar saldo"
+                    acciones="" if bloque_directo else "<a class='btn sec' href='/mi-billetera#recargar'>Recargar saldo</a>")
         + va.kpis(kp)
         + bloque_directo
         + _tarjeta_cuenta_cobro(cuenta, res_cta, pais_iso, ses, por_recibir > 0)
@@ -1487,12 +1497,13 @@ _JS_CUENTA_COBRO = r"""
   function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
   function chips(id, ops, sel, on){ var el = $(id); el.innerHTML = ops.map(function(o){ return "<button type='button' class='chip" + (o.codigo === sel ? ' sel' : '') + "' data-v='" + esc(o.codigo) + "'>" + esc(o.nombre) + '</button>'; }).join('');
     el.querySelectorAll('.chip').forEach(function(b){ b.addEventListener('click', function(){ on(b.dataset.v); pintar(); }); }); }
+  function nomTipo(){ var t = cat.tipos.filter(function(o){ return o.codigo === st.tipo; })[0]; return t ? t.nombre : 'tu billetera'; }
   function pintar(){
     chips('ccTipo', cat.tipos, st.tipo, function(v){ st.tipo = v; });
     var banco = st.tipo === 'banco';
     $('ccBancoBox').hidden = !banco;
     if(banco){ chips('ccBanco', cat.bancos, st.banco, function(v){ st.banco = v; }); chips('ccTipoCta', cat.tipos_cuenta, st.tipo_cuenta, function(v){ st.tipo_cuenta = v; }); }
-    $('ccNumeroLbl').textContent = banco ? 'Número de cuenta' : ('Celular de ' + (st.tipo === 'plin' ? 'Plin' : 'Yape') + ' (' + cat.tel_longitud + ' dígitos)');
+    $('ccNumeroLbl').textContent = banco ? 'Número de cuenta' : ('Celular de ' + nomTipo() + ' (' + cat.tel_longitud + ' dígitos)');
     $('ccCciBox').hidden = !(banco && cat.cci && st.banco !== 'BCP');
     chips('ccDoc', cat.documentos, st.doc, function(v){ st.doc = v; });
   }
@@ -2548,7 +2559,7 @@ def pagina_nueva_cancha(request: Request, nombre: str = "", direccion: str = "",
             "<div class='wz-fila'><button type='button' class='btn sec' id='wzUbicar'>Comprobar mi ubicación</button><span class='wz-txt' id='wzUbicTxt' role='status'></span></div>"
             ) if cfg["exigirUbic"] else "<p class='wz-txt'>Al enviar te pediremos tu ubicación (si la permites) para que el equipo la compare con el punto del local.</p>"
     cuerpo = f"""
-{va.cabecera(titulo, '', volver='/anfitrion/mis-canchas', acciones="<button type='button' class='btn sec' id='wzBorrador'>Guardar borrador</button>")}
+{va.cabecera(titulo, '', volver='', acciones="<button type='button' class='btn sec' id='wzBorrador'>Guardar borrador</button>")}
 <p class='wz-miga'><a href='/anfitrion/mis-canchas'>Mis canchas</a> / {e(titulo)}</p>
 <div id='wzRest'></div>
 <div class='wz'>

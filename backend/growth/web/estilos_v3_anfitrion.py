@@ -58,9 +58,6 @@ body.pcg-anf .ng-hero,body.pcg-anf .ng-card,body.pcg-anf .ng-cli,body.pcg-anf .n
 .vn-bar.pico i{background:#3056ED}
 .vn-bar.hoy span{color:#2442C4}
 .vn-ing-v{color:#1B2140;font-weight:800;letter-spacing:-.025em}
-
-
-
 .aco-bar i{background:#CFD7EC;border-radius:8px 8px 0 0}
 .aco-bar div:last-child i{background:#3056ED}
 /* mapa de calor (la rampa azul vive en estilos_anfitrion.RAMPA) */
@@ -77,7 +74,7 @@ body.pcg-anf .ng-hero,body.pcg-anf .ng-card,body.pcg-anf .ng-cli,body.pcg-anf .n
 .anf-ib{flex:none;vertical-align:-3px;margin-right:6px}
 .cc-actual.sin .ico{color:#9A4F08;display:inline-flex}
 /* tablero: accesos rápidos (anula la capa v2) */
-.ai-acc-g a{background:#F6F8FC;color:#1B2140;font-size:14px}
+.ai-acc-g a{background:#F6F8FC;color:#1B2140;font-size:13.5px;gap:8px}
 @media(max-width:600px){.va-cab h1{font-size:25px}.va-kpi-v b{font-size:22px}.ai-acc-g a{font-size:13px;gap:8px}}
 /* v3.5 · aviso de que hay más pestañas a los lados (lo activa `bordesTabs()` de JS_NAV) */
 @media(max-width:900px){
@@ -85,4 +82,21 @@ body.pcg-anf .ng-hero,body.pcg-anf .ng-card,body.pcg-anf .ng-cli,body.pcg-anf .n
   .anf-nav.mas-der::after{right:0;margin-left:-32px;background:linear-gradient(90deg,rgba(255,255,255,0),#fff 85%)}
   .anf-nav.mas-izq::before{left:0;margin-right:-32px;background:linear-gradient(270deg,rgba(255,255,255,0),#fff 85%)}
 }
+/* v4 · calendario: los días quedan fijos bajo la barra al bajar (necesita que ningún ancestro
+   sea contenedor de scroll: `clip` recorta igual que `hidden` sin serlo) */
+.mc-calp{overflow:visible;overflow:clip}
+.mc-scroll{overflow:visible}
+.mc-cal-cab{top:var(--cab-h,73px);z-index:5}
+/* vista Día con muchas canchas: se desplaza a los lados, con su propio alto para conservar los encabezados */
+@media(min-width:701px){
+  .mc-scroll.ancho{overflow:auto;max-height:calc(100vh - var(--cab-h,73px) - 24px)}
+  .mc-scroll.ancho .mc-cal-cab{top:0}
+}
+/* v4 · Ingresos y Clientes */
+@media(min-width:601px){.va .acciones .cc-rec{flex:none;width:auto}}
+.cc-app{margin:10px 0 0;font-size:13.5px}.cc-app a{color:#2442C4;font-weight:700}
+.vn-buscar{margin:0}
+#cliRes[aria-busy=true]{opacity:.55}
+.vn-pag{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 4px 2px;color:#5A6278;font-size:14px}
+.vn-pag .btn[aria-disabled=true]{opacity:.45;pointer-events:none}
 """

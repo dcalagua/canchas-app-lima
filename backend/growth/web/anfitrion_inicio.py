@@ -27,8 +27,13 @@ from urllib.parse import quote
 from config import MARCA
 
 _ICO = {"pagos": "recibo", "proximas": "reloj", "solicitudes": "campana"}   # ícono de cada fila de Pendientes
-ACCESOS = (("Mis canchas", "/anfitrion/mis-canchas", "cancha"), ("Clientes", "/anfitrion/clientes", "comparar"),
-           ("Academia", "/anfitrion/academia", "academias"), ("Disponibilidad", "/anfitrion/disponibilidad", "calendario"))
+# Accesos rápidos: (clave, texto, enlace, ícono). Primero lo de todos los días; la
+# segunda línea de cada uno sale del estado real del local (`_estado_accesos`).
+ACCESOS = (("caja", "Caja del día", "/anfitrion/caja", "caja"), ("pagos-por-confirmar", "Pagos por confirmar", "/anfitrion/pagos-por-confirmar", "recibo"),
+           ("llenar", "Llenar cancha", "/anfitrion/llenar", "etiqueta"), ("bodega", "Mi bodega", "/anfitrion/bodega", "archivo"),
+           ("mensajes", "Mensajes", "/mensajes", "chat"), ("mis-canchas", "Mis canchas", "/anfitrion/mis-canchas", "cancha"),
+           ("clientes", "Clientes", "/anfitrion/clientes", "comparar"), ("disponibilidad", "Disponibilidad", "/anfitrion/disponibilidad", "calendario"),
+           ("academia", "Academia", "/anfitrion/academia", "academias"))
 MAX_VOUCHERS = 3    # comprobantes con botones directos en el tablero (el resto, en Pagos por confirmar)
 MAX_RESERVAS = 9    # tarjetas de reservas del día (el resto, en la agenda)
 
@@ -139,36 +144,39 @@ def _reservas_dia(lista: list[dict], canchas: list[dict], cobrables: set | None 
             jugador = (r.get("jugador") or r.get("usuario") or "Jugador").strip()
             lugar = " · ".join(x for x in (c.get("nombre") or "Cancha", (c.get("club") or "").strip()) if x)
             agenda = f"/anfitrion/calendario?cancha={quote(str(r.get('cancha_id') or ''))}"
-            tel = "".join(ch for ch in str(r.get("telefono") or "") if ch.isdigit())
+            wa = a._wa_de(str(r.get("telefono") or ""), a._pais_de(c))
             monto_txt = f"{sim} {round(total_con_extras(r)):,}".replace(",", " ")
             if pagado or (cobrables is not None and r.get("cancha_id") not in cobrables):
                 acc1 = f"<a class='btn sec' href='{agenda}'>Ver en agenda</a>"
             else:   # cobro en 1 clic: confirma con pcgConfirmar y actualiza la tarjeta y las cifras sin salir
                 acc1 = (f"<button type='button' class='btn' data-cobrar='{_e(r.get('id'))}' data-quien='{_e(jugador)}' "
                         f"data-monto='{_e(monto_txt)}' data-agenda='{_e(agenda)}'>Registrar cobro</button>")
-            acc2 = (f"<a class='ai-lnk' href='https://wa.me/{tel}' target='_blank' rel='noopener' aria-label='Chat por WhatsApp con {_e(jugador)}'>Chat</a>"
-                    if tel else (f"<a class='ai-lnk' href='{agenda}'>Agenda</a>" if not pagado else ""))
+            acc2 = (f"<a class='ai-lnk' href='https://wa.me/{wa}' target='_blank' rel='noopener' aria-label='Chat por WhatsApp con {_e(jugador)}'>Chat</a>"
+                    if wa else (f"<a class='ai-lnk' href='{agenda}'>Agenda</a>" if not pagado else ""))
             tarjetas += (f"<article class='anf-res-card' data-pagado='{1 if pagado else 0}'>"
                          f"<div class='anf-res-top'>{pill}<b class='anf-res-precio'>{_e(sim)} {round(total_con_extras(r)):,}</b></div>".replace(",", " ")
                          + f"<b class='anf-res-quien'>{_e(jugador)}</b><small>{_e(lugar)}</small>"
                          f"<small>Hoy · {_e(r.get('hora_inicio'))}–{_e(r.get('hora_fin'))}</small>"
                          f"<div class='anf-res-acc'>{acc1}{acc2}</div></article>")
         resto = len(lista) - MAX_RESERVAS
-        cuerpo = (f"<div class='anf-res-grid' id='aiRes'>{tarjetas}</div>"
+        cuerpo = (f"<div class='anf-res-grid{' pocas' if len(lista) <= 2 else ''}' id='aiRes'>{tarjetas}</div>"
                   "<p class='ai-res-nada' id='aiResNada' hidden>No hay reservas con ese filtro.</p>"
-                  + (f"<a class='ai-link ai-res-mas' href='/anfitrion/calendario'>Ver {resto} más en la agenda ›</a>" if resto > 0 else ""))
+                  + (f"<a class='ai-link ai-res-mas' id='aiResMas' href='/anfitrion/reservas'>Ver {resto} más en la agenda ›</a>" if resto > 0 else ""))
+        # Contadores del día COMPLETO: la grilla solo pinta las primeras MAX_RESERVAS.
+        n_pag = sum(1 for r in lista if r.get("pagado"))
+        n_todas, n_cob = len(lista), len(lista) - n_pag
         chips = ("<div class='ai-chips' role='group' aria-label='Filtrar reservas de hoy'>"
-                 "<button type='button' class='ai-chip sel' data-ai-f='' aria-pressed='true'>Todas <small data-ai-n=''></small></button>"
-                 "<button type='button' class='ai-chip' data-ai-f='1' aria-pressed='false'>Pagadas <small data-ai-n='1'></small></button>"
-                 "<button type='button' class='ai-chip' data-ai-f='0' aria-pressed='false'>Por cobrar <small data-ai-n='0'></small></button>"
+                 "<button type='button' class='ai-chip sel' data-ai-f='' aria-pressed='true'>Todas <small data-ai-n=''>" + str(n_todas) + "</small></button>"
+                 "<button type='button' class='ai-chip' data-ai-f='1' aria-pressed='false'>Pagadas <small data-ai-n='1'>" + str(n_pag) + "</small></button>"
+                 "<button type='button' class='ai-chip' data-ai-f='0' aria-pressed='false'>Por cobrar <small data-ai-n='0'>" + str(n_cob) + "</small></button>"
                  "<a class='ai-chip' href='#aiCalT'>Grilla semanal →</a></div>")
     return (f"<section class='ai-res' aria-labelledby='aiResT'><h2 id='aiResT'>Tus reservas del día</h2>{chips}{cuerpo}</section>"
-            + (f"<script>{JS_FILTRO}</script>" if lista else ""))
+            + f"<script>{JS_FILTRO}</script>")
 
 
 # ── calendario semanal compacto ─────────────────────────────────────────────
 
-def _calendario(c: dict, canchas: list[dict], hoy: date, ahora_min: int) -> str:
+def _calendario(c: dict, canchas: list[dict], hoy: date, ahora_min: int, moneda: str = "") -> str:
     """Semana de la cancha `c` (4 días antes de hoy → 2 después, como el
     diseño), con la MISMA regla de turnos que el calendario operativo:
     horario del día por las reglas del club, madrugada = fecha real."""
@@ -213,7 +221,7 @@ def _calendario(c: dict, canchas: list[dict], hoy: date, ahora_min: int) -> str:
         pag = bool(r.get("pagado"))
         nombre = (str(r.get("jugador") or r.get("usuario") or "").strip().split(" ") or [""])[0] or "Reserva"
         bloques[i].append(f"<a class='ai-ev{'' if pag else ' ef'}' href='/anfitrion/calendario?cancha={quote(c['id'])}' "
-                          f"style='top:{_pct(m)}%;height:{max(dur * 100 / rango, 3.2):.3f}%' "
+                          f"style='top:{_pct(m)}%;height:calc({max(dur * 100 / rango, 3.2):.3f}% - 2px)' "
                           f"title='{_e(h)} · {_e(nombre)} · {'pagada' if pag else 'cobrar en cancha'}'>{_e(nombre)}</a>")
         if dias[i] == hoy:
             hoy_txt.append((h, nombre))
@@ -222,7 +230,7 @@ def _calendario(c: dict, canchas: list[dict], hoy: date, ahora_min: int) -> str:
         if cid != c["id"] or p is None:
             continue
         i, m = p
-        bloques[i].append(f"<span class='ai-ev bl' style='top:{_pct(m)}%;height:{max(paso * 100 / rango, 3.2):.3f}%'>Bloqueado</span>")
+        bloques[i].append(f"<span class='ai-ev bl' style='top:{_pct(m)}%;height:calc({max(paso * 100 / rango, 3.2):.3f}% - 2px)'>Bloqueado</span>")
     cab = ""
     cols = ""
     for i, d in enumerate(dias):
@@ -248,13 +256,14 @@ def _calendario(c: dict, canchas: list[dict], hoy: date, ahora_min: int) -> str:
         if a.month == b.month:
             return f"{a.day} – {b.day} {horarios.MESES[b.month - 1]}"
         return f"{a.day} {horarios.MESES[a.month - 1]} – {b.day} {horarios.MESES[b.month - 1]}"
+    oculto = f"<input type='hidden' name='m' value='{_e(moneda)}'>" if moneda else ""   # conserva la moneda del gráfico
     rango_txt = _rango_de(dias[0], dias[-1])
     rango_mov = _rango_de(dias[3], dias[-1])   # en el celular se ven 4 días
     return (
         "<section class='ai-panel ai-cal' aria-labelledby='aiCalT'>"
         "<div class='ai-cal-cab'><h2 id='aiCalT'>Calendario</h2>"
         f"<form method='get' action='/anfitrion' class='ai-sel'><label class='vh' for='aiCancha'>Cancha</label>"
-        f"<select id='aiCancha' name='cancha'>{opciones}</select>"
+        f"<select id='aiCancha' name='cancha'>{opciones}</select>{oculto}"
         "<noscript><button type='submit' class='btn sec'>Ver</button></noscript></form>"
         f"<span class='ai-rango'><span class='ai-r-esc'>{_e(rango_txt)}</span><span class='ai-r-mov'>{_e(rango_mov)}</span></span>"
         f"<a class='ai-link' href='/anfitrion/calendario?cancha={quote(c['id'])}'>Abrir calendario ›</a></div>"
@@ -267,7 +276,8 @@ def _calendario(c: dict, canchas: list[dict], hoy: date, ahora_min: int) -> str:
 
 # ── ingresos 7 días ─────────────────────────────────────────────────────────
 
-def _ingresos(filas: list[dict], canchas: list[dict], hoy: date, sim: str) -> str:
+def _ingresos(filas: list[dict], canchas: list[dict], hoy: date, sim: str, selector: str = "") -> str:
+    """Cobrado por día en UNA moneda; [selector] = cambio de moneda (dueño con locales en dos países)."""
     from web import horarios
     from web.anfitrion_negocio import caja_dia
     dias = [hoy - timedelta(days=i) for i in range(6, -1, -1)]
@@ -289,7 +299,7 @@ def _ingresos(filas: list[dict], canchas: list[dict], hoy: date, sim: str) -> st
     total = sum(vals)
     leyenda = "; ".join(f"{'hoy' if d == hoy else horarios.DIAS[d.weekday()]} {_monto(v, sim)}" for d, v in zip(dias, vals))
     return ("<section class='ai-panel ai-ing' aria-labelledby='aiIngT'>"
-            f"<div class='ai-ing-cab'><h2 id='aiIngT'>Ingresos <small>(últimos 7 días)</small></h2><b>{_e(_monto(total, sim))}</b></div>"
+            f"<div class='ai-ing-cab'><h2 id='aiIngT'>Ingresos <small>(últimos 7 días)</small></h2><b>{_e(_monto(total, sim))}</b></div>{selector}"
             f"<div class='ai-chart' role='img' aria-label='Cobrado por día: {_e(leyenda)}'><div class='ai-guias'>{guias}</div>"
             f"<div class='ai-barras'>{barras}</div></div>"
             "<a class='ai-link' href='/anfitrion/reportes'>Ver reportes ›</a></section>")
@@ -297,12 +307,46 @@ def _ingresos(filas: list[dict], canchas: list[dict], hoy: date, sim: str) -> st
 
 # ── página ──────────────────────────────────────────────────────────────────
 
-def _accesos(solo_encargado: bool) -> str:
-    from web import iconos
-    its = [a for a in ACCESOS if not (solo_encargado and a[1] in ("/anfitrion/clientes", "/anfitrion/disponibilidad"))]
+def _selector_moneda(monedas: list[tuple[str, str]], iso: str, cancha_id: str) -> str:
+    if len(monedas) < 2:
+        return ""
+    from web import vista_anfitrion as va
+    cola = f"&cancha={quote(cancha_id)}" if cancha_id else ""
+    return ("<div class='ai-mon'>" + va.segmentado([(f"/anfitrion?m={i}{cola}#aiIngT", f"{s} · {i}", i == iso) for i, s in monedas],
+                                                   etiqueta="Moneda de los ingresos") + "</div>")
+
+
+def _estado_accesos(email: str, por_mon: list[tuple], n_vouchers: int, ocupacion: int) -> dict[str, tuple[str, bool]]:
+    """{clave: (segunda línea, ¿pide atención?)} con datos ya leídos por el
+    tablero; la bodega solo se consulta si el dueño la tiene (Pro)."""
+    from web import anfitrion_bodega, bodega_datos
+    por_cobrar = [_monto(d["por_cobrar"], sim) for _i, sim, _c, _f, d in por_mon if d["por_cobrar"]]
+    out = {"caja": (f"{' + '.join(por_cobrar)} por cobrar", True) if por_cobrar else ("Todo cobrado hoy", False),
+           "pagos-por-confirmar": (f"{n_vouchers} por revisar", True) if n_vouchers else ("Nada por revisar", False),
+           "llenar": (f"{ocupacion} % ocupada hoy", False)}
+    if anfitrion_bodega.pro(email):
+        n = sum(1 for p in bodega_datos.pedidos_de_dueno(email) if p["estado"] == "pendiente" and not bodega_datos.expirado(p))
+        out["bodega"] = (_plural(n, "pedido por responder", "pedidos por responder"), True) if n else ("Sin pedidos pendientes", False)
+    return out
+
+
+def _accesos(solo_encargado: bool, estado: dict[str, tuple[str, bool]] | None = None, con_canchas: bool = True) -> str:
+    """Recepción no ve plata ni módulos del dueño; sin canchas se omite lo que
+    solo sirve con una agenda andando."""
+    from web import iconos, permisos
+    fuera = set(permisos.MENU_SOLO_DUENO) | {"bodega"} if solo_encargado else set()
+    if not con_canchas:
+        fuera |= {"caja", "pagos-por-confirmar", "llenar", "clientes", "disponibilidad"}
+    estado = estado or {}
+
+    def uno(k: str, txt: str, href: str, ico: str) -> str:
+        sub, atento = estado.get(k, ("", False))
+        extra = (f"<small{' class=' + chr(39) + 'ya' + chr(39) if atento else ''}>{_e(sub)}</small>" if sub else "")
+        badge = "<i class='ai-acc-n' data-badge-mensajes hidden></i>" if k == "mensajes" else ""
+        return (f"<a href='{href}'><span class='ic'>{iconos.svg(ico, 20, grueso=2.1)}</span>"
+                f"<span class='tx'>{_e(txt)}{extra}</span>{badge}</a>")
     return ("<section class='ai-panel ai-acc' aria-labelledby='aiAccT'><h2 id='aiAccT'>Accesos rápidos</h2><div class='ai-acc-g'>"
-            + "".join(f"<a href='{h}'><span>{iconos.svg(ico, 20, grueso=2.1)}</span>{_e(t)}</a>" for t, h, ico in its)
-            + "</div></section>")
+            + "".join(uno(*a) for a in ACCESOS if a[0] not in fuera) + "</div></section>")
 
 
 def _saludo(nombre: str, sub: str, solo: bool, con_canchas: bool = True) -> str:
@@ -320,7 +364,7 @@ def _plural(n: int, uno: str, varios: str) -> str:
     return f"{n} {uno if n == 1 else varios}"
 
 
-def render(ses: dict, enc_html: str, n_vouchers: int, cancha_id: str = ""):
+def render(ses: dict, enc_html: str, n_vouchers: int, cancha_id: str = "", moneda: str = ""):
     """HTML del tablero (lo llama `anfitrion.pagina_menu`)."""
     from db import pg
     from web import anfitrion as a
@@ -347,7 +391,7 @@ def render(ses: dict, enc_html: str, n_vouchers: int, cancha_id: str = ""):
                   "<div class='acciones'><a class='btn' href='/anfitrion/nueva'>Registrar mi cancha</a>"
                   "<a class='btn sec' href='/anfitrion/academia'>Tengo una academia</a></div>"
                   "<p class='sub'>¿Registraste tu cancha con otro correo? Entra con ese mismo correo de Google.</p></section>"
-                  + _accesos(solo))
+                  + _accesos(solo, con_canchas=False))
         return ui.shell("Modo anfitrión", f"<div class='ai'>{cuerpo}</div>", sesion=ses, ancho=True,
                         titulo_tab=f"Modo anfitrión · {MARCA}")
     ahora = horarios.ahora_local(a._pais_de(canchas[0]))
@@ -362,14 +406,14 @@ def render(ses: dict, enc_html: str, n_vouchers: int, cancha_id: str = ""):
         sub = [c for c in canchas if a._moneda_de(c)[1] == iso]
         sub_ids = {c["id"] for c in sub}
         f_sub = [r for r in filas if r.get("cancha_id") in sub_ids]
-        por_mon.append((iso, sim, sub, f_sub, caja_dia(f_sub, hoy.isoformat(), sub)["cobrado"]))
-    _iso0, sim0, can0, fil0, cob0 = por_mon[0]
-    extra_mon = "".join(f"<small>+ {_e(_monto(v, s))}</small>" for _i, s, _c, _f, v in por_mon[1:] if v)
+        por_mon.append((iso, sim, sub, f_sub, caja_dia(f_sub, hoy.isoformat(), sub)))
+    _iso0, sim0, _can0, _fil0, dia0 = por_mon[0]
+    extra_mon = "".join(f"<small>+ {_e(_monto(d['cobrado'], s))}</small>" for _i, s, _c, _f, d in por_mon[1:] if d["cobrado"])
     kpis = (_kpi("Reservas hoy", str(total_hoy["reservas"]), "Ver calendario", "/anfitrion/calendario")
             + _kpi("Por confirmar", str(n_vouchers), "Revisar", "/anfitrion/pagos-por-confirmar",
                    aria=f"{n_vouchers} por revisar"))
     if not solo:
-        kpis += (_kpi("Cobrado hoy", _e(_monto(cob0, sim0)), "Caja del día", "/anfitrion/caja", extra_mon)
+        kpis += (_kpi("Cobrado hoy", _e(_monto(dia0["cobrado"], sim0)), "Caja del día", "/anfitrion/caja", extra_mon)
                  + _kpi("Ocupación hoy", f"{total_hoy['ocupacion']} %", "Ver reportes", "/anfitrion/ocupacion"))
     # Pendientes de hoy
     ahora_hhmm = f"{ahora.hour:02d}:{ahora.minute:02d}"
@@ -393,8 +437,14 @@ def render(ses: dict, enc_html: str, n_vouchers: int, cancha_id: str = ""):
             + _fila_pend("solicitudes", "Solicitudes nuevas", " · ".join(sol) if sol else "Sin solicitudes nuevas", sol_href)
             + "</section>")
     c_sel = next((c for c in canchas if c["id"] == cancha_id), canchas[0])
-    cal = _calendario(c_sel, canchas, hoy, ahora.hour * 60 + ahora.minute)
-    lateral = pend + ("" if solo else _ingresos(fil0, can0, hoy, sim0)) + _accesos(solo)
+    cal = _calendario(c_sel, canchas, hoy, ahora.hour * 60 + ahora.minute, moneda)
+    if solo:
+        ingresos, estado = "", {"pagos-por-confirmar": (f"{n_vouchers} por revisar", True)} if n_vouchers else {}
+    else:
+        iso_g, sim_g, can_g, fil_g, _d = next((x for x in por_mon if x[0] == (moneda or "").upper()), por_mon[0])
+        ingresos = _ingresos(fil_g, can_g, hoy, sim_g, _selector_moneda(monedas, iso_g, cancha_id))
+        estado = _estado_accesos(email, por_mon, int(n_vouchers or 0), total_hoy["ocupacion"])
+    lateral = pend + ingresos + _accesos(solo, estado)
     n_loc = len({(c.get("club") or c.get("nombre") or "").strip().lower() for c in canchas})
     sub_txt = f"Resumen de hoy en {_plural(n_loc, 'local', 'locales')} y {_plural(len(canchas), 'cancha', 'canchas')}."
     cuerpo = (_saludo(nombre, sub_txt, solo) + enc + _vouchers(email, int(n_vouchers or 0), canchas)
@@ -413,13 +463,16 @@ JS_FILTRO = r"""
   var g = document.getElementById('aiRes'); if(!g) return;
   var nada = document.getElementById('aiResNada'), filtro = '';
   function tarjetas(){ return Array.prototype.slice.call(g.querySelectorAll('.anf-res-card')); }
-  // Contadores vivos de las pastillas (Todas · Pagadas · Por cobrar).
-  function contar(){ var t = tarjetas(), n = {'': t.length, '1': 0, '0': 0};
-    t.forEach(function(c){ n[c.getAttribute('data-pagado')]++; });
-    document.querySelectorAll('[data-ai-n]').forEach(function(x){ x.textContent = n[x.getAttribute('data-ai-n')]; }); }
+  // Totales del día (los pinta el servidor): al cobrar, una reserva pasa de "Por cobrar" a "Pagadas".
+  var total = {}, mas = document.getElementById('aiResMas');
+  document.querySelectorAll('[data-ai-n]').forEach(function(x){ total[x.getAttribute('data-ai-n')] = parseInt(x.textContent, 10) || 0; });
+  function cobrada(){ total['0']--; total['1']++;
+    document.querySelectorAll('[data-ai-n]').forEach(function(x){ x.textContent = total[x.getAttribute('data-ai-n')]; }); }
   function aplicar(){ var n = 0;
     tarjetas().forEach(function(c){ var ver = filtro === '' || c.getAttribute('data-pagado') === filtro; c.hidden = !ver; if(ver) n++; });
-    if(nada) nada.hidden = n > 0; }
+    var resto = total[filtro] - n;   // las que no entraron en la grilla
+    if(mas){ mas.hidden = resto <= 0; mas.textContent = 'Ver ' + resto + ' más en la agenda ›'; }
+    if(nada) nada.hidden = n > 0 || resto > 0; }
   document.addEventListener('click', function(ev){
     var b = ev.target.closest('button[data-ai-f]'); if(!b) return;
     filtro = b.getAttribute('data-ai-f');
@@ -429,8 +482,9 @@ JS_FILTRO = r"""
   // Las cifras de arriba se vuelven a pedir al servidor: él decide qué puede ver esta cuenta.
   function refrescarCifras(){
     fetch(location.pathname + location.search, {headers: {'Accept': 'text/html'}}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
-      if(!t) return; var d = new DOMParser().parseFromString(t, 'text/html');
+      if(!t) return; var nl = document.querySelector('.ai-der [data-badge-mensajes]'), d = new DOMParser().parseFromString(t, 'text/html');
       ['.ai-cifras', '.ai-der'].forEach(function(sel){ var n = d.querySelector(sel), v = document.querySelector(sel); if(n && v) v.innerHTML = n.innerHTML; });
+      var b = document.querySelector('.ai-der [data-badge-mensajes]'); if(b && nl){ b.textContent = nl.textContent; b.hidden = nl.hidden; }
     }).catch(function(){});
   }
   // Registrar cobro en 1 clic, sin salir del tablero.
@@ -448,12 +502,11 @@ JS_FILTRO = r"""
           var c = b.closest('.anf-res-card'); c.setAttribute('data-pagado', '1');
           var p = c.querySelector('.ai-pill'); if(p){ p.className = 'ai-pill ok'; p.textContent = 'Cobrada'; }
           var a = document.createElement('a'); a.className = 'btn sec'; a.href = d.agenda; a.textContent = 'Ver en agenda'; b.replaceWith(a);
-          contar(); aplicar(); refrescarCifras(); a.focus({preventScroll: true});
+          cobrada(); aplicar(); refrescarCifras(); a.focus({preventScroll: true});
           if(window.pcgToast) pcgToast('Cobro registrado');
         }).catch(function(){ pcgOcupado(b, false); b.textContent = txt; pcgAvisar({titulo: 'Sin conexión', icono: 'alerta', mensaje: 'No se pudo registrar. Revisa tu conexión.'}); });
     });
   });
-  contar();
 })();
 """
 
@@ -501,6 +554,8 @@ CSS = r"""
 .ai-chip:hover{border-color:#3056ED;color:#2442C4}
 .ai-chip.sel{background:#3056ED;border-color:#3056ED;color:#fff}.ai-chip.sel small{color:#fff}
 .anf-res-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:16px}
+.anf-res-grid.pocas{grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr))}
+.anf-res-grid.pocas .anf-res-acc .btn{flex:0 1 240px}
 .anf-res-card{background:#fff;border:1px solid #E5E9F5;border-radius:18px;padding:18px 20px;display:flex;flex-direction:column;gap:4px;min-width:0;font-size:14px;transition:box-shadow .16s}
 .anf-res-card[hidden]{display:none}
 .anf-res-card:hover{box-shadow:0 1px 3px rgba(27,33,64,.06),0 4px 12px rgba(48,86,237,.05)}
@@ -536,9 +591,9 @@ CSS = r"""
 .ai-cols{grid-column:2 / -1;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));background:repeating-linear-gradient(to bottom,#E5E9F5 0 1px,transparent 1px 30px)}
 .ai-col{position:relative;border-left:1px solid #E5E9F5;min-width:0}
 .ai-col.hoy{background:rgba(48,86,237,.05)}
-.ai-ev{position:absolute;left:3px;right:3px;background:#EAF7EF;color:#16804A;border-radius:6px;font-size:12px;font-weight:700;padding:2px 6px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-decoration:none;line-height:1.3;min-height:18px}
-.ai-ev.ef{background:#FFF4E5;color:#9A4F08}
-.ai-ev.bl{background:#F6F8FC;color:#5A6278;font-weight:600;border:1px solid #E5E9F5}
+.ai-ev{position:absolute;left:3px;right:3px;background:#EAF7EF;color:#16804A;border-left:3px solid #16804A;border-radius:4px;font-size:12px;font-weight:700;padding:2px 6px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-decoration:none;line-height:1.3;min-height:18px}
+.ai-ev.ef{background:#FFF4E5;color:#9A4F08;border-left-color:#9A4F08}
+.ai-ev.bl{background:#F6F8FC;color:#5A6278;font-weight:600;border:1px solid #E5E9F5;border-left:3px solid #CFD7EC}
 .ai-ev:hover{filter:brightness(.97)}
 .ai-cerr{position:absolute;inset:6px 3px;display:flex;align-items:center;justify-content:center;background:#F6F8FC;border:1px dashed #CFD7EC;border-radius:8px;font-size:13px;font-weight:700;color:#5A6278}
 .ai-ahora{position:absolute;left:0;right:0;height:2px;background:#C13515;z-index:2}
@@ -573,7 +628,12 @@ CSS = r"""
 /* accesos */
 .ai-acc-g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}
 .ai-acc-g a{display:flex;align-items:center;gap:10px;font-size:14px;font-weight:700;color:#1B2140;text-decoration:none;background:#F6F8FC;border:1px solid #E5E9F5;border-radius:12px;padding:8px;min-height:52px;min-width:0}
-.ai-acc-g a span{width:36px;height:36px;border-radius:10px;background:#E3E8FF;color:#2442C4;display:flex;align-items:center;justify-content:center;flex:none}
+.ai-acc-g .tx{flex:1;width:auto;height:auto;min-width:0;display:flex;flex-direction:column;line-height:1.25}
+.ai-acc-g .tx small{font-size:12.5px;font-weight:600;color:#5A6278}.ai-acc-g .tx small.ya{color:#9A4F08;font-weight:700}
+.ai-acc-g a:last-child:nth-child(odd){grid-column:1/-1}
+.ai-acc-n{font-style:normal;background:#3056ED;color:#fff;border-radius:999px;min-width:22px;height:22px;padding:0 6px;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:700}.ai-acc-n[hidden]{display:none}
+.ai-mon{margin:0 0 12px}
+.ai-acc-g .ic{width:36px;height:36px;border-radius:10px;background:#E3E8FF;color:#2442C4;display:flex;align-items:center;justify-content:center;flex:none}
 .ai-acc-g a:hover{border-color:#CFD7EC;background:#F3F5FF;color:#2442C4}
 /* sin canchas */
 .ai-bienv p{color:#5A6278}.ai-bienv ol{padding-left:20px;color:#1B2140;line-height:1.7}
@@ -593,7 +653,8 @@ CSS = r"""
   .ai-cols{grid-template-columns:repeat(4,minmax(0,1fr))}
   .ai-lejos,.ai-r-esc{display:none}.ai-r-mov{display:inline}
   .ai-cd{font-size:13px}.ai-cd.hoy b{padding:2px 10px}
-  .ai-ev{font-size:12px;padding:1px 3px;left:1px;right:1px}
+  /* turnos seguidos: filo de color + 2 px entre bloques, para que no se lean como uno solo */
+  .ai-ev{padding:3px 2px 1px 4px;left:1px;right:1px;letter-spacing:-.01em}
   .ai-cal-cab .ai-link{margin-left:0}
 }
 """
