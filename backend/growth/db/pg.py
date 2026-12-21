@@ -95,9 +95,21 @@ _PAGO_COLS = [
 ]
 
 
+def _env_seg(nombre: str, defecto: float) -> float:
+    try:
+        return max(0.0, float(os.getenv(nombre, "") or defecto))
+    except ValueError:
+        return defecto
+
+
+# Una base alcanzable abre en < 1,5 s (TLS + login a São Paulo); 8 s solo
+# alargaban cada corte.
+CONNECT_TIMEOUT = int(_env_seg("PG_CONNECT_TIMEOUT", 4)) or 4
+
+
 def _conn():
     import psycopg  # import perezoso: solo si hay DATABASE_URL
-    conn = psycopg.connect(DATABASE_URL, connect_timeout=8)
+    conn = psycopg.connect(DATABASE_URL, connect_timeout=CONNECT_TIMEOUT)
     # Sin prepared statements: compatible con el pooler en modo transacción
     # (pgbouncer) sin errores de "prepared statement already exists".
     conn.prepare_threshold = None
@@ -261,9 +273,54 @@ def _medir(t0: float, conexion: bool = False) -> None:
             m.conexiones += 1
 
 
+# ── Cortacircuitos (v4, dic-2026) ───────────────────────────────────────────
+# Con la base caída cada página hacía 3-4 intentos de conexión EN SERIE, cada
+# uno hasta agotar el timeout (13,5 s en la portada). Tras un fallo de red el
+# pool deja de abrir conexiones nuevas PG_PAUSA_SEG segundos y responde al
+# instante con `BaseEnPausa` (los lectores ya degradan ante cualquier error).
+# Las conexiones vivas del pool se siguen usando. Al terminar la pausa UN solo
+# hilo prueba de nuevo; los demás esperan su resultado sin colgarse.
+# PG_PAUSA_SEG=0 lo apaga.
+PAUSA_SEG = _env_seg("PG_PAUSA_SEG", 15)
+_corte = {"hasta": 0.0, "error_en": 0.0}  # relojes monotónicos; 0 = sin fallo
+_corte_lock = _th.Lock()
+
+
+class BaseEnPausa(ConnectionError):
+    """No se intentó conectar: la base falló hace menos de PG_PAUSA_SEG."""
+
+
+def _es_saturacion(ex: Exception) -> bool:
+    """La base responde, pero no le quedan conexiones: pausar no ayuda."""
+    t = str(ex).lower()
+    return "too many" in t or "max client" in t or "remaining connection slots" in t
+
+
+def error_hace_seg() -> int | None:
+    """Segundos desde el último fallo de conexión sin recuperar (None = sana)."""
+    en = _corte["error_en"]
+    return int(_time.monotonic() - en) if en else None
+
+
 def _nueva_pool():
+    if PAUSA_SEG:
+        with _corte_lock:
+            ahora = _time.monotonic()
+            if ahora < _corte["hasta"]:
+                raise BaseEnPausa("base de datos en pausa tras un fallo de conexión")
+            if _corte["error_en"]:  # a este hilo le toca probar
+                _corte["hasta"] = ahora + CONNECT_TIMEOUT
     t0 = _time.perf_counter()
-    conn = _conn()
+    try:
+        conn = _conn()
+    except Exception as ex:
+        with _corte_lock:
+            fin = _time.monotonic()
+            _corte["error_en"] = fin
+            _corte["hasta"] = 0.0 if _es_saturacion(ex) else fin + PAUSA_SEG
+        raise
+    with _corte_lock:
+        _corte.update(hasta=0.0, error_en=0.0)
     _medir(t0, conexion=True)
     conn.autocommit = True  # transacción perezosa (ver `_ConexionPerezosa`)
     return conn

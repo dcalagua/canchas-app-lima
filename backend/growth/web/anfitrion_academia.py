@@ -485,9 +485,8 @@ document.addEventListener('click',function(ev){var b=ev.target.closest('.chip[da
   if(g.indexOf('plan_')===0)return;
   b.closest('.chips').querySelectorAll('.chip').forEach(function(x){x.classList.remove('sel')});b.classList.add('sel')});
 // ── mapa de la sede ──
-function paisDe(la,ln){var C={PE:[-18.4,-0.03,-81.4,-68.6],EC:[-5.1,1.7,-81.1,-75.1],BO:[-22.95,-9.6,-69.7,-57.4]};for(var k in C){var c=C[k];if(la>=c[0]&&la<=c[1]&&ln>=c[2]&&ln<=c[3])return k}return 'PE'}
 function ponerPunto(la,ln,centrar){lat=la;lng=ln;$('ubicTxt').textContent=la.toFixed(5)+', '+ln.toFixed(5);if(mapa){if(marker)marker.setLatLng([la,ln]);else marker=L.marker([la,ln]).addTo(mapa);if(centrar)mapa.setView([la,ln],15)}
-  var p=paisDe(la,ln);if(p!==iso){iso=p;$('telPre').textContent='+'+CFG.tel[iso];if(CFG.nueva)$('monSpan').textContent=CFG.monedas[iso]||'S/';cargarGeo();pintarCobro()}}
+  var p=pcgPaisDe(la,ln);if(p!==iso){iso=p;$('telPre').textContent='+'+CFG.tel[iso];if(CFG.nueva)$('monSpan').textContent=CFG.monedas[iso]||'S/';cargarGeo();pintarCobro()}}
 if(window.L){var c0=lat!=null?[lat,lng]:{PE:[-12.05,-77.04],EC:[-2.17,-79.92],BO:[-16.5,-68.15]}[iso];mapa=L.map('mapaSede').setView(c0,lat!=null?15:11);
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap'}).addTo(mapa);
   if(lat!=null)marker=L.marker([lat,lng]).addTo(mapa);mapa.on('click',function(ev){ponerPunto(ev.latlng.lat,ev.latlng.lng,false)});

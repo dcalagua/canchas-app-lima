@@ -654,7 +654,7 @@ def pagina_partidos(request: Request, pais: str = "", tab: str = "") -> HTMLResp
            "maxEts": juego.MAX_ETIQUETAS, "radios": juego.RADIOS,
            "franjas": [[k, t] for k, t in juego.FRANJAS], "dias": [[k, t] for k, t in juego.DIAS],
            "prefs": juego.publicas(pr), "misNiveles": mis_niveles, "nivelSinDato": juego.nivel_banda(None),
-           "paisFijo": pais_fijo, "paisDefault": iso, "cajas": paises._CAJAS, "depIni": dep_ini,
+           "paisFijo": pais_fijo, "paisDefault": iso, "depIni": dep_ini,
            "nombresPais": dict(_PAISES),
            "hoy": hoy.isoformat(), "max": (hoy + timedelta(days=90)).isoformat(),
            "proximos": [[(hoy + timedelta(days=i)).isoformat(), "Hoy" if i == 0 else "Mañana" if i == 1 else fecha_legible((hoy + timedelta(days=i)).isoformat())] for i in range(7)]}
@@ -701,16 +701,7 @@ try { var _r = +localStorage.getItem('pcg_radio'); if([5,10,20,30].indexOf(_r) >
 function jpKm(a, b, c, d){ var R = 6371, r = Math.PI / 180, x = Math.sin((c - a) * r / 2), y = Math.sin((d - b) * r / 2);
   var h = x * x + Math.cos(a * r) * Math.cos(c * r) * y * y; return 2 * R * Math.asin(Math.min(1, Math.sqrt(h))); }
 function jpFmtKm(k){ return k < 1 ? '< 1' : (Math.round(k * 10) / 10).toString().replace('.', ','); }
-// País de una coordenada (= `paises.pais_de_coordenadas`).
-function jpPaisDe(lat, lng){
-  var dentro = [], todos = [];
-  Object.keys(JP.cajas).forEach(function(k){ var c = JP.cajas[k]; todos.push(k);
-    if(lat >= c[0] && lat <= c[1] && lng >= c[2] && lng <= c[3]) dentro.push(k); });
-  var cand = dentro.length ? dentro : todos;
-  return cand.sort(function(a, b){ var A = JP.cajas[a], B = JP.cajas[b];
-    return Math.hypot(lat - A[4], lng - A[5]) - Math.hypot(lat - B[4], lng - B[5]); })[0];
-}
-function jpEnMiPais(){ return !!JY.yo && jpPaisDe(JY.yo.lat, JY.yo.lng) === JY.pais; }
+function jpEnMiPais(){ return !!JY.yo && pcgPaisDe(JY.yo.lat, JY.yo.lng) === JY.pais; }
 function jpHoyLocal(){ var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
 function jpCuando(f){
   if(JY.cu === 'todos') return true;
@@ -757,7 +748,7 @@ window.jpUbicar = function(interactivo){
   navigator.geolocation.getCurrentPosition(function(pos){
     JY.yo = {lat: pos.coords.latitude, lng: pos.coords.longitude};
     try { localStorage.setItem('pcg_ubic', JSON.stringify(JY.yo)); } catch(e){}
-    if(JY.paisAuto) JY.pais = jpPaisDe(JY.yo.lat, JY.yo.lng);
+    if(JY.paisAuto) JY.pais = pcgPaisDe(JY.yo.lat, JY.yo.lng);
     jpUbicTxt(); jpAplicar(); jpDisponibles();
     if(JP.prefs && (JP.prefs.avisos || JP.prefs.disponible))
       fetch('/web/juego/tocar', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(JY.yo)}).catch(function(){});
@@ -937,7 +928,7 @@ document.addEventListener('click', function(ev){
       if(!ok) return; jpPost('/web/partidos/' + pid + '/eliminar', {}, 'Eliminando…').then(function(j){ if(j.ok){ pcgToast('Partido eliminado.'); pcgRecargar(); } else jpFallo(j); });
     }); return; }
 });
-try { var _g = JSON.parse(localStorage.getItem('pcg_ubic') || 'null'); if(_g && _g.lat){ JY.yo = _g; if(JY.paisAuto) JY.pais = jpPaisDe(_g.lat, _g.lng); } } catch(e){}
+try { var _g = JSON.parse(localStorage.getItem('pcg_ubic') || 'null'); if(_g && _g.lat){ JY.yo = _g; if(JY.paisAuto) JY.pais = pcgPaisDe(_g.lat, _g.lng); } } catch(e){}
 jpUbicTxt(); jpAplicar(); jpDisponibles(); jpUbicar(false);
 """).replace('⟦MARCA⟧', MARCA)
 

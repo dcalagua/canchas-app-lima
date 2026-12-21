@@ -94,6 +94,7 @@ body .viaje .pill.bad,body .viaje .pill.gris{background:#F6F8FC;color:#5A6278}
 /* ═════════ V3 · JUGADOR · 4. botones flotantes sobre la barra inferior del celular ═════════ */
 @media(max-width:900px){
   body .nv-fab,body .jp-fab,body .mk-fab{bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+  body .cf-barra,body .pr-pie{bottom:calc(62px + env(safe-area-inset-bottom,0px));padding-bottom:12px}
   body:not(.pcg-anf) .bbarra{bottom:calc(62px + env(safe-area-inset-bottom,0px));padding-bottom:12px}
 }
 /* Avatar editable de Configuración en azul suave. */

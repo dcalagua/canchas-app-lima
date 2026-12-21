@@ -1434,6 +1434,12 @@ def _iconos_js() -> str:
     return json.dumps(_ic._I, ensure_ascii=True, separators=(",", ":"))
 
 
+def _cajas_js() -> str:
+    import json
+    from paises import _CAJAS
+    return json.dumps(_CAJAS, separators=(",", ":"))
+
+
 def _emoji_js() -> str:
     import json
     return json.dumps(_ICONO_DE_EMOJI, ensure_ascii=True, separators=(",", ":"))
@@ -1446,6 +1452,13 @@ JS_NAV = (r"""
   var I = ⟦ICONOS⟧, E = ⟦ICONOS_EMOJI⟧;
   window.pcgIcono = function(n, tam){ var c = I[n]; if(!c) return ''; tam = tam || 18;
     return '<svg class="ic-l pcg-ic" viewBox="0 0 24 24" width="' + tam + '" height="' + tam + '" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + c + '</svg>'; };
+  // País (PE|BO|EC) de un punto: mismas cajas y misma regla que `paises.pais_de_coordenadas`
+  // (dentro de varias cajas gana el centro más cercano: Quito también cae en la caja de Perú).
+  var CAJAS = ⟦CAJAS⟧;
+  window.pcgPaisDe = function(la, ln){
+    var ks = Object.keys(CAJAS), dentro = ks.filter(function(k){ var c = CAJAS[k]; return la >= c[0] && la <= c[1] && ln >= c[2] && ln <= c[3]; }), mejor = 'PE', dm = Infinity;
+    (dentro.length ? dentro : ks).forEach(function(k){ var c = CAJAS[k], d = Math.hypot(la - c[4], ln - c[5]); if(d < dm){ dm = d; mejor = k; } });
+    return mejor; };
   window.pcgIconoDe = function(em, tam){ var k = String(em || '').replace(/\uFE0F/g, ''); return I[k] ? pcgIcono(k, tam) : pcgIcono(E[k] || 'info', tam); };
 })();
 (function(){
@@ -1824,7 +1837,7 @@ from web.nav_anfitrion import JS as _JS_NAV_ANF  # noqa: E402
 JS_NAV = JS_NAV + _JS_NAV_ANF
 from web.vista_anfitrion import JS as _JS_VISTAS_ANF  # noqa: E402
 JS_NAV = JS_NAV + _JS_VISTAS_ANF
-JS_NAV = JS_NAV.replace('⟦ICONOS⟧', _iconos_js()).replace('⟦ICONOS_EMOJI⟧', _emoji_js())
+JS_NAV = JS_NAV.replace('⟦ICONOS⟧', _iconos_js()).replace('⟦ICONOS_EMOJI⟧', _emoji_js()).replace('⟦CAJAS⟧', _cajas_js())
 
 
 def nav_simple(ses: dict | None = None, volver: str = "/canchas") -> str:

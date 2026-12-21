@@ -199,7 +199,7 @@ footer.pie::before{display:none}
   .cl-fila-in .filtros .n{position:absolute;margin:-26px 0 0 26px}
 }
 @media(max-width:560px){.pie-cols{grid-template-columns:1fr}.cab-ic{display:none}.usr-pill{padding-left:10px;gap:8px}}
-@media(max-width:899px){body.pcg-chat .tabbar,.tabbar-esp{display:none}}
+@media(max-width:899px){body.pcg-chat .tabbar,body.pcg-chat .tabbar-esp{display:none}}
 /* ═════════ 7. ficha del local ═════════ */
 .fx{padding-top:26px}
 .fx-cab h1{font-size:30px;letter-spacing:-.02em;line-height:1.15}

@@ -24,6 +24,10 @@ def _sin_limites_por_ip(monkeypatch):
     # Cada test arma su propia base: sin la caché de canchas de la web.
     monkeypatch.setattr(datos, "CANCHAS_TTL", 0)
     datos.invalidar_canchas()
+    # Cortacircuitos de la base: un test que simula una caída no debe pausar
+    # al siguiente (se prueba en `test_mejoras_v4.py`).
+    from db import pg
+    monkeypatch.setattr(pg, "PAUSA_SEG", 0)
 
 
 def con_assets(cli, html: str) -> str:

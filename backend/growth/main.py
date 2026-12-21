@@ -13,7 +13,7 @@ import time
 
 import asyncio
 
-from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.staticfiles import StaticFiles
 
 import config
@@ -700,7 +700,15 @@ def health() -> dict:
             db = "ok"
         except Exception:  # noqa: BLE001
             db = "error"
-    return {"ok": True, "db": db}
+    # Segundos desde el último fallo de conexión (null = sana): dice si el corte
+    # es de ahora o viene de antes, sin exponer el mensaje del servidor.
+    return {"ok": True, "db": db, "db_error_hace_seg": pg.error_hace_seg()}
+
+
+@app.head("/", include_in_schema=False)
+def _portada_head() -> Response:
+    """Monitores y rastreadores preguntan con HEAD: 200 sin tocar la base."""
+    return Response(media_type="text/html; charset=utf-8")
 
 
 # --- config_incentivos (configurable en caliente; nada hardcodeado) ---

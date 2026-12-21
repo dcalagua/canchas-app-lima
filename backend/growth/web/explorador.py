@@ -16,7 +16,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse
 
 import config
-from paises import _CAJAS, pais_de_coordenadas, moneda_de_pais, simbolo_de_moneda
+from paises import pais_de_coordenadas, moneda_de_pais, simbolo_de_moneda
 from web import catalogos, datos, descubrir, horarios, iconos, marca, miniaturas, sesion, ui
 from web.ui import e
 import academia_plan as _ap
@@ -64,12 +64,6 @@ _JS_EXPLORAR = (r"""
     var x = Math.sin(dLat/2)*Math.sin(dLat/2) + Math.cos(a*Math.PI/180)*Math.cos(c*Math.PI/180)*Math.sin(dLng/2)*Math.sin(dLng/2);
     return 2*R*Math.asin(Math.sqrt(x)); }
   function fmtKm(d){ return d < 1 ? (Math.round(d*1000) + ' m') : (d < 10 ? d.toFixed(1) + ' km' : Math.round(d) + ' km'); }
-  function paisDe(lat, lng){
-    var dentro = [], best = null, bd = 1e9;
-    Object.keys(C.cajas).forEach(function(k){ var c = C.cajas[k]; if(lat >= c[0] && lat <= c[1] && lng >= c[2] && lng <= c[3]) dentro.push(k); });
-    (dentro.length ? dentro : Object.keys(C.cajas)).forEach(function(k){ var c = C.cajas[k]; var d = Math.hypot(lat-c[4], lng-c[5]); if(d < bd){ bd = d; best = k; } });
-    return best;
-  }
   // ── corazones (favoritos en este navegador) ──
   // Un local puede tener varias canchas (data-ids); sin él, la tarjeta es una sola cancha.
   function idsDe(c){ return (c.dataset.ids || c.dataset.id || '').split(' ').filter(Boolean); }
@@ -425,7 +419,7 @@ _JS_EXPLORAR = (r"""
     if(!modal) return;
     if(on){
       var cs = cards().filter(function(c){ return c.dataset.pnum; });
-      var pais = yo ? paisDe(yo.lat, yo.lng) : null;
+      var pais = yo ? pcgPaisDe(yo.lat, yo.lng) : null;
       var grupo = pais ? document.querySelector('.grupo-pais[data-pais="' + pais + '"] .lst[data-mon]') : null;
       precioMon = (grupo || cs[0] || {dataset: {}}).dataset.mon || 'S/';
       var vals = cs.filter(function(c){ return c.dataset.mon === precioMon; }).map(function(c){ return parseFloat(c.dataset.pnum); });
@@ -464,7 +458,7 @@ _JS_EXPLORAR = (r"""
   // ── cercanía ──
   function ordenar(){
     if(!yo) return;
-    var pais = paisDe(yo.lat, yo.lng);
+    var pais = pcgPaisDe(yo.lat, yo.lng);
     // Academias ocultas en los países que la torre no habilitó (BO/EC hoy).
     if(C.acadPaises && C.acadPaises.indexOf(pais) < 0){
       document.querySelectorAll('.cat[data-dep="academias"]').forEach(function(x){ x.style.display = 'none'; });
@@ -1203,7 +1197,7 @@ def _explorar(deporte: str = "", fecha: str = "", request: Request | None = None
     if c0:
         centro = [c0.get("lat") or centro[0], c0.get("lng") or centro[1]]
     hora = hora if horarios.hora_en_minutos(hora) is not None else ""
-    cfg = ui.json_js({"cajas": {k: list(v) for k, v in _CAJAS.items()}, "centro": centro, "play": PLAY_URL, "dep": dep, "sizesTarjeta": miniaturas.SIZES_TARJETA,
+    cfg = ui.json_js({"centro": centro, "play": PLAY_URL, "dep": dep, "sizesTarjeta": miniaturas.SIZES_TARJETA,
                       "fecha": fecha, "hora": hora, "diasAdelante": DIAS_ADELANTE, "lugares": bool(config.PLACES_API_KEY),
                       "acadPaises": _ap.paises_habilitados(), "leaflet": LEAFLET, "ilus": list(DEPORTES_ILUSTRADOS)})
     # Leaflet ya no va aquí: el JS lo carga al abrir el mapa (`cargarLeaflet`).
