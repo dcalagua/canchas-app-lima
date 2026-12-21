@@ -316,6 +316,37 @@ Solo web + correos. Test `tests/test_mejoras_v35.py`.
 - **CSS:** se quitaron 257 reglas sin uso (307 → 288 KB). Antes de borrar una clase "sin uso",
   ojo con las que se arman por partes (`mc-n{n}`, `n{nivel}`, `p{pct}`).
 
+## MEJORAS WEB v4 (21-dic-2026, rama `feat/web-auditoria-v4`)
+
+Plan: `docs/plan/AUDITORIA_Y_PLAN_V4_PG.md`. Solo web, correos y torre; sin SQL. Tests
+`tests/test_mejoras_v4.py` (lo crítico) y `test_mejoras_v4_{publicas,jugador,anfitrion,torre}.py`.
+- **Cortacircuitos de Postgres** (`db/pg.py`): tras un fallo de conexión el pool no reintenta
+  durante `PG_PAUSA_SEG` (15; 0 = apagado) y responde al instante con `BaseEnPausa`; al terminar
+  la pausa UN hilo prueba. `PG_CONNECT_TIMEOUT` = 4 s. `/health` trae `db_error_hace_seg`.
+- **País en el navegador:** `pcgPaisDe(lat, lng)` (en `ui.JS_NAV`, cajas de `paises._CAJAS`).
+  Nunca escribir otra función de país en una página.
+- **Portada:** la 1.ª tarjeta arranca a ≤320 px (PC) / ≤280 px (celular). Una franja
+  `.expl-barra` (ubicación + km · conteo + orden), sin chips rápidos (todo va en Filtros). UN solo
+  estado vacío: `_sin_publicados()` si no hay nada publicado, `#vacio` (`pintarAviso`) si el radio o
+  los filtros lo dejan fuera. En el celular el buscador se abre desde `#busqMov`. El radio elegido
+  llega a OSM (`/web/descubrir?radio_m=`, 5-30 km; Google no cambia).
+- **OSM** (`web/osm.py`): `NO_DEPORTIVOS` (palabras completas) e `IDS_EXCLUIDOS`; al cambiar reglas
+  subir `REGLAS` para que se vuelva a sembrar la tabla del APK.
+- **`legal/home.html`** son solo las secciones de comercio (estilo claro). El formulario del Libro es
+  UNO: `legal.router.libro_formulario()` (portada y página propia). `/legal/*` usan `ui.shell`.
+- **Mapa de las fichas:** un componente, `web/mapa_ficha.py` (Leaflet se carga al usarse).
+- **`/entrar`:** el acceso de revisión va plegado en `<details id='revision'>` (`#revision` lo abre).
+- **Mensajes en escritorio:** abre sola la conversación más reciente (y queda leída).
+- **Anfitrión:** los montos usan `total_con_extras`; la ocupación cuenta solo turnos que el club
+  ofrece; Clientes pagina en el servidor (`POST /anfitrion/clientes/ficha`); conectar Culqi y medios
+  de cobro es SOLO del dueño.
+- **Correos:** `_pastilla` roja si el pago no salió; el monto va en la moneda del pago.
+- **Torre** (`propiedad/panel.py`): todo dato va con `esc()`; dentro de un `onclick`, con `jsa()`; los
+  enlaces, con `urlSegura()`. Diálogos solo con `modalConfirmar()`. Sección en el hash
+  (`#cobros/libro`), listas con buscador + páginas, montos por moneda sin sumarlos (`Venta.moneda`),
+  Consultas de canchas y reservas de solo lectura (`propiedad/consultas.py`).
+- **Barrido:** rol `torre` (`E2E_ADMIN` = token de la torre).
+
 ## REDISEÑO DEL MODO ANFITRIÓN (16-nov-2026, rama `feat/web-rediseno-anfitrion`)
 
 40 capturas del diseñador (`Downloads/Soluciones EBIM_2`). Inventario, errores

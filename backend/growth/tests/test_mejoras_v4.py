@@ -23,6 +23,7 @@ from fastapi.testclient import TestClient
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 sys.path.insert(0, os.path.dirname(__file__))
 
+import config  # noqa: E402
 import correos  # noqa: E402
 import main  # noqa: E402
 import paises  # noqa: E402
@@ -246,3 +247,23 @@ def test_portada_sin_restos_oscuros_ni_emojis_en_las_categorias(db):  # noqa: F8
     # Contenido que exigen Culqi e INDECOPI.
     for texto in ("Libro de Reclamaciones", "Términos", "Devoluciones", "Privacidad", "RUC", "id='c_apoderado'"):
         assert texto in html, texto
+
+
+# ── Acceso de revisión y Torre ────────────────────────────────────────────────
+
+def test_entrar_acceso_de_revision_colapsado(monkeypatch):
+    monkeypatch.setattr(config, "GOOGLE_WEB_CLIENT_ID", "cid.apps.googleusercontent.com")
+    monkeypatch.setattr(config, "WEB_USUARIOS_PRUEBA", "rev@x.com:Clave-1234")
+    anon.cookies.clear()
+    h = anon.get("/entrar?volver=/canchas").text
+    assert "<details id='revision'" in h and "location.hash==='#revision'" in h and "hashchange" in h
+    assert "loading='lazy'" not in h.split("ent-form", 1)[0].split("<main", 1)[1]
+    assert "pcgCargando('Entrando…')" in h and "href='/canchas'>‹ Explorar canchas" in h and "/entrar'>" in h
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="requiere node")
+def test_la_torre_escapa_los_datos_de_los_usuarios():
+    from test_mejoras_v4_torre import _node
+    out = _node("""console.log(JSON.stringify([esc(`<img src=x onerror="a('b')">`), jsa("');alert(1);('"), urlSegura('javascript:alert(1)')]));""")
+    assert out[0] == "&lt;img src=x onerror=&quot;a(&#39;b&#39;)&quot;&gt;"
+    assert not re.search("[<>\"']", out[1]) and out[2] == ""

@@ -84,16 +84,6 @@ def test_tenis_claro_sin_emojis_y_precio_por_turno(monkeypatch):
     assert "href='/canchas?deporte=tenis'" in main and "white-space:nowrap" in main
 
 
-def test_entrar_acceso_de_revision_colapsado(monkeypatch):
-    monkeypatch.setattr(config, "GOOGLE_WEB_CLIENT_ID", "cid.apps.googleusercontent.com")
-    monkeypatch.setattr(config, "WEB_USUARIOS_PRUEBA", "rev@x.com:Clave-1234")
-    client.cookies.clear()
-    h = client.get("/entrar?volver=/canchas").text
-    assert "<details id='revision'" in h and "location.hash==='#revision'" in h and "hashchange" in h
-    assert "loading='lazy'" not in h.split("ent-form", 1)[0].split("<main", 1)[1]
-    assert "pcgCargando('Entrando…')" in h and "href='/canchas'>‹ Explorar canchas" in h and "/entrar'>" in h
-
-
 def test_ayuda_con_buscador_indice_y_textos_neutros():
     main = client.get("/ayuda").text.split("<main", 1)[1].split("</main>", 1)[0]
     assert "id='faqBusca'" in main and "href='#tema-1'" in main and "id='tema-1'" in main

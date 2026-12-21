@@ -297,7 +297,8 @@ async function flujoPago(pg, reg, vista, mob) {
       await ctx.close();
     }
   }
-  await b.close();
+  // Chrome a veces no avisa que ya cerró: el reporte no espera más de 10 s por eso.
+  await Promise.race([b.close(), new Promise(ok => setTimeout(ok, 10000))]);
 
   const malas = filas.filter(f => f.fallas.length);
   const csp = {};
