@@ -1,0 +1,248 @@
+"""MEJORAS WEB v4 (dic-2026): lo crítico de docs/plan/AUDITORIA_Y_PLAN_V4_PG.md.
+
+  · OSM: un salón de recepciones ("Salder de Receptiones") no es una cancha;
+  · cortacircuitos de Postgres: con la base caída cada página responde al instante;
+  · un solo cálculo de país en el navegador, igual al del servidor (EC y BO);
+  · correos: la pastilla de un pago rechazado no sale verde y todo va escapado;
+  · el celular reserva el alto de la barra inferior con `.tabbar-esp`;
+  · un único estado vacío en la portada (academias incluidas).
+
+Lo propio de cada zona vive en `test_mejoras_v4_{publicas,jugador,anfitrion,torre}.py`.
+"""
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import threading
+
+import pytest
+from fastapi.testclient import TestClient
+
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+sys.path.insert(0, os.path.dirname(__file__))
+
+import correos  # noqa: E402
+import main  # noqa: E402
+import paises  # noqa: E402
+from db import pg  # noqa: E402
+from web import descubrir, estilos_v3, explorador, osm, ui  # noqa: E402
+
+from test_web_reservas import db  # noqa: E402,F401  (base web simulada)
+
+anon = TestClient(main.app)
+
+
+# ── OpenStreetMap ─────────────────────────────────────────────────────────────
+
+def test_osm_descarta_locales_que_no_son_canchas():
+    assert osm.deporte_osm("soccer", "Salder de Receptiones") is None
+    for n in ("Salón de Eventos Los Álamos", "High School Saint George", "Recepciones El Dorado",
+              "Unidad Educativa Bolívar", "Colegio San Martín", "Capilla Santa Rosa", "Mercado Central", "MINCETUR"):
+        assert osm.deporte_osm("soccer", n) is None, n
+    # Nombres de clubes de verdad que contienen un trozo de esas palabras.
+    for n in ("Fútbol de Salón Los Pinos", "Club Salonika", "Deportivo Mercadal", "La Bombonera"):
+        assert osm.deporte_osm("soccer", n) == "futbol", n
+
+
+def test_osm_excluye_por_id_aunque_cambie_el_nombre():
+    assert "w437677690" in osm.IDS_EXCLUIDOS
+    fila = [-12.12, -77.0, "soccer", "Club Los Cedros", "lima"]
+    assert osm.procesar([fila + ["w437677690", "pitch"]]) == []
+    assert len(osm.procesar([fila + ["w1", "pitch"]])) == 1
+
+
+def test_osm_archivo_real_sin_salones_y_con_canchas():
+    _, lista = osm.cargar(osm.ARCHIVO)
+    assert len(lista) > 1300
+    assert not [c["nombre"] for c in lista if osm.NO_DEPORTIVOS.search(osm._sin_tildes(c["nombre"]))]
+    assert not [c for c in lista if "salder" in c["nombre"].lower()]
+
+
+def test_osm_radio_elegido_acotado():
+    assert descubrir._radio_osm(0) == descubrir._radio_osm(None) == descubrir.RADIO_M  # sin elección, el de siempre
+    assert descubrir._radio_osm(12000) == 12000
+    assert descubrir._radio_osm(1) == descubrir.RADIO_OSM_MIN
+    assert descubrir._radio_osm(10**9) == descubrir.RADIO_OSM_MAX
+
+
+# ── Cortacircuitos de Postgres ────────────────────────────────────────────────
+
+@pytest.fixture
+def base_caida(monkeypatch):
+    """Base que no responde; `intentos` cuenta cuántas veces se quiso conectar."""
+    intentos = []
+    estado = {"viva": False, "error": OSError("connection timeout expired")}
+
+    class Conx:
+        closed = False
+        autocommit = False
+
+    def conectar():
+        intentos.append(1)
+        if not estado["viva"]:
+            raise estado["error"]
+        return Conx()
+    monkeypatch.setattr(pg, "_conn", conectar)
+    monkeypatch.setattr(pg, "PAUSA_SEG", 15)
+    monkeypatch.setattr(pg, "_corte", {"hasta": 0.0, "error_en": 0.0})
+    return intentos, estado
+
+
+def test_corte_no_reintenta_durante_la_pausa(base_caida):
+    intentos, _ = base_caida
+    with pytest.raises(OSError):
+        pg._nueva_pool()
+    for _ in range(20):
+        with pytest.raises(pg.BaseEnPausa):
+            pg._nueva_pool()
+    assert len(intentos) == 1 and pg.error_hace_seg() is not None
+
+
+def test_corte_se_recupera_solo(base_caida):
+    intentos, estado = base_caida
+    with pytest.raises(OSError):
+        pg._nueva_pool()
+    estado["viva"] = True
+    pg._corte["hasta"] = 0.0  # terminó la pausa
+    assert pg._nueva_pool().autocommit is True
+    assert pg.error_hace_seg() is None and pg._nueva_pool() and len(intentos) == 3
+
+
+def test_corte_un_solo_hilo_prueba_al_terminar_la_pausa(base_caida, monkeypatch):
+    with pytest.raises(OSError):
+        pg._nueva_pool()
+    pg._corte["hasta"] = 0.0
+    probando, seguir, n = threading.Event(), threading.Event(), []
+
+    def lenta():
+        n.append(1)
+        probando.set()
+        seguir.wait(5)
+        raise OSError("sigue caída")
+    monkeypatch.setattr(pg, "_conn", lenta)
+
+    def probar():
+        with pytest.raises(OSError):
+            pg._nueva_pool()
+    t = threading.Thread(target=probar)
+    t.start()
+    assert probando.wait(5)
+    with pytest.raises(pg.BaseEnPausa):  # los demás no se cuelgan esperando
+        pg._nueva_pool()
+    seguir.set()
+    t.join(5)
+    assert len(n) == 1
+
+
+def test_corte_ignora_la_falta_de_cupos(base_caida):
+    """"Too many connections" = la base responde: el siguiente intento es válido."""
+    intentos, estado = base_caida
+    estado["error"] = OSError("FATAL: too many connections for role")
+    for _ in range(3):
+        with pytest.raises(OSError) as ex:
+            pg._nueva_pool()
+        assert not isinstance(ex.value, pg.BaseEnPausa)
+    assert len(intentos) == 3
+
+
+def test_salud_y_head_de_la_portada():
+    assert "db_error_hace_seg" in anon.get("/health").json()
+    r = anon.head("/")
+    assert r.status_code == 200 and r.content == b""
+
+
+# ── País en el navegador ──────────────────────────────────────────────────────
+
+CIUDADES = {"Lima": (-12.05, -77.04), "Arequipa": (-16.40, -71.54), "Piura": (-5.19, -80.63), "Cusco": (-13.53, -71.97),
+            "Quito": (-0.18, -78.47), "Guayaquil": (-2.19, -79.89), "Cuenca": (-2.90, -79.00), "Manta": (-0.95, -80.73),
+            "La Paz": (-16.50, -68.15), "Santa Cruz": (-17.78, -63.18), "Cochabamba": (-17.39, -66.16), "Tarija": (-21.53, -64.73)}
+
+
+def _js_pais() -> str:
+    js = ui.JS_NAV
+    ini = js.index("var CAJAS = ")
+    return js[ini:js.index("return mejor; };", ini) + len("return mejor; };")]
+
+
+def test_pais_sale_de_las_mismas_cajas_del_servidor():
+    cajas = json.loads(re.search(r"var CAJAS = (\{.*?\});", _js_pais()).group(1))
+    assert {k: tuple(v) for k, v in cajas.items()} == paises._CAJAS
+    assert paises.pais_de_coordenadas(*CIUDADES["Quito"]) == "EC"
+    assert paises.pais_de_coordenadas(*CIUDADES["La Paz"]) == "BO"
+    # Una sola implementación: nadie la vuelve a escribir en su página.
+    import glob
+    for f in glob.glob(os.path.join(os.path.dirname(ui.__file__), "*.py")):
+        src = open(f, encoding="utf-8").read()
+        assert "function paisDe(" not in src and "function jpPaisDe(" not in src, f
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="requiere node")
+def test_pais_en_el_navegador_igual_que_el_servidor():
+    prog = ("var window = {}; " + _js_pais() + " console.log(JSON.stringify("
+            + json.dumps(list(CIUDADES.values())) + ".map(function(p){ return window.pcgPaisDe(p[0], p[1]); })));")
+    out = json.loads(subprocess.run(["node", "-e", prog], capture_output=True, text=True, check=True, timeout=30).stdout)
+    assert dict(zip(CIUDADES, out)) == {n: paises.pais_de_coordenadas(*p) for n, p in CIUDADES.items()}
+
+
+# ── Correos ───────────────────────────────────────────────────────────────────
+
+def test_pastilla_de_un_pago_que_no_salio_nunca_es_verde():
+    for t in ("Pago rechazado", "PAGO RECHAZADO", "Comprobante rechazado", "Pago vencido", "Pago anulado", "Pago cancelado",
+              "Pago fallido", "Pago no confirmado"):
+        assert correos._pastilla(t) == (correos._MAL_BG, correos._MAL_FG), t
+    for t in ("Constancia de pago", "Pago confirmado", "Recibo"):
+        assert correos._pastilla(t) == (correos._OK_BG, correos._OK_FG), t
+    for t in ("Pago por confirmar", "Pago pendiente", "Recordatorio", ""):
+        assert correos._pastilla(t) == (correos._TINTE, correos._AZUL_OSC), t
+
+
+def test_correo_escapa_todo_lo_que_escribe_una_persona():
+    x = "<img src=x onerror=alert(1)>\"'"
+    html, _ = correos.plantilla(titulo=x, saludo=x, intro=x, datos=[(x, x)], lineas=[(x, x)], total=(x, x),
+                                boton=(x, "javascript:alert(1)"), notas=[x], etiqueta=x)
+    assert "<img src=x" not in html and "javascript:" not in html
+    assert "&lt;img src=x" in html
+    con_comilla, _ = correos.plantilla(titulo="t", saludo="s", intro="i", datos=[], lineas=[], total=None,
+                                       boton=("Ver", "https://x.pe/?a='onmouseover='alert(1)"), notas=[], etiqueta="Aviso")
+    assert "?a='onmouseover" not in con_comilla
+
+
+# ── Barra inferior del celular ────────────────────────────────────────────────
+
+def test_tabbar_reserva_su_alto_en_el_celular(db):  # noqa: F811
+    html = anon.get("/canchas").text
+    assert html.count("class='tabbar-esp'") == 1
+    assert html.index("<footer") < html.index("class='tabbar-esp'") < html.index("class='tabbar'")
+    css = estilos_v3.CSS
+    assert ".tabbar,.tabbar-esp{display:none}" in css                       # escritorio: no ocupa nada
+    assert re.search(r"\.tabbar-esp\{display:block;height:calc\(62px \+ env\(safe-area-inset-bottom", css)
+
+
+# ── Portada: un solo estado vacío ─────────────────────────────────────────────
+
+def test_academias_vacias_con_un_solo_mensaje(db, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(explorador.datos, "academias_publicas", lambda: [])
+    html = anon.get("/canchas?deporte=academias").text
+    assert html.count("class='expl-nada'") == 1 and "Todavía no hay academias publicadas" in html
+    assert "id='vacio'" not in html and "id='academias'" not in html
+
+
+def test_con_canchas_publicadas_solo_existe_el_aviso_del_filtro(db):  # noqa: F811
+    html = anon.get("/").text
+    assert html.count("id='vacio'") == 1 and "class='expl-nada'" not in html
+    dep_vacio = anon.get("/canchas?deporte=voley").text
+    assert dep_vacio.count("class='expl-nada'") + dep_vacio.count("id='vacio'") == 1
+
+
+def test_portada_sin_restos_oscuros_ni_emojis_en_las_categorias(db):  # noqa: F811
+    html = anon.get("/").text
+    marca = html.split("class='marca'", 1)[1]
+    for viejo in ("linear-gradient(135deg,#0B", "portada_noche", "50vw"):
+        assert viejo not in marca, viejo
+    assert all(len(c) == 2 and c[1].isprintable() and not re.search(r"[\U0001F300-\U0001FAFF]", c[1])
+               for c in explorador.CATEGORIAS)
+    # Contenido que exigen Culqi e INDECOPI.
+    for texto in ("Libro de Reclamaciones", "Términos", "Devoluciones", "Privacidad", "RUC", "id='c_apoderado'"):
+        assert texto in html, texto
