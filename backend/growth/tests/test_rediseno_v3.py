@@ -176,8 +176,10 @@ def test_torre_con_barra_lateral_blanca_paleta_e_iconos_de_linea():
     assert ".topnav-tab.on{background:#3056ED;color:#FFFFFF" in h
     assert "--bg:#F6F8FC" in h and "tabular-nums" in h
     assert "Torre Control" in h and 'id="side_amb"' in h and ".side-amb.prd{background:#C13515" in h
+    # (la máscara que desvanece el borde de una tira deslizable no pinta ningún degradado)
+    sin_mascaras = re.sub(r"mask-image:linear-gradient", "", h)
     for fuera in _PALETA_TORRE_FUERA + ("⟦i:", "__LOGO__"):
-        assert fuera not in h, fuera
+        assert fuera not in sin_mascaras, fuera
     # íconos de línea: cada uso tiene su símbolo en la hoja
     usados = set(re.findall(r"href=#i-([a-z0-9_-]+)", h))
     definidos = set(re.findall(r"<symbol id=\"i-([a-z0-9_-]+)\"", h))

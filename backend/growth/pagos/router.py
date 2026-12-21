@@ -2239,7 +2239,7 @@ def post_venta(req: VentaProductoReq) -> dict:
         comprador_nombre=req.comprador_nombre.strip(),
         vendedor_email=req.vendedor_id.strip().lower(),
         vendedor_nombre=req.vendedor_nombre.strip(),
-        monto_soles=req.monto_soles,
+        monto_soles=req.monto_soles, moneda=iso,
         creado_en=ahora(), estado="pagado"))
     return {"ok": True, "duplicada": False, "bruto_centimos": bruto,
             "comision_centimos": comision, "neto_centimos": bruto - comision}

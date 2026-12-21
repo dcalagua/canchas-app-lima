@@ -163,7 +163,7 @@ def test_torre_configura_regla_flags_y_textos_y_simula(monkeypatch):
     # Snapshot conserva los textos; la torre tiene el pane.
     assert stores.to_state()["cargo_servicio_textos"]["version"] >= 2
     html = cli.get("/admin").text
-    for t in ("Cargo por servicio", 'id="cargoPanel"', "cargarCargoServicio", "guardarCargoServicio", "simularCargo", "Cargo por servicio ${S(gCargo)}"):
+    for t in ("Cargo por servicio", 'id="cargoPanel"', "cargarCargoServicio", "guardarCargoServicio", "simularCargo", "Cargo por servicio ${dinero(cargo, m)}"):
         assert t in html, t
     for k in list(stores.config):
         if k.startswith("cargo_"):

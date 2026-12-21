@@ -1,5 +1,5 @@
-// BARRIDO WEB (CI): recorre las pantallas públicas, del jugador y del anfitrión
-// a 390 px (móvil) y 1440 px (escritorio) y FALLA si alguna pantalla:
+// BARRIDO WEB (CI): recorre las pantallas públicas, del jugador, del anfitrión y de la
+// torre de control (/admin) a 390 px (móvil) y 1440 px (escritorio) y FALLA si alguna pantalla:
 //   · no responde 200 (salvo las 404 a propósito),
 //   · tiene un error de JavaScript (pageerror o console.error),
 //   · abre un diálogo del navegador (alert/confirm/prompt: regla "Popups en la WEB"),
@@ -14,6 +14,7 @@
 //   BASE          URL del servidor (default http://localhost:8000)
 //   E2E_JUGADOR   correo:clave de la cuenta de revisión del jugador
 //   E2E_DUENO     correo:clave de la cuenta de revisión del dueño
+//   E2E_ADMIN     token de administrador de la torre (ADMIN_PANEL_TOKEN del servidor; default ci-admin)
 //   PW_CHROMIUM   ruta a un Chromium ya instalado (laptop); vacío = el de Playwright
 //   E2E_SALIDA    carpeta de capturas y reporte (default ./salida)
 //   E2E_SOLO      filtro por nombre de ruta (regex), para depurar
@@ -34,6 +35,7 @@ const CANCHA_FLUJO = process.env.E2E_CANCHA_FLUJO || 'demo_bombo_f1';
 fs.mkdirSync(path.join(OUT, 'capturas'), { recursive: true });
 
 const cuenta = v => { const s = process.env[v] || ''; const i = s.indexOf(':'); return i > 0 ? { usuario: s.slice(0, i), clave: s.slice(i + 1) } : null; };
+const TOKEN_TORRE = process.env.E2E_ADMIN || 'ci-admin';
 const CUENTAS = { anon: null, jugador: cuenta('E2E_JUGADOR'), dueno: cuenta('E2E_DUENO') };
 
 // [nombre, ruta, quién, status esperado]
@@ -90,6 +92,12 @@ const RUTAS = [
   ['anf_encargados', '/anfitrion/encargados?local=demo_arena_f7', 'dueno'],
   ['anf_perfil', '/anfitrion/perfil', 'dueno'],
   ['anf_devoluciones', '/anfitrion/cobros-club/devoluciones', 'dueno'],
+  // torre de control del operador (una sola página; la sección va en el hash)
+  ['torre_resumen', '/admin#resumen', 'torre'], ['torre_reclamos', '/admin#reclamos', 'torre'],
+  ['torre_liquidaciones', '/admin#liquidaciones', 'torre'], ['torre_correos', '/admin#comunicacion/correos', 'torre'],
+  ['torre_identidad', '/admin#identidad', 'torre'], ['torre_libro', '/admin#cobros/libro', 'torre'],
+  ['torre_cancelaciones', '/admin#cobros/cancelaciones', 'torre'], ['torre_canchas', '/admin#consultas/canchas', 'torre'],
+  ['torre_reservas', '/admin#consultas/reservas', 'torre'],
 ].filter(r => !SOLO || SOLO.test(r[0]));
 
 const VISTAS = [['mov', { width: 390, height: 844 }, true], ['pc', { width: 1440, height: 900 }, false]];
@@ -128,7 +136,8 @@ async function metricas(pg) {
     // Solo el más externo de cada rama (no reportar sus hijos).
     const raiz = fuera.filter(el => !fuera.some(o => o !== el && o.contains(el)));
     return {
-      h1: document.querySelectorAll('h1').length,
+      // La torre tiene además el título del ingreso: ahí cuenta solo el <h1> a la vista.
+      h1: [...document.querySelectorAll('h1')].filter(h => location.pathname !== '/admin' || h.offsetParent !== null).length,
       titulo: document.title.slice(0, 70),
       fuera: raiz.length,
       fueraDe: raiz.slice(0, 5).map(el => `${desc(el)} (${Math.round(el.getBoundingClientRect().right)}px)`),
@@ -161,6 +170,7 @@ async function abrirContexto(b, vp, mob, quien) {
     const j = await r.json().catch(() => ({}));
     if (!r.ok() || !j.ok) throw new Error(`login ${quien} falló: ${r.status()} ${JSON.stringify(j).slice(0, 200)}`);
   }
+  if (quien === 'torre') await ctx.addInitScript(t => { try { localStorage.setItem('pichangol_admin_tok', t); } catch (e) { /* about:blank */ } }, TOKEN_TORRE);
   const pg = await ctx.newPage();
   pg.on('pageerror', e => reg.actual.errores.push(String(e).slice(0, 300)));
   pg.on('console', m => {
@@ -188,7 +198,10 @@ function evaluar(fila, esperado) {
   if (fila.dialogos.length) fallas.push(`diálogo del navegador: ${fila.dialogos[0]}`);
   if (fila.fuera) fallas.push(`desborde: ${fila.fueraDe.join(', ')}`);
   if (!fila.h1) fallas.push('sin <h1>');
-  if (fila.st !== 'timeout' && !fila.cspModo) fallas.push('la página no trae cabecera CSP');
+  // /admin no lleva cabecera CSP a propósito (web/seguridad_web.py la excluye: usa X-Frame-Options y no-store).
+  const torre = fila.ruta.startsWith('/admin');
+  if (torre && !fila.torreDentro) fallas.push('la torre no abrió la sección pedida (¿token E2E_ADMIN?)');
+  if (fila.st !== 'timeout' && !fila.cspModo && !torre) fallas.push('la página no trae cabecera CSP');
   if (fila.csp.length) fallas.push(`CSP: ${fila.csp[0].directiva} ${fila.csp[0].bloqueado || fila.csp[0].muestra}`);
   const http5 = fila.http.filter(h => /^5\d\d /.test(h));
   if (http5.length) fallas.push(`petición ${http5[0]}`);
@@ -199,6 +212,8 @@ async function visitar(pg, reg, nombre, ruta, vista, esperado) {
   reg.actual = nuevoRegistro();
   let st = 0, csp = ''; const t0 = Date.now();
   try {
+    // Entre secciones de la torre solo cambia el hash y no habría carga: se parte de cero, como un F5.
+    if (ruta.includes('#')) await pg.goto('about:blank');
     const r = await pg.goto(BASE + ruta, { waitUntil: 'load', timeout: 45000 });
     st = r ? r.status() : 0;
     if (r) { const h = r.headers(); csp = h['content-security-policy'] ? 'bloqueo' : (h['content-security-policy-report-only'] ? 'reporte' : ''); }
@@ -210,7 +225,11 @@ async function visitar(pg, reg, nombre, ruta, vista, esperado) {
   await pg.screenshot({ path: path.join(OUT, 'capturas', `${nombre}_${vista}.png`) }).catch(() => {});
   const url = pg.url().replace(BASE, '');
   const redirigido = /^\/entrar/.test(url) && !/^\/entrar/.test(ruta);
-  const fila = { nombre, ruta, vista, st, ms, url, redirigido, cspModo: csp, ...m, ...reg.actual };
+  const torreDentro = ruta.startsWith('/admin') && await pg.evaluate(() => {
+    const sec = location.hash.slice(1).split('/')[0], p = document.getElementById('page-' + sec);
+    return !!p && p.offsetParent !== null;
+  }).catch(() => false);
+  const fila = { nombre, ruta, vista, st, ms, url, redirigido, cspModo: csp, torreDentro, ...m, ...reg.actual };
   fila.fallas = evaluar(fila, esperado || 200);
   return fila;
 }
@@ -256,10 +275,10 @@ async function flujoPago(pg, reg, vista, mob) {
   const filas = [];
   const t0 = Date.now();
   for (const [vista, vp, mob] of VISTAS) {
-    for (const quien of ['anon', 'jugador', 'dueno']) {
+    for (const quien of ['anon', 'jugador', 'dueno', 'torre']) {
       const rutas = RUTAS.filter(r => r[2] === quien);
       if (!rutas.length) continue;
-      if (quien !== 'anon' && !CUENTAS[quien]) { console.log(`(sin cuenta ${quien}: se saltan ${rutas.length} rutas)`); continue; }
+      if (quien !== 'anon' && quien !== 'torre' && !CUENTAS[quien]) { console.log(`(sin cuenta ${quien}: se saltan ${rutas.length} rutas)`); continue; }
       const { ctx, pg, reg } = await abrirContexto(b, vp, mob, quien);
       for (const [nombre, ruta, , esperado] of rutas) filas.push(await visitar(pg, reg, nombre, ruta, vista, esperado));
       // Chat real: el primer hilo de la bandeja (la clave va cifrada, no se puede escribir a mano).
