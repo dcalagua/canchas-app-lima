@@ -7,7 +7,7 @@ atributos `style` y el navegador recalculaba miles de reglas sueltas. Ahora
 esas reglas viven aquí, UNA vez, y viajan dentro del CSS versionado del sitio
 (`ui.CSS` → `/web/a/estilo.<huella>.css`, caché inmutable). También se
 mudaron aquí las hojas que esas páginas metían en línea en cada respuesta
-(calendario, menú, cuenta de cobro y la de "Tu negocio").
+(menú, cuenta de cobro y la de "Tu negocio").
 
 Reglas:
 - Prefijo `anf-` para las clases nuevas; las del negocio conservan `ng-`/`hm-`.
@@ -31,25 +31,6 @@ RAMPA = ["#F6F8FC", "#DDE6FF", "#B7C7FF", "#8DA5FA", "#5E7DF4", "#3056ED"]
 # Color de la insignia de segmento en Clientes (los que tienen token lo usan).
 SEG_FONDO = {"vip": "#B25E09", "recurrente": "var(--esmeralda)", "nuevo": "#3056ED",
              "riesgo": "var(--bad-fg)", "moroso": "var(--warn-fg)"}
-
-# ── Calendario semanal (antes `anfitrion._CSS_CAL`, en línea en cada página) ──
-_CAL = (
-    ""
-    ""
-    ""
-    ""
-    ""
-    ""
-    ""
-    ""
-    ""
-    ""
-    # Texto mínimo 12 px: "pagada", "cobrar en cancha" y el precio del turno libre.
-    ""
-    "@media(max-width:600px){"
-    ""
-    + ",".join(f".cal-sem[data-dia='{i}'] [data-col='{i}']" for i in range(7)) + "{display:table-cell}}"
-)
 
 # ── Menú del modo anfitrión y tarjeta "Cuenta de cobro" (Ingresos) ──
 _MENU = (
@@ -207,4 +188,4 @@ _TACTIL = """
 }
 """
 
-CSS = _CAL + _MENU + _ANF + _NG + _ESCALAS + _TACTIL
+CSS = _MENU + _ANF + _NG + _ESCALAS + _TACTIL

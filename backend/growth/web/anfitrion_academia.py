@@ -16,7 +16,6 @@ from __future__ import annotations
 import json
 import re
 import time
-from datetime import date
 from pathlib import Path
 
 from starlette.concurrency import run_in_threadpool
@@ -37,7 +36,7 @@ from fastapi.responses import HTMLResponse, JSONResponse
 import academia_plan as _ap
 import config
 import paises
-from web import almacen, catalogos, datos, sesion, ui
+from web import almacen, catalogos, datos, horarios, sesion, ui
 from web import vista_anfitrion as _va
 
 
@@ -161,9 +160,9 @@ def _landing_existe(aid: str) -> bool:
         return False
 
 
-def resumen_cobros(mats: list[dict]) -> tuple[float, float]:
+def resumen_cobros(mats: list[dict], hoy: str = "") -> tuple[float, float]:
     """(por cobrar, vencido) de las matrículas: cuotas sin pagar."""
-    hoy = date.today().isoformat()
+    hoy = hoy or horarios.ahora_local("PE").date().isoformat()
     por_cobrar = vencido = 0.0
     for m in mats:
         for c in (m.get("cuotas") or []):
@@ -328,9 +327,9 @@ def pagina_alumnos(request: Request, academia: str = "") -> HTMLResponse:
         return _pagina_gestion(ses, acads, a, "Alumnos", "Matrículas y cuotas.", _apw().paywall(a), ruta)
     sim = _moneda(a)
     mats = datos.matriculas_de_academias([a["id"]])
-    hoy = date.today().isoformat()
+    hoy = horarios.ahora_local(_ap.pais_de(a)).date().isoformat()
     mes = hoy[:7]
-    por_cobrar, vencido = resumen_cobros(mats)
+    por_cobrar, vencido = resumen_cobros(mats, hoy)
     cobrado_mes = 0.0
     filas = []
     for m in sorted(mats, key=lambda x: str(x.get("nombre") or "").lower()):

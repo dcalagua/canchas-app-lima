@@ -61,7 +61,7 @@ DESC: dict[str, str] = {
 # Páginas que no son un ítem del menú pero pertenecen a uno (para marcarlo).
 _ALIAS = (
     ("/anfitrion/calendario", "mis-canchas"), ("/anfitrion/reservas", "mis-canchas"),
-    ("/anfitrion/ingresos", "mis-canchas"), ("/anfitrion/canchas", "mis-canchas"),
+    ("/anfitrion/canchas", "mis-canchas"),
     ("/anfitrion/cancha/", "mis-canchas"), ("/anfitrion/local/", "mis-canchas"),
     ("/anfitrion/nueva", "mis-canchas"), ("/anfitrion/verificacion/", "mis-canchas"),
     ("/anfitrion/ocupacion", "reportes"), ("/anfitrion/cancelaciones", "reportes"),
@@ -325,6 +325,9 @@ JS = r"""
   var nav = document.getElementById('anfNav'); if(!nav) return;
   var dd = document.getElementById('anfMod');
   var barra = nav.closest('.anf-barra');
+  /* alto real de la barra (una o dos filas): lo usan los encabezados fijos de las vistas */
+  function alto(){ if(barra) document.documentElement.style.setProperty('--cab-h', barra.offsetHeight + 'px'); }
+  alto(); window.addEventListener('resize', alto);
   /* celular: deja a la vista el acceso activo dentro de la fila deslizable */
   var act = nav.querySelector('.anf-tab.sel, .anf-dd.sel');
   if(act && nav.scrollWidth > nav.clientWidth){ nav.scrollLeft = Math.max(0, act.offsetLeft - nav.offsetLeft - 16); }
