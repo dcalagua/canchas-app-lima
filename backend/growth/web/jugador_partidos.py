@@ -56,12 +56,12 @@ from convocatorias import service as conv
 from db import pg
 from db.store import MODOS_ASIGNACION, stores
 from web import catalogos, datos, horarios, sesion, ui
-from web.jugador_liga import (DEPORTES, DEPORTES_ACTIVOS, DEPORTES_CIRCUITO, PUNTOS_DERROTA,
+from web.jugador_liga import (DEPORTES, DEPORTES_ACTIVOS, PUNTOS_DERROTA,
                               PUNTOS_VICTORIA, _fernet, aviso_push, avatar, datos_ranking,
                               deportes_con_ranking, mi_nombre, perfiles, ranking_global, ref_de,
                               sin_sesion)
 from web.ui import PLAY_URL, e
-from web.jugador_ui import ic as _ic, ic_deporte as _ic_dep  # íconos de línea (rediseño v3)
+from web.jugador_ui import burbuja, ic as _ic, ic_deporte as _ic_dep  # íconos de línea (rediseño v3)
 from config import MARCA  # noqa: E402 — nombre y dominio de marca (un solo lugar)
 
 router = APIRouter(tags=["web-jugador-partidos"])
@@ -123,11 +123,22 @@ function jpEsc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, functio
 _CSS = """
 .jp-wrap{max-width:760px;margin:10px auto 70px;min-width:0}
 .jp-wrap h1{font-size:28px;margin:4px 0 6px;letter-spacing:-.3px}
+.jp-wrap.ancha{max-width:1200px}
+.jp-cab{display:flex;align-items:flex-end;justify-content:space-between;gap:12px 20px;flex-wrap:wrap;margin:0 0 14px}
+.jp-cab .sub{margin:0}
+.jp-cab .acc{display:flex;flex-wrap:wrap;gap:10px}
+.jp-cab .btn{margin:0;width:auto}
+/* Tarjetas en dos columnas en escritorio; las acciones quedan al pie de cada una. */
+.jp-lista{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+.jp-lista .jp-card{margin:0;display:flex;flex-direction:column;color:inherit;text-decoration:none}
+.jp-lista .jp-acc,.jp-lista .jp-barra{margin-top:auto}
+.jp-lista .jp-acc{padding-top:12px}
+a.jp-card:hover{border-color:#CFD7EC}
+@media(min-width:760px){.jp-lista{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .jp-volver{color:#5A6278;text-decoration:none;font-size:14px}
 .jp-hero{background:#fff;color:#1B2140;border:1px solid #E5E9F5;border-radius:18px;padding:20px;margin:8px 0 14px;box-shadow:0 1px 3px rgba(27,33,64,.06),0 4px 12px rgba(48,86,237,.05)}
 .jp-hero h1{color:#1B2140;margin:0 0 2px}
 .jp-hero p{margin:0 0 12px;color:#5A6278}
-.jp-hero .jp-link{display:inline-flex;align-items:center;gap:8px;background:#F3F5FF;color:#2442C4;text-decoration:none;font-weight:700;font-size:13.5px;border-radius:10px;padding:8px 12px;margin:0 8px 6px 0}
 .jp-card{background:#fff;border:1px solid #E5E9F5;border-radius:18px;box-shadow:0 1px 3px rgba(27,33,64,.06),0 4px 12px rgba(48,86,237,.05);padding:16px;margin:0 0 14px;min-width:0}
 .jp-top{display:flex;align-items:center;gap:12px;min-width:0}
 .jp-dep{width:44px;height:44px;border-radius:50%;background:#F3F5FF;color:#3056ED;display:inline-flex;align-items:center;justify-content:center;font-size:22px;flex:none}
@@ -136,7 +147,7 @@ _CSS = """
 .jp-top .t small{color:#5A6278}
 .jp-pill{display:inline-block;border-radius:999px;padding:5px 10px;font-weight:800;font-size:12px;white-space:nowrap}
 .jp-pill.ok{background:#F3F5FF;color:#2442C4}.jp-pill.gris{background:#E5E9F5;color:#5A6278}
-.jp-pill.warn{background:#FFF4E5;color:#B25E09}.jp-pill.info{background:#F3F5FF;color:#2442C4}.jp-pill.bad{background:#FEF0ED;color:#C13515}
+.jp-pill.warn{background:#FFF4E5;color:#9A4F08}.jp-pill.info{background:#F3F5FF;color:#2442C4}.jp-pill.bad{background:#FEF0ED;color:#C13515}
 .jp-lin{display:flex;gap:8px;color:#5A6278;font-size:13.5px;margin:6px 0 0;min-width:0}
 .jp-lin span:last-child{min-width:0;overflow-wrap:anywhere}
 .jp-acc{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
@@ -144,6 +155,8 @@ _CSS = """
 .jp-vacio{text-align:center;color:#5A6278;padding:34px 12px}
 .jp-vacio .em{font-size:54px;display:block;margin-bottom:8px}
 .jp-vacio b{display:block;color:#1B2140;font-size:18px;margin-bottom:4px}
+.jp-vacio .acciones{justify-content:center}
+.jp-vacio .acciones .btn{margin:0;flex:none}
 .jp-chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 12px}
 .jp-chips .chip{max-width:100%;white-space:normal}
 .jp-wrap.con-fab{padding-bottom:70px}
@@ -489,24 +502,25 @@ def _pais_usuario(email: str) -> str:
         return "PE"
 
 
-def _preview_circuito() -> str:
-    """`_CircuitoPreview`: top-3 del primer deporte de raqueta con ranking."""
-    try:
-        d = datos_ranking()
-        deps = [x for x in deportes_con_ranking(d) if x in DEPORTES_CIRCUITO]
-    except Exception:  # noqa: BLE001
-        return ""
-    if not deps:
-        return ""
-    top = ranking_global(d, deps[0])[:3]
-    filas = "".join(
-        f"<div class='jp-mini'><span>{[_ic('medalla'), _ic('medalla'), _ic('medalla')][i]}</span><span class='nm'>{e(f['nombre'] or 'Jugador')}"
-        + ("<span class='jp-pro'>PRO</span>" if f["email"] and stores.pro_activo(f["email"]) else "")
-        + f"</span><small>{f['pj']} PJ</small><span class='pt'>{f['puntos']} pts</span></div>" for i, f in enumerate(top))
-    return (f"<a class='jp-card' href='/liga?deporte={deps[0]}' style='display:block;text-decoration:none;color:inherit'>"
-            f"<div class='jp-top'><span class='jp-dep'>{_ic('trofeo')}</span><div class='t'><b>Circuito {MARCA}</b>"
-            "<small>Ranking de tu ciudad · rétalos y sube</small></div><span style='font-size:22px;color:#5A6278'>›</span></div>"
-            + (f"<div style='margin-top:8px'>{filas}</div>" if filas else "") + "</a>")
+_TAB_SEL = " class='sel' aria-current='page'"
+# Ícono de línea de cada etiqueta (`juego.ETIQUETAS` lleva el emoji del APK).
+_ICONO_ETIQUETA = {"cancha_reservada": "check", "se_divide": "billete", "amistoso": "saludo", "traer_pechera": "vestuario",
+                   "falta_arquero": "mano", "llevo_pelotas": "boleador", "mixto": "usuarios", "solo_mujeres": "usuario",
+                   "mayores_35": "medalla"}
+
+
+def _sin_emoji(t: str) -> str:
+    """Texto de los catálogos de `juego` (compartidos con el APK) sin su emoji inicial."""
+    ini, _, resto = t.partition(" ")
+    return resto if resto and not ini[:1].isalnum() else t
+
+
+def _nivel_txt(clave: str) -> str:
+    return _sin_emoji(juego.etiqueta_nivel(clave))
+
+
+def _ic_etiqueta(clave: str) -> str:
+    return _ic(_ICONO_ETIQUETA.get(clave, "etiqueta"), 15)
 
 
 def _nombre_modalidad(p: dict) -> str:
@@ -546,12 +560,12 @@ def _tarjeta_partido(p: dict, yo: str) -> str:
     if p["sede"]:
         lin += f"<div class='jp-lin'><span>{_ic('pin')}</span><span>{e(p['sede'])}<b class='jp-km'></b></span></div>"
     lin += (f"<div class='jp-lin'><span>{_ic('usuarios')}</span><span>{n} de {p['cupos']} jugadores · {e(_nombre_modalidad(p))}"
-            f"{'' if partner else ' · ' + e(_etq(p['deporte']))}</span></div>")
+            f"{'' if partner or _nombre_modalidad(p) == _etq(p['deporte']) else ' · ' + e(_etq(p['deporte']))}</span></div>")
     if p.get("nivel"):
-        lin += f"<div class='jp-lin'><span>{_ic('barras')}</span><span>Nivel {e(juego.etiqueta_nivel(p['nivel']))}</span></div>"
+        lin += f"<div class='jp-lin'><span>{_ic('barras')}</span><span>Nivel {e(_nivel_txt(p['nivel']))}</span></div>"
     if p.get("etiquetas"):
         lin += "<div class='jp-ets'>" + "".join(
-            f"<span class='jp-et'>{e(juego.ETIQUETAS[k][0])} {e(juego.ETIQUETAS[k][1])}</span>"
+            f"<span class='jp-et'>{_ic_etiqueta(k)} {e(juego.ETIQUETAS[k][1])}</span>"
             for k in p["etiquetas"] if k in juego.ETIQUETAS) + "</div>"
     elif p["nota"]:   # publicado por un APK anterior (texto libre)
         lin += f"<div class='jp-lin'><span>{_ic('portapapeles')}</span><span>{e(p['nota'])}</span></div>"
@@ -568,8 +582,8 @@ def _tarjeta_partido(p: dict, yo: str) -> str:
         else:
             acc += f"<button type='button' class='btn sec' data-salir='{pid}'>Salir</button>"
     else:
-        acc = ("<button type='button' class='btn' disabled style='background:#B8C0D4'>Completo</button>" if lleno
-               else f"<button type='button' class='btn' data-apuntar='{pid}'>{'Juego contigo' if partner else '＋ Me apunto'}</button>")
+        acc = ("<button type='button' class='btn' disabled style='background:#E5E9F5;color:#5A6278'>Completo</button>" if lleno
+               else f"<button type='button' class='btn' data-apuntar='{pid}'>{'Juego contigo' if partner else 'Me apunto'}</button>")
     if p.get("cancha_id"):
         acc += f"<a class='btn sec' href='/reservar/{quote(p['cancha_id'], safe='')}'>{_ic('cancha')} Ver cancha</a>"
     pais_p = paises.pais_de_coordenadas(p["lat"], p["lng"]) if p["lat"] is not None and p["lng"] is not None else ""
@@ -593,19 +607,26 @@ def _texto_prefs(pr: dict) -> str:
 
 
 _CSS_JY = """
-.jp-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:4px 0 6px}
-.jp-tile{display:flex;flex-direction:column;align-items:flex-start;gap:4px;background:#fff;color:#1B2140;border:1px solid #E5E9F5;border-radius:14px;padding:14px;text-decoration:none;font:inherit;text-align:left;cursor:pointer;min-width:0}
-.jp-tile .em{font-size:24px}.jp-tile b{font-size:14.5px}.jp-tile small{color:#5A6278;font-size:12px}
-.jp-tile.sel{background:#F3F5FF;border-color:#3056ED;color:#1B2140}
-.jp-tile:hover{border-color:#CFD7EC}
-.jp-av-card{display:flex;gap:12px;align-items:center}
-.jp-av-card .t{flex:1;min-width:0}.jp-av-card .t b{display:block}.jp-av-card .t small{color:#5A6278}
+.jp-tabs{display:flex;gap:4px;border-bottom:1px solid #E5E9F5;margin:0 0 12px}
+.jp-tabs a{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 12px;font-weight:700;color:#5A6278;text-decoration:none;border-bottom:2px solid transparent}
+.jp-tabs a.sel{color:#3056ED;border-color:#3056ED}
+.jp-av-card .t{display:flex;gap:12px;align-items:center;min-width:0}.jp-av-card .t b{display:block}.jp-av-card .t small{color:#5A6278}
+.jp-av-card .btn{width:100%;margin:12px 0 0}
+.jp-ir{display:flex;align-items:center;gap:10px;padding:14px 16px;font-weight:700;color:#1B2140;text-decoration:none;border-top:1px solid #E5E9F5}
+.jp-ir:first-child{border-top:0}
+.jp-ir .f{margin-left:auto;color:#5A6278}
+.jp-ir:hover{background:#F6F8FC}
+.jp-irs{padding:0;overflow:hidden}
+/* Filtros: en el celular cada grupo es una sola fila que se desliza. */
+.jp-filtros{display:flex;flex-wrap:wrap;gap:8px 20px;margin:0 0 12px}
+.jp-filtros .jp-chips{margin:0}
+@media(max-width:600px){.jp-filtros{flex-direction:column;flex-wrap:nowrap}.jp-filtros .jp-chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:2px 16px}.jp-filtros .chip{flex:none}}
 .jp-ubic{display:flex;flex-wrap:wrap;align-items:center;gap:8px;color:#5A6278;font-size:13.5px;margin:4px 0 6px}
 .jp-ubic select{width:auto;padding:6px 10px;border:1px solid #E5E9F5;border-radius:999px;background:#fff;font:inherit}
 .jp-km{font-weight:700;color:#2442C4;margin-left:4px}
-.jp-nota{background:#FFF4E5;color:#B25E09;border-radius:12px;padding:10px 12px;font-size:13px;margin:0 0 10px}
+.jp-nota{background:#FFF4E5;color:#9A4F08;border-radius:12px;padding:10px 12px;font-size:13px;margin:0 0 10px}
 .jp-ets{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0}
-.jp-et{background:#F6F8FC;border:1px solid #E5E9F5;border-radius:999px;padding:4px 10px;font-size:12.5px}
+.jp-et{display:inline-flex;align-items:center;gap:5px;color:#1B2140;background:#F6F8FC;border:1px solid #E5E9F5;border-radius:999px;padding:4px 10px;font-size:12.5px}
 .jp-jug{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid #F6F8FC;min-width:0}
 .jp-jug:first-child{border-top:0}
 .jp-jug .q{flex:1;min-width:0}.jp-jug .q b{display:block;overflow-wrap:anywhere}.jp-jug .q small{color:#5A6278}
@@ -615,8 +636,9 @@ _CSS_JY = """
 .jp-sw{display:flex;align-items:flex-start;gap:12px;padding:12px 0;border-top:1px solid #F6F8FC;cursor:pointer;text-align:left}
 .jp-sw input{width:auto!important;flex:none;margin-top:3px;transform:scale(1.2)}
 .jp-sw b{display:block}.jp-sw small{color:#5A6278}
-@media (max-width:600px){#jpAvisos{flex-wrap:wrap}#jpAvisos .btn{width:100%}.jp-tiles{grid-template-columns:minmax(0,1fr)}.jp-tile{flex-direction:row;align-items:center}.jp-tile small{display:none}
-.jp-jug{flex-wrap:wrap}.jp-jug .acc{width:100%;justify-content:flex-start}}
+@media(min-width:901px){.jp-fab{display:none}}
+@media(max-width:900px){.jp-cab .jp-org{display:none}}
+@media (max-width:600px){.jp-jug{flex-wrap:wrap}.jp-jug .acc{width:100%;justify-content:flex-start}}
 """
 
 
@@ -636,11 +658,14 @@ def pagina_partidos(request: Request, pais: str = "", tab: str = "") -> HTMLResp
     lista = [p for p in todos if (p.get("tipo") == "partner") == (tab == "partner")]
     deps = juego.DEPORTES_PARTNER if tab == "partner" else juego.DEPORTES_JUEGO
     chips = "".join(f"<button type='button' class='chip{' sel' if k == iso else ''}' data-fpais='{k}'>{ui.bandera(k)} {n}</button>" for k, n in _PAISES)
-    vacio_txt = ("<b>Nadie busca partner por ahora</b>Publica “Busco partner” o escríbele a un jugador disponible de abajo."
+    vacio_txt = ("<b>Nadie busca partner por ahora</b>Publica “Busco partner” o escríbele a un jugador disponible."
                  if tab == "partner" else
                  "<b>No hay partidos abiertos cerca</b>¿Te falta gente para jugar? Organiza tu partido y deja que otros se apunten; te avisamos a los de la zona.")
     tarjetas = "".join(_tarjeta_partido(p, yo) for p in lista)
-    vacio = f"<div class='jp-vacio' id='jpVacio' style='{'' if not lista else 'display:none'}'><span class='em'>{_ic('tenis') if tab == 'partner' else _ic('futbol')}</span>{vacio_txt}</div>"
+    crear_tipo, crear_txt = ("partner", "Busco partner") if tab == "partner" else ("partido", "Organizar partido")
+    vacio = (f"<div class='jp-vacio' id='jpVacio' style='{'' if not lista else 'display:none'}'>{burbuja('tenis' if tab == 'partner' else 'futbol')}{vacio_txt}"
+             f"<div class='acciones'><button type='button' class='btn' onclick=\"jpCrear('{crear_tipo}')\">{crear_txt}</button>"
+             "<a class='btn sec' href='/canchas'>Explorar canchas</a></div></div>")
     pr = juego.prefs_de(yo)
     niveles = datos.niveles_de(yo)
     mis_niveles = {n["deporte"]: juego.nivel_banda(n["nivel"]) for n in niveles}
@@ -649,12 +674,12 @@ def pagina_partidos(request: Request, pais: str = "", tab: str = "") -> HTMLResp
            "deportes": [[d, _etq(d), _emo(d)] for d in juego.DEPORTES_JUEGO],
            "partner": juego.DEPORTES_PARTNER,
            "modalidades": [[k, t, n] for k, t, n in juego.MODALIDADES_PARTNER],
-           "niveles": [[k, t] for k, t, _, _ in juego.NIVELES],
-           "etiquetas": [[k, em, tx, deps_ or []] for k, (em, tx, deps_) in juego.ETIQUETAS.items()],
+           "niveles": [[k, _sin_emoji(t)] for k, t, _, _ in juego.NIVELES],
+           "etiquetas": [[k, _ic_etiqueta(k), tx, deps_ or []] for k, (_, tx, deps_) in juego.ETIQUETAS.items()],
            "maxEts": juego.MAX_ETIQUETAS, "radios": juego.RADIOS,
-           "franjas": [[k, t] for k, t in juego.FRANJAS], "dias": [[k, t] for k, t in juego.DIAS],
+           "franjas": [[k, _sin_emoji(t)] for k, t in juego.FRANJAS], "dias": [[k, t] for k, t in juego.DIAS],
            "prefs": juego.publicas(pr), "misNiveles": mis_niveles, "nivelSinDato": juego.nivel_banda(None),
-           "paisFijo": pais_fijo, "paisDefault": iso, "cajas": paises._CAJAS, "depIni": dep_ini,
+           "paisFijo": pais_fijo, "paisDefault": iso, "depIni": dep_ini,
            "nombresPais": dict(_PAISES),
            "hoy": hoy.isoformat(), "max": (hoy + timedelta(days=90)).isoformat(),
            "proximos": [[(hoy + timedelta(days=i)).isoformat(), "Hoy" if i == 0 else "Mañana" if i == 1 else fecha_legible((hoy + timedelta(days=i)).isoformat())] for i in range(7)]}
@@ -665,33 +690,33 @@ def pagina_partidos(request: Request, pais: str = "", tab: str = "") -> HTMLResp
     f_cu = "".join(f"<button type='button' class='chip{' sel' if k == 'hoy' else ''}' data-fcu='{k}'>{t}</button>"
                    for k, t in (("todos", "Cuando sea"), ("hoy", "Hoy"), ("manana", "Mañana"), ("finde", "Este finde")))
     radios = "".join(f"<option value='{r}'>{r} km</option>" for r in juego.RADIOS)
-    tiles = (f"<a class='jp-tile{' sel' if tab == 'partidos' else ''}' href='/partidos?tab=partidos'><span class='em'>{_ic('futbol')}</span><b>Busco partido</b><small>Únete a uno que esté cerca</small></a>"
-             f"<button type='button' class='jp-tile' onclick=\"jpCrear('partido')\"><span class='em'>{_ic('megafono')}</span><b>Organizo un partido</b><small>Publica y completa tu equipo</small></button>"
-             f"<a class='jp-tile{' sel' if tab == 'partner' else ''}' href='/partidos?tab=partner'><span class='em'>{_ic('tenis')}</span><b>Busco partner</b><small>Tenis y pickleball</small></a>")
+    tabs = "<nav class='jp-tabs' aria-label='Qué buscas'>" + "".join(
+        f"<a{_TAB_SEL if k == tab else ''} href='/partidos?tab={k}'>{_ic(ico)} {t}</a>"
+        for k, ico, t in (("partidos", "futbol", "Busco partido"), ("partner", "tenis", "Busco partner"))) + "</nav>"
     seccion_disp = ("" if tab != "partner" else
                     f"<div class='jp-sec'>{_ic('mano')} Jugadores disponibles cerca</div>"
                     "<div class='jp-card' id='jpDisp'><div class='jp-vacio' style='padding:18px'>Activa tu ubicación para ver quién quiere jugar cerca de ti.</div></div>")
-    fab = ("<button type='button' class='btn jp-fab' onclick=\"jpCrear('partner')\">＋ Busco partner</button>" if tab == "partner"
-           else "<button type='button' class='btn jp-fab' onclick=\"jpCrear('partido')\">＋ Organizar partido</button>")
-    cuerpo = (f"<style>{_CSS}{_CSS_JY}</style><div class='jp-wrap con-fab'><a class='jp-volver' href='/perfil'>‹ Perfil</a>"
-              "<div class='jp-hero'><h1>Juega ya</h1><p>Encuentra un partido, organiza el tuyo o busca con quién jugar.</p>"
-              f"<div class='jp-tiles'>{tiles}</div>"
-              f"<a class='jp-link' href='/pichangas'>{_ic('calendario')} Pichangas de mi club ›</a>"
-              f"<a class='jp-link' href='/liga'>{_ic('trofeo')} Liga y retos ›</a></div>"
-              f"<div class='jp-card jp-av-card' id='jpAvisos'><span class='jp-dep'>{_ic('campana')}</span><div class='t'>"
-              f"<b>Avísame partidos cerca</b><small id='jpAvTxt'>{e(_texto_prefs(pr))}</small></div>"
-              "<button type='button' class='btn sec' onclick='jpPrefs()'>Configurar</button></div>"
+    lado = (f"<div class='jp-card jp-av-card' id='jpAvisos'><div class='t'><span class='jp-dep'>{_ic('campana')}</span><div>"
+            f"<b>Avísame partidos cerca</b><small id='jpAvTxt'>{e(_texto_prefs(pr))}</small></div></div>"
+            "<button type='button' class='btn sec' onclick='jpPrefs()'>Configurar avisos</button></div>"
+            f"<div class='jp-card jp-irs'><a class='jp-ir' href='/pichangas'>{_ic('calendario')} Pichangas de mi club <span class='f'>›</span></a>"
+            f"<a class='jp-ir' href='/liga'>{_ic('trofeo')} Liga y retos <span class='f'>›</span></a></div>")
+    fab = f"<button type='button' class='btn jp-fab' onclick=\"jpCrear('{crear_tipo}')\">{_ic('mas')} {crear_txt}</button>"
+    cuerpo = (f"<style>{_CSS}{_CSS_JY}</style><div class='jp-wrap ancha con-fab'><a class='jp-volver' href='/perfil'>‹ Perfil</a>"
+              "<div class='jp-cab'><div><h1>Juega ya</h1><p class='sub'>Encuentra un partido, organiza el tuyo o busca con quién jugar.</p></div>"
+              f"<button type='button' class='btn jp-org' onclick=\"jpCrear('{crear_tipo}')\">{_ic('mas')} {crear_txt}</button></div>"
+              f"<div class='jg-dos der'><div class='jg-col'>{tabs}"
               f"<div class='jp-ubic'><span id='jpUbic'>{_ic('pin')} Buscando tu ubicación…</span><select id='jpRadio' aria-label='Radio'>{radios}</select>"
               "<button type='button' class='chip' id='jpUbicBtn' style='display:none' onclick='jpUbicar(true)'>Usar mi ubicación</button></div>"
-              f"<div class='jp-chips'>{f_deps}</div><div class='jp-chips'>{f_cu}"
-              f"<button type='button' class='chip' data-fniv='1'>{_ic('barras')} De mi nivel</button></div>"
-              f"<div class='jp-sec'>{'Buscan partner' if tab == 'partner' else 'Partidos abiertos'}</div>"
+              f"<div class='jp-filtros'><div class='jp-chips'>{f_deps}</div><div class='jp-chips'>{f_cu}"
+              f"<button type='button' class='chip' data-fniv='1'>{_ic('barras')} De mi nivel</button></div></div>"
               "<div class='jp-nota' id='jpNota' style='display:none'></div>"
-              f"{tarjetas}{vacio}{seccion_disp}"
+              f"<div class='jp-lista'>{tarjetas}</div>{vacio}{seccion_disp}"
               f"<div class='jp-chips' style='margin-top:18px'>{chips}</div></div>"
+              f"<aside class='jg-col' aria-label='Avisos y más'>{lado}</aside></div></div>"
               f"{fab}<datalist id='jpSedes'>{opciones}</datalist>"
               f"<script>window.JP={_js(cfg)};</script><script>{_JS_BASE}{_JS_PARTIDOS}</script>")
-    return ui.shell("Juega ya", cuerpo, sesion=ses, titulo_tab=f"Juega ya · {MARCA}")
+    return ui.shell("Juega ya", cuerpo, sesion=ses, ancho=True, titulo_tab=f"Juega ya · {MARCA}")
 
 
 _JS_PARTIDOS = (r"""
@@ -701,16 +726,7 @@ try { var _r = +localStorage.getItem('pcg_radio'); if([5,10,20,30].indexOf(_r) >
 function jpKm(a, b, c, d){ var R = 6371, r = Math.PI / 180, x = Math.sin((c - a) * r / 2), y = Math.sin((d - b) * r / 2);
   var h = x * x + Math.cos(a * r) * Math.cos(c * r) * y * y; return 2 * R * Math.asin(Math.min(1, Math.sqrt(h))); }
 function jpFmtKm(k){ return k < 1 ? '< 1' : (Math.round(k * 10) / 10).toString().replace('.', ','); }
-// País de una coordenada (= `paises.pais_de_coordenadas`).
-function jpPaisDe(lat, lng){
-  var dentro = [], todos = [];
-  Object.keys(JP.cajas).forEach(function(k){ var c = JP.cajas[k]; todos.push(k);
-    if(lat >= c[0] && lat <= c[1] && lng >= c[2] && lng <= c[3]) dentro.push(k); });
-  var cand = dentro.length ? dentro : todos;
-  return cand.sort(function(a, b){ var A = JP.cajas[a], B = JP.cajas[b];
-    return Math.hypot(lat - A[4], lng - A[5]) - Math.hypot(lat - B[4], lng - B[5]); })[0];
-}
-function jpEnMiPais(){ return !!JY.yo && jpPaisDe(JY.yo.lat, JY.yo.lng) === JY.pais; }
+function jpEnMiPais(){ return !!JY.yo && pcgPaisDe(JY.yo.lat, JY.yo.lng) === JY.pais; }
 function jpHoyLocal(){ var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
 function jpCuando(f){
   if(JY.cu === 'todos') return true;
@@ -757,7 +773,7 @@ window.jpUbicar = function(interactivo){
   navigator.geolocation.getCurrentPosition(function(pos){
     JY.yo = {lat: pos.coords.latitude, lng: pos.coords.longitude};
     try { localStorage.setItem('pcg_ubic', JSON.stringify(JY.yo)); } catch(e){}
-    if(JY.paisAuto) JY.pais = jpPaisDe(JY.yo.lat, JY.yo.lng);
+    if(JY.paisAuto) JY.pais = pcgPaisDe(JY.yo.lat, JY.yo.lng);
     jpUbicTxt(); jpAplicar(); jpDisponibles();
     if(JP.prefs && (JP.prefs.avisos || JP.prefs.disponible))
       fetch('/web/juego/tocar', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(JY.yo)}).catch(function(){});
@@ -835,7 +851,7 @@ window.jpCrear = function(tipo, reusar){
     + "<label class='l'>Nivel</label><div class='jp-chips' id='jpNiv'></div>"
     + "<label class='l'>Detalles (hasta " + JP.maxEts + ")</label><div class='jp-chips' id='jpEts'></div>"
     + "</div>";
-  pcgConfirmar({titulo: F.tipo === 'partner' ? 'Busco partner' : 'Organizar partido', icono: F.tipo === 'partner' ? '' : '', html: html,
+  pcgConfirmar({titulo: F.tipo === 'partner' ? 'Busco partner' : 'Organizar partido', icono: F.tipo === 'partner' ? 'tenis' : 'futbol', html: html,
     confirmar: 'Publicar', cancelar: 'Cancelar'}).then(function(ok){
     if(!ok) return;
     V = {sede: document.getElementById('jpSede').value, fecha: document.getElementById('jpFecha').value, hora: document.getElementById('jpHora').value};
@@ -937,7 +953,7 @@ document.addEventListener('click', function(ev){
       if(!ok) return; jpPost('/web/partidos/' + pid + '/eliminar', {}, 'Eliminando…').then(function(j){ if(j.ok){ pcgToast('Partido eliminado.'); pcgRecargar(); } else jpFallo(j); });
     }); return; }
 });
-try { var _g = JSON.parse(localStorage.getItem('pcg_ubic') || 'null'); if(_g && _g.lat){ JY.yo = _g; if(JY.paisAuto) JY.pais = jpPaisDe(_g.lat, _g.lng); } } catch(e){}
+try { var _g = JSON.parse(localStorage.getItem('pcg_ubic') || 'null'); if(_g && _g.lat){ JY.yo = _g; if(JY.paisAuto) JY.pais = pcgPaisDe(_g.lat, _g.lng); } } catch(e){}
 jpUbicTxt(); jpAplicar(); jpDisponibles(); jpUbicar(false);
 """).replace('⟦MARCA⟧', MARCA)
 
@@ -1039,8 +1055,8 @@ def web_disponibles(request: Request, deporte: str, lat: float, lng: float, radi
         return err
     js = juego.disponibles(ses["email"], deporte, lat, lng, radio_km)
     out = [{"ref": ref_de(j["email"]), "nombre": j["nombre"], "foto": j["foto"], "km": j["km"],
-            "nivel_txt": (f"{juego.etiqueta_nivel(j['banda'])} · {j['nivel']:.1f}" if j["nivel"] is not None
-                          else juego.etiqueta_nivel(j["banda"])),
+            "nivel_txt": (f"{_nivel_txt(j['banda'])} · {j['nivel']:.1f}" if j["nivel"] is not None
+                          else _nivel_txt(j["banda"])),
             "franjas": j["franjas"], "dias": j["dias"]} for j in js]
     return JSONResponse({"ok": True, "jugadores": out})
 
@@ -1164,17 +1180,16 @@ def _chip_modo(m: str) -> str:
 def _barra(total_conf: int, cupos: int, espera: int, libres: int, cerrada: bool) -> str:
     ratio = min(1.0, total_conf / (cupos or 1))
     lleno = libres == 0
-    der = "" if cerrada else (f"<span class='der' style='color:{'#B25E09' if lleno else '#2442C4'}'>{'Lista llena' if lleno else f'{libres} libres'}</span>")
+    der = "" if cerrada else (f"<span class='der' style='color:{'#9A4F08' if lleno else '#2442C4'}'>{'Lista llena' if lleno else f'{libres} libres'}</span>")
     return (f"<div class='jp-barra{' llena' if lleno else ''}'><i style='width:{ratio * 100:.0f}%'></i></div>"
             f"<div class='jp-cupos'><span>{_ic('usuarios')} <b>{total_conf}/{cupos}</b> confirmados</span>"
             + (f"<span style='color:#5A6278'>{_ic('espera')} {espera} en espera</span>" if espera else "") + der + "</div>")
 
 
-def _mi_estado_chip(cid: int, yo: str) -> str:
-    est = conv.estado_socio(cid, yo).get("estado_efectivo")
-    return {"confirmado": f"<span class='jp-pill ok'>{_ic('check')} Estás dentro</span>",
-            "lista_espera": f"<span class='jp-pill warn'>{_ic('espera')} En espera</span>",
-            "en_bolsa": f"<span class='jp-pill info'>{_ic('dado')} En la bolsa</span>"}.get(est, "")
+# Estado del jugador en una pichanga → chip de su tarjeta.
+_CHIP_MIO = {"confirmado": f"<span class='jp-pill ok'>{_ic('check')} Estás dentro</span>",
+             "lista_espera": f"<span class='jp-pill warn'>{_ic('espera')} En espera</span>",
+             "en_bolsa": f"<span class='jp-pill info'>{_ic('dado')} En la bolsa</span>"}
 
 
 @router.get("/pichangas", response_class=HTMLResponse)
@@ -1189,8 +1204,8 @@ def pagina_pichangas(request: Request, club: str = "") -> HTMLResponse:
     nombres = nombres_clubs()
     for k, v in clubs.items():
         nombres.setdefault(k, v["nombre"])
-    todas = conv.listar(club or None)
-    slugs = sorted({c["club_id"] for c in conv.listar()}, key=lambda s: _nombre_club(s, nombres).lower())
+    todas = conv.listar(socio_id=yo)
+    slugs = sorted({c["club_id"] for c in todas}, key=lambda s: _nombre_club(s, nombres).lower())
     chips = ""
     if len(slugs) > 1 or club:
         chips = ("<div class='jp-chips'>" + f"<a class='chip{'' if club else ' sel'}' href='/pichangas'>Todos los clubes</a>"
@@ -1198,6 +1213,8 @@ def pagina_pichangas(request: Request, club: str = "") -> HTMLResponse:
                  + "</div>")
     tarj = ""
     for c in todas:
+        if club and c["club_id"] != club:
+            continue
         cerrada = c.get("estado") == "cerrada"
         sub = [f"<span class='jp-pill {'gris' if cerrada else 'ok'}'>{'Cerrada' if cerrada else 'Abierta'}</span>"]
         if c.get("categoria"):
@@ -1205,26 +1222,32 @@ def pagina_pichangas(request: Request, club: str = "") -> HTMLResponse:
         sub.append(_chip_modo(c.get("modo_efectivo") or ""))
         if c.get("fecha_partido"):
             sub.append(f"<span class='jp-pill gris'>{_ic('calendario')} {e(c['fecha_partido'])}</span>")
-        mio = _mi_estado_chip(int(c["id"]), yo)
-        tarj += (f"<a class='jp-card' href='/pichangas/{int(c['id'])}' style='display:block;text-decoration:none;color:inherit'>"
+        mio = _CHIP_MIO.get(c.get("mi_estado") or "", "")
+        tarj += (f"<a class='jp-card' href='/pichangas/{int(c['id'])}'>"
                  f"<div class='jp-top'><span class='jp-dep'>{_emo(c.get('deporte') or 'futbol')}</span><div class='t'><b>{e(c.get('titulo') or 'Pichanga')}</b>"
                  f"<small>{e(_nombre_club(c.get('club_id') or '', nombres))}</small></div>{mio}</div>"
                  f"<div class='jp-chips' style='margin:10px 0 0'>{''.join(sub)}</div>"
                  + _barra(int(c.get("confirmados_n") or 0), int(c.get("cupos") or 0), int(c.get("espera_n") or 0),
                           int(c.get("cupos_libres") or 0), cerrada) + "</a>")
-    if not tarj:
-        tarj = (f"<div class='jp-vacio'><span class='em'>{_ic('futbol')}</span><b>Aún no hay pichangas</b>"
-                + ("Crea la primera convocatoria de tu club." if clubs else "Cuando el club abra una convocatoria, aparecerá acá.") + "</div>")
+    nueva = "/pichangas/nueva" + (f"?club={quote(club)}" if club in clubs else "")
+    if tarj:
+        tarj = f"<div class='jp-lista'>{tarj}</div>"
+    else:
+        cta = (f"<a class='btn' href='{nueva}'>Crear pichanga</a>" if clubs else
+               "<a class='btn' href='/partidos'>Buscar un partido</a><a class='btn sec' href='/anfitrion/nueva'>Registrar mi cancha</a>")
+        tarj = (f"<div class='jp-vacio'>{burbuja('futbol')}<b>Aún no hay pichangas</b>"
+                + ("Crea la primera convocatoria de tu club." if clubs else "Cuando un club abra una convocatoria, aparecerá aquí. Mientras tanto, únete a un partido abierto.")
+                + f"<div class='acciones'>{cta}</div></div>")
     acciones = ""
     if clubs:
-        acciones = "<div class='jp-acc jp-noprint'><a class='btn' href='/pichangas/nueva" + (f"?club={quote(club)}" if club in clubs else "") + "'>＋ Nueva pichanga</a>"
         rk = club if club in clubs else next(iter(clubs))
-        acciones += f"<a class='btn sec' href='/pichangas/ranking?club={quote(rk)}'>{_ic('barras')} Ranking de socios</a></div>"
+        acciones = (f"<div class='acc jp-noprint'><a class='btn' href='{nueva}'>{_ic('mas')} Nueva pichanga</a>"
+                    f"<a class='btn sec' href='/pichangas/ranking?club={quote(rk)}'>{_ic('barras')} Ranking de socios</a></div>")
     titulo_club = f"<p class='sub' style='margin:0'>{e(_nombre_club(club, nombres))}</p>" if club else ""
-    cuerpo = (f"<style>{_CSS}</style><div class='jp-wrap'><a class='jp-volver' href='/partidos'>‹ Partidos</a>"
-              f"<h1>Pichangas</h1>{titulo_club}<p class='sub'>Convocatorias de club con cupos y lista de espera: te anotas y sabes al toque si entras.</p>"
-              f"{acciones}{chips}{tarj}</div>")
-    return ui.shell("Pichangas", cuerpo, sesion=ses, titulo_tab=f"Pichangas · {MARCA}")
+    cuerpo = (f"<style>{_CSS}</style><div class='jp-wrap ancha'><a class='jp-volver' href='/partidos'>‹ Partidos</a>"
+              f"<div class='jp-cab'><div><h1>Pichangas</h1>{titulo_club}<p class='sub'>Convocatorias de club con cupos y lista de espera: te anotas y sabes al instante si entras.</p></div>"
+              f"{acciones}</div>{chips}{tarj}</div>")
+    return ui.shell("Pichangas", cuerpo, sesion=ses, ancho=True, titulo_tab=f"Pichangas · {MARCA}")
 
 
 @router.get("/pichangas/nueva", response_class=HTMLResponse)
@@ -1414,7 +1437,7 @@ def pagina_pichanga(request: Request, cid: int) -> HTMLResponse:
     est = mi.get("estado_efectivo")
     banner = {
         "confirmado": (f"{_ic('check')}", "¡Estás dentro!", "Tu cupo está confirmado.", "#F3F5FF", "#2442C4"),
-        "lista_espera": (f"{_ic('espera')}", "En lista de espera", f"Puesto {mi.get('posicion') or '-'}. Si alguien cancela, subes.", "#FFF4E5", "#B25E09"),
+        "lista_espera": (f"{_ic('espera')}", "En lista de espera", f"Puesto {mi.get('posicion') or '-'}. Si alguien cancela, subes.", "#FFF4E5", "#9A4F08"),
         "en_bolsa": (f"{_ic('dado')}", "Anotado — en la bolsa", "Los cupos se definen al cerrar la inscripción.", "#F3F5FF", "#2442C4"),
     }.get(est, (_ic("info"), "No estás anotado", "La inscripción está cerrada." if cerrada else "Anótate mientras haya cupo.", "#F6F8FC", "#5A6278"))
     anotado = est != "sin_inscripcion"
@@ -1589,10 +1612,10 @@ def pagina_referidos(request: Request) -> HTMLResponse:
     msg = (f"¡Juega conmigo en {MARCA}! 🎾⚽\n\nReserva canchas de fútbol, tenis y más cerca de ti.\n"
            f"Usa mi código *{cod}* al registrarte y ambos ganamos un bono. 🎁\n\nDescárgala: {config.APP_DOWNLOAD_URL}")
     estado_txt = (f"{n} {'persona ya usó' if n == 1 else 'personas ya usaron'} tu código." if n else "Aún nadie usó tu código. ¡Comparte y gana!")
-    ganado_html = (f"<div class='jp-banner' style='background:#FFF4E5;color:#B25E09'><span class='em'>{_ic('regalo')}</span><div><b>Llevas "
+    ganado_html = (f"<div class='jp-banner' style='background:#FFF4E5;color:#9A4F08'><span class='em'>{_ic('regalo')}</span><div><b>Llevas "
                    f"{e(_ref._fmt(ganado, est.get('moneda') or 'PEN'))} ganados con Invita y gana</b>"
                    f"<small>Ya están en tu saldo {MARCA} (Mi billetera).</small></div></div>") if ganado else ""
-    tope_html = ("<div class='jp-banner' style='background:#F6F8FC;color:#5A6278'><span class='em'>ℹ️</span><div><b>Llegaste al tope de invitados con bono</b>"
+    tope_html = (f"<div class='jp-banner' style='background:#F6F8FC;color:#5A6278'><span class='em'>{_ic('info')}</span><div><b>Llegaste al tope de invitados con bono</b>"
                  "<small>Tus amigos igual reciben su bono de bienvenida.</small></div></div>") if est.get("tope_alcanzado") else ""
     canje = est.get("canjeado") or ""
     canje_html = (f"<div class='jp-banner' style='background:#F3F5FF;color:#2442C4'><span class='em'>{_ic('check')}</span><div><b>Ya canjeaste el código {e(canje)}</b>"

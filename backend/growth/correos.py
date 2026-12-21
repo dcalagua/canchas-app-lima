@@ -269,15 +269,26 @@ _BORDE = "#E5E9F5"
 _FONDO = "#F6F8FC"
 _OK_FG = "#16804A"      # verde SOLO para el estado confirmado
 _OK_BG = "#EAF7EF"
+_MAL_FG = "#B3261E"     # el pago no salió (rechazado, vencido, cancelado)
+_MAL_BG = "#FEF0ED"
 _NUM = "font-variant-numeric:tabular-nums;"
 
 
 def _pastilla(etiqueta: str) -> tuple[str, str]:
-    """(fondo, texto) de la pastilla: verde si confirma un pago; azul para avisos y recordatorios."""
+    """(fondo, texto) de la pastilla: verde si confirma un pago, rojo si el pago
+    no salió; azul para avisos, recordatorios y lo que sigue pendiente."""
     t = (etiqueta or "").lower()
+    if any(x in t for x in ("rechaz", "vencid", "fallid", "fallo", "falló", "cancelad", "anulad", "no confirm")):
+        return _MAL_BG, _MAL_FG
     if any(x in t for x in ("constancia", "pago", "pagad", "confirm", "recibo")) and "por confirmar" not in t and "pendiente" not in t:
         return _OK_BG, _OK_FG
     return _TINTE, _AZUL_OSC
+
+
+def _url_boton(url: str) -> str:
+    """Solo enlaces web: un `javascript:` o `data:` nunca llega al correo."""
+    u = str(url or "").strip()
+    return u if u.lower().startswith(("https://", "http://")) else base_url()
 
 
 def _fila_dato(et: str, val: str) -> str:
@@ -301,12 +312,13 @@ def plantilla(*, titulo: str, saludo: str, intro: str, datos: list[tuple[str, st
     """(html, texto). Tablas con estilos en línea: Gmail/Outlook ignoran <style>."""
     try:
         import empresa
-        e = empresa.datos()
+        e = empresa.datos()  # ya viene escapado para HTML
     except Exception:  # noqa: BLE001
         e = {}
     base = base_url()
+    base_html = escape(base)
     import marca_logo
-    logo = marca_logo.url_publica(base)
+    logo = escape(marca_logo.url_publica(base))
     bloque_datos = ""
     if datos:
         bloque_datos = ("<table role='presentation' width='100%' cellpadding='0' cellspacing='0' "
@@ -322,7 +334,7 @@ def plantilla(*, titulo: str, saludo: str, intro: str, datos: list[tuple[str, st
                          f"<table role='presentation' width='100%' cellpadding='0' cellspacing='0'>{filas}</table></div>")
     bloque_boton = ""
     if boton:
-        bloque_boton = (f"<div style='margin:22px 0 6px'><a href='{escape(boton[1])}' style='display:inline-block;background:{_AZUL};"
+        bloque_boton = (f"<div style='margin:22px 0 6px'><a href='{escape(_url_boton(boton[1]))}' style='display:inline-block;background:{_AZUL};"
                         f"color:#ffffff;text-decoration:none;font-weight:700;font-size:15px;padding:13px 22px;border-radius:12px'>{escape(boton[0])}</a></div>")
     bloque_notas = "".join(f"<p style='margin:10px 0 0;color:{_TENUE};font-size:13px;line-height:1.5'>{escape(n)}</p>" for n in (notas or []) if n)
     pie_emp = " · ".join(x for x in (e.get("razon_social", ""), (f"{e.get('doc_etiqueta', 'RUC')} {e.get('ruc', '')}" if e.get("ruc") else ""),
@@ -350,7 +362,7 @@ def plantilla(*, titulo: str, saludo: str, intro: str, datos: list[tuple[str, st
 <tr><td style="padding:16px 26px 22px;background:{_FONDO};border-top:1px solid {_BORDE};font-size:12px;line-height:1.55;color:{_TENUE}">
   Este correo es una constancia de tu operación en {MARCA}; no es un comprobante de pago electrónico.
   {('¿Dudas? Escríbenos a <a href="mailto:' + contacto + '" style="color:' + _AZUL + '">' + contacto + '</a>.') if contacto else ''}<br>
-  {pie_emp}{(' · ' if pie_emp else '')}<a href="{base}" style="color:{_TENUE}">{escape(base.replace('https://', ''))}</a>
+  {pie_emp}{(' · ' if pie_emp else '')}<a href="{base_html}" style="color:{_TENUE}">{escape(base.replace('https://', ''))}</a>
 </td></tr>
 </table></td></tr></table></body></html>"""
     # Versión texto (clientes sin HTML y filtros de spam).
@@ -624,17 +636,19 @@ def _armar_simple(ev: dict) -> list[dict]:
     email = str(p.email or p.dueno_id or "").strip().lower()
     if not _correo_valido(email):
         return []
-    moneda = p.moneda or "PEN"
-    if tipo in ("pro", "servicio", "torneo"):  # academia_plan ya trae la moneda de la academia
-        try:
-            from pagos.router import moneda_billetera
-            moneda = moneda_billetera(email) or moneda
-        except Exception:  # noqa: BLE001
-            pass
+    # El MONTO va en la moneda con que se registró la operación (la billetera
+    # pudo cambiar de país después); el SALDO, en la de la billetera de hoy.
+    billetera = ""
+    try:
+        from pagos.router import moneda_billetera
+        billetera = moneda_billetera(email) or ""
+    except Exception:  # noqa: BLE001
+        pass
+    moneda = p.moneda or billetera or "PEN"
     concepto = p.concepto or ""
     saldo = ""
     try:
-        saldo = _monto(stores.saldo_centimos(email), moneda)
+        saldo = _monto(stores.saldo_centimos(email), billetera or moneda)
     except Exception:  # noqa: BLE001
         pass
     cfg = {

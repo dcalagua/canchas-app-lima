@@ -744,12 +744,15 @@ def datos_canal(c: dict, yo: str) -> dict:
 
 _CSS = """<style>
 .nv-wrap{max-width:720px;margin:6px auto 70px;min-width:0}
+.nv-wrap.ancha{max-width:1000px}
+@media(min-width:960px){.nv-dos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 24px;align-items:start}}
 .nv-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:6px 0 10px}
 .nv-top h1{font-size:28px;margin:0;letter-spacing:-.3px}
 .nv-card{background:#fff;border-radius:18px;box-shadow:0 6px 20px rgba(0,0,0,.07);padding:6px 4px;margin:0 0 14px;min-width:0}
 .nv-sec{display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:800;font-size:17px;margin:20px 4px 8px}
 .nv-sec a{font-size:14px;color:var(--esmeralda);text-decoration:none;font-weight:700}
 .nv-fila{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:14px;cursor:pointer;text-decoration:none;color:inherit;min-width:0;background:none;border:0;width:100%;font:inherit;text-align:left}
+.nv-fila.lk{position:relative}.nv-fila.lk>a{color:inherit;text-decoration:none}.nv-fila.lk>a::after{content:'';position:absolute;inset:0;border-radius:14px}.nv-fila.lk>button{position:relative;z-index:1}
 .nv-fila:hover{background:#F6F8FC}
 .nv-fila .tx{flex:1;min-width:0}
 .nv-fila .tx b{display:block;font-size:15.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -757,13 +760,13 @@ _CSS = """<style>
 .nv-fila .der{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:none;color:#5A6278;font-size:12.5px}
 .nv-badge{background:var(--esmeralda);color:#fff;border-radius:999px;font-size:12px;font-weight:800;padding:2px 7px;min-width:20px;text-align:center}
 .nv-aro{position:relative;width:58px;height:58px;border-radius:50%;flex:none;padding:3px;background:#CFD7EC}
-.nv-aro.nuevo{background:conic-gradient(#3056ED,#3056ED,#3056ED)}
+.nv-aro.nuevo{background:#3056ED}
 .nv-aro.mio{background:none;padding:0}
 .nv-aro .in{width:100%;height:100%;border-radius:50%;border:2.5px solid #fff;overflow:hidden;background:#3056ED;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:20px}
 .nv-aro .in img,.nv-aro .in video{width:100%;height:100%;object-fit:cover}
 .nv-aro .in .txt{font-size:12px;padding:4px;text-align:center;line-height:1.1;overflow:hidden}
 .nv-aro .mas{position:absolute;right:-2px;bottom:-2px;width:22px;height:22px;border-radius:50%;background:var(--esmeralda);color:#fff;border:2px solid #fff;font-size:15px;font-weight:800;display:flex;align-items:center;justify-content:center;line-height:1}
-.nv-av{width:52px;height:52px;border-radius:50%;object-fit:cover;flex:none;display:inline-flex;align-items:center;justify-content:center;background:#EAF7EF;font-size:24px;overflow:hidden}
+.nv-av{width:52px;height:52px;border-radius:50%;object-fit:cover;flex:none;display:inline-flex;align-items:center;justify-content:center;background:#F3F5FF;color:#3056ED;font-size:24px;overflow:hidden}
 .nv-av img{width:100%;height:100%;object-fit:cover}
 .nv-vacio{text-align:center;color:#5A6278;padding:26px 16px;font-size:14.5px}
 .nv-vacio .em{font-size:48px;display:block;margin-bottom:6px}
@@ -771,7 +774,7 @@ _CSS = """<style>
 .nv-opc{display:flex;align-items:center;gap:12px;width:100%;border:1px solid #E5E9F5;background:#fff;border-radius:14px;padding:12px;margin:0 0 8px;font:inherit;cursor:pointer;text-align:left;text-decoration:none;color:inherit}
 .nv-opc .em{font-size:24px;flex:none}.nv-opc b{display:block}.nv-opc small{color:#5A6278}
 .nv-buscar{width:100%;border:1px solid #E5E9F5;border-radius:999px;padding:11px 16px;font:inherit;font-size:15px;background:#F6F8FC;margin:4px 0 6px}
-.nv-seguir{border:0;border-radius:999px;background:var(--tinte,#EAF7EF);color:var(--esmeralda);font:inherit;font-weight:800;font-size:13.5px;padding:8px 14px;cursor:pointer;flex:none}
+.nv-seguir{border:0;border-radius:999px;background:var(--tinte);color:var(--esmeralda);font:inherit;font-weight:800;font-size:13.5px;padding:8px 14px;cursor:pointer;flex:none}
 .nv-seguir.on{background:#F6F8FC;color:#5A6278}
 /* Visor de historias (estado_viewer_screen) */
 .nv-visor{position:fixed;inset:0;z-index:90;background:#000;display:none;color:#fff;user-select:none;-webkit-user-select:none}
@@ -838,7 +841,7 @@ textarea.nv-campo{min-height:88px;resize:vertical}
 .nv-canal-cab .nv-av{width:96px;height:96px;font-size:44px;margin:0 auto 8px;display:flex}
 .nv-canal-cab h1{font-size:24px;margin:4px 0;overflow-wrap:anywhere}
 .nv-canal-cab p{color:#5A6278;margin:6px 0;overflow-wrap:anywhere;white-space:pre-wrap}
-.nv-admin{display:inline-block;background:var(--tinte,#EAF7EF);color:var(--esmeralda);font-weight:800;border-radius:999px;padding:6px 12px;font-size:13px;margin-top:6px}
+.nv-admin{display:inline-block;background:var(--tinte);color:var(--esmeralda);font-weight:800;border-radius:999px;padding:6px 12px;font-size:13px;margin-top:6px}
 .nv-post{background:#fff;border-radius:16px;box-shadow:0 2px 8px rgba(0,0,0,.05);padding:12px;margin:10px 0;min-width:0}
 .nv-post img,.nv-post video{width:100%;border-radius:12px;display:block;max-height:560px;object-fit:cover;background:#1B2140}
 .nv-post .t{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 2px 4px;font-size:15px;line-height:1.45}
@@ -846,11 +849,11 @@ textarea.nv-campo{min-height:88px;resize:vertical}
 .nv-post .pie{display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:#5A6278;font-size:12.5px;margin-top:6px}
 .nv-post .pie .sp{flex:1}
 .nv-reac{border:1px solid #E5E9F5;background:#fff;border-radius:999px;padding:5px 10px;font:inherit;font-size:13px;cursor:pointer}
-.nv-reac.mia{background:var(--tinte,#EAF7EF);border-color:var(--esmeralda)}
+.nv-reac.mia{background:var(--tinte);border-color:var(--esmeralda)}
 .nv-borrar{border:0;background:none;color:#C13515;font:inherit;font-weight:700;cursor:pointer;padding:5px 6px}
 .nv-emojis{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
 .nv-emojis button{font-size:28px;border:0;background:#F6F8FC;border-radius:14px;width:52px;height:52px;cursor:pointer}
-.nv-emojis button.sel{background:var(--tinte,#EAF7EF);box-shadow:inset 0 0 0 2px var(--esmeralda)}
+.nv-emojis button.sel{background:var(--tinte);box-shadow:inset 0 0 0 2px var(--esmeralda)}
 .nv-escribir{position:sticky;bottom:0;background:#fff;border-top:1px solid #E5E9F5;padding:10px 0 max(10px,env(safe-area-inset-bottom));display:flex;gap:8px;align-items:flex-end;z-index:5}
 .nv-escribir textarea{flex:1;min-width:0;border:1px solid #E5E9F5;border-radius:18px;padding:11px 14px;font:inherit;font-size:15px;resize:none;max-height:140px;min-height:46px}
 .nv-escribir .ico{border:0;background:#F6F8FC;border-radius:50%;width:44px;height:44px;font-size:20px;cursor:pointer;flex:none}
@@ -927,20 +930,20 @@ _JS_NOVEDADES = r"""<script>
     var vistas = mi.items.reduce(function(s, i){ return s + (i.vistas || 0); }, 0);
     h += "<div class='nv-card'><button type='button' class='nv-fila' id='nvMiEstado'>" + aro(mi.nombre, mi.foto, ult, 'mio' + (ult ? ' nuevo' : ''))
       + "<span class='tx'><b>Mi estado</b><small>" + (ult ? esc(U.hace(ult.creado)) + (vistas ? ' · <i class=jgi-ojo></i> Visto por ' + vistas : '') : 'Toca para añadir una novedad') + "</small></span>"
-      + (ult ? "<span class='der'><span class='nv-seguir' data-anadir='1'>＋ Añadir</span></span>" : '') + "</button></div>";
-    h += "<div class='nv-sec'><span>Canales</span><a href='/canales'>Explorar</a></div><div class='nv-card'>";
+      + (ult ? "<span class='der'><span class='nv-seguir' data-anadir='1'>" + pcgIcono('mas', 14) + " Añadir</span></span>" : '') + "</button></div>";
+    h += "<div class='nv-dos'><div><div class='nv-sec'><span>Canales</span><a href='/canales'>Explorar</a></div><div class='nv-card'>";
     if(!d.canales.length){
       h += "<a class='nv-fila' href='/canales'><span class='nv-av'><i class=jgi-megafono></i></span><span class='tx'><b>Sigue canales</b><small>Mantente al día o crea el tuyo para difundir</small></span></a>";
     } else d.canales.forEach(function(c){ var n = noLeidos(c);
       h += "<a class='nv-fila' href='/canales/" + encodeURIComponent(c.id) + "'>" + (c.foto ? "<span class='nv-av'><img src='" + esc(c.foto) + "' alt='' loading='lazy'></span>" : "<span class='nv-av'><i class=jgi-megafono></i></span>")
         + "<span class='tx'><b>" + esc(c.nombre) + (c.mio ? " <span style='color:var(--esmeralda)'>✓</span>" : '') + "</b><small>" + esc(c.ultima || ('Se creó el canal "' + c.nombre + '"')) + "</small></span>"
         + "<span class='der'><span>" + esc(U.hora(c.ultima_en || c.creado)) + "</span>" + (n ? "<span class='nv-badge'>" + (n > 999 ? '+999' : n) + "</span>" : '') + "</span></a>"; });
-    h += "</div><div class='nv-sec'><span>Actualizaciones recientes</span></div><div class='nv-card'>";
+    h += "</div></div><div><div class='nv-sec'><span>Actualizaciones recientes</span></div><div class='nv-card'>";
     if(!d.autores.length){
       h += "<div class='nv-vacio'><span class='em'><i class=jgi-reloj></i></span>" + (d.sin_contactos ? 'Aún no tienes contactos. Guarda contactos en la app (o chatea desde <a href="/mensajes">Mensajes</a>) y verás aquí sus historias.' : 'Aún no hay novedades de tus contactos. Cuando alguien que conoces publique una historia, aparecerá aquí.') + "</div>";
     } else d.autores.forEach(function(a, i){ var u = a.items[a.items.length - 1];
       h += "<button type='button' class='nv-fila' data-autor='" + i + "'>" + aro(a.nombre, a.foto, u, noVisto(a) ? 'nuevo' : '') + "<span class='tx'><b>" + esc(a.nombre) + "</b><small>" + esc(U.hace(u.creado)) + "</small></span></button>"; });
-    h += "</div>";
+    h += "</div></div></div>";
     document.getElementById('nvLista').innerHTML = h;
   }
   document.addEventListener('click', function(ev){
@@ -1071,7 +1074,7 @@ def pagina_novedades(request: Request) -> HTMLResponse:
     _limpiar_en_segundo_plano(yo)
     d = datos_novedades(yo, ses)
     cfg = {"cache": _clave_cache(yo, "nov"), "inicial": d}
-    cuerpo = (_CSS + "<div class='nv-wrap'><div class='nv-top'><h1>Novedades</h1>"
+    cuerpo = (_CSS + "<div class='nv-wrap ancha'><div class='nv-top'><h1>Novedades</h1>"
               f"<a class='btn sec' href='/canales'>{_ic('megafono')} Canales</a></div><div id='nvLista'></div></div>"
               f"<button type='button' class='nv-fab' id='nvFab' aria-label='Añadir a mi estado'>{_ic('camara')} Mi estado</button>"
               + _VISOR_HTML
@@ -1437,9 +1440,9 @@ _JS_CANALES = r"""<script>
 (function(){
   var U = window.NVU, C = window.NV_CAN, esc = U.esc, q = '';
   function fila(c){ var sub = c.ultima || (c.seguidores + ' seguidores');
-    return "<a class='nv-fila' href='/canales/" + encodeURIComponent(c.id) + "'>" + (c.foto ? "<span class='nv-av'><img src='" + esc(c.foto) + "' alt='' loading='lazy'></span>" : "<span class='nv-av'><i class=jgi-megafono></i></span>")
-      + "<span class='tx'><b>" + esc(c.nombre) + (c.mio ? " <span style='color:var(--esmeralda)'>✓</span>" : '') + "</b><small>" + esc(sub) + "</small></span>"
-      + (c.mio ? '' : c.sigo ? "<span class='nv-seguir on'>Siguiendo</span>" : "<button type='button' class='nv-seguir' data-seguir='" + esc(c.id) + "'>Seguir</button>") + "</a>"; }
+    return "<div class='nv-fila lk'>" + (c.foto ? "<span class='nv-av'><img src='" + esc(c.foto) + "' alt='' loading='lazy'></span>" : "<span class='nv-av'><i class=jgi-megafono></i></span>")
+      + "<a class='tx' href='/canales/" + encodeURIComponent(c.id) + "'><b>" + esc(c.nombre) + (c.mio ? " <span style='color:var(--esmeralda)'>✓</span>" : '') + "</b><small>" + esc(sub) + "</small></a>"
+      + (c.mio ? '' : c.sigo ? "<span class='nv-seguir on'>Siguiendo</span>" : "<button type='button' class='nv-seguir' data-seguir='" + esc(c.id) + "'>Seguir</button>") + "</div>"; }
   function pintar(d){ window.NV_CAN_D = d; var ok = function(c){ return !q || (c.nombre + ' ' + c.descripcion).toLowerCase().indexOf(q) >= 0; };
     var mis = d.canales.filter(function(c){ return c.mio && ok(c); }), sigo = d.canales.filter(function(c){ return c.sigo && !c.mio && ok(c); }), desc = d.canales.filter(function(c){ return !c.sigo && !c.mio && ok(c); });
     var h = '';
@@ -1466,7 +1469,8 @@ def pagina_canales(request: Request) -> HTMLResponse:
         return _sin_login(request, "/canales", "Canales", "Seguir y crear canales")
     yo = _low(ses["email"])
     cfg = {"cache": _clave_cache(yo, "canales"), "inicial": datos_canales(yo)}
-    cuerpo = (_CSS + "<div class='nv-wrap'><div class='nv-top'><h1>Canales</h1><a class='btn' href='/canales/nuevo'>＋ Crear canal</a></div>"
+    cuerpo = (_CSS + "<div class='nv-wrap ancha'><div class='nv-top'><h1>Canales</h1>"
+              f"<a class='btn' href='/canales/nuevo'>{_ic('mas')} Crear canal</a></div>"
               "<input class='nv-buscar' id='nvBuscar' type='search' aria-label='Buscar canales' placeholder='Buscar' autocomplete='off'>"
               "<div id='nvCanales'></div><p style='margin-top:18px'><a href='/novedades'>‹ Volver a Novedades</a></p></div>"
               + f"<script>window.NV_CAN = {_js(cfg)};</script>" + _JS_COMUN + _JS_CANALES)
@@ -1621,7 +1625,7 @@ _JS_CANAL = r"""<script>
   function cab(c){ var h = "<div class='nv-card nv-canal-cab'>" + (c.foto ? "<span class='nv-av'><img src='" + esc(c.foto) + "' alt=''></span>" : "<span class='nv-av'><i class=jgi-megafono></i></span>")
       + "<h1>" + esc(c.nombre) + "</h1><div class='nv-ayuda'>Canal · " + c.seguidores + " seguidor" + (c.seguidores === 1 ? '' : 'es') + "</div>" + (c.descripcion ? "<p>" + esc(c.descripcion) + "</p>" : '');
     if(c.mio) h += "<span class='nv-admin'>Eres el administrador</span><div class='nv-acc' style='justify-content:center'><a class='btn sec' href='/canales/" + encodeURIComponent(c.id) + "/editar'><i class=jgi-lapiz></i> Editar canal</a></div>";
-    else h += "<div class='nv-acc' style='justify-content:center'><button type='button' class='btn" + (c.sigo ? ' sec' : '') + "' id='nvSeguir'>" + (c.sigo ? '✓ Siguiendo' : '＋ Seguir') + "</button></div>";
+    else h += "<div class='nv-acc' style='justify-content:center'><button type='button' class='btn" + (c.sigo ? ' sec' : '') + "' id='nvSeguir'>" + (c.sigo ? '✓ Siguiendo' : pcgIcono('mas', 16) + ' Seguir') + "</button></div>";
     return h + "</div>"; }
   function post(p){ var r = p.reacc, h = "<div class='nv-post' data-post='" + esc(p.id) + "'>";
     if(p.tipo === 'foto' && p.media) h += "<img src='" + esc(p.media) + "' alt='' loading='lazy'>";

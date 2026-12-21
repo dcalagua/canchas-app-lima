@@ -314,11 +314,11 @@ def _stock_txt(p: dict) -> str:
 _CSS = """<style>
 .mk-h{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin:22px 0 6px}
 .mk-h h1{margin:0}.mk-h .acc{display:flex;gap:8px;flex-wrap:wrap}.mk-h .acc .btn{padding:10px 16px;font-size:14px}
-.mk-busca{position:relative;margin:14px 0 10px;max-width:640px}.mk-busca input{padding-left:42px;border-radius:999px;background:var(--gris);border-color:transparent}
+.mk-busca{position:relative;margin:14px 0 10px}.mk-busca input{padding-left:42px;border-radius:999px;background:var(--gris);border-color:transparent}
 .mk-busca span{position:absolute;left:15px;top:50%;transform:translateY(-50%);opacity:.6}
 .mk-cats{display:flex;gap:8px;overflow-x:auto;padding:4px 0 10px;scrollbar-width:none}.mk-cats::-webkit-scrollbar{display:none}
 .mk-cats .chip{flex:none}.mk-cats .chip.sel{background:#E3E8FF;color:#2442C4;border-color:#3056ED}
-.mk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(170px,100%),1fr));gap:22px 16px;margin-top:10px}
+.mk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(220px,100%),1fr));gap:24px 20px;margin-top:10px}
 @media(max-width:560px){.mk-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 12px}}
 .mk-card{display:block;color:inherit;text-decoration:none;min-width:0}
 .mk-card .f{position:relative;aspect-ratio:1;border-radius:14px;overflow:hidden;background:var(--gris);display:flex;align-items:center;justify-content:center}
@@ -328,7 +328,7 @@ _CSS = """<style>
 .mk-card b.n{display:block;margin-top:9px;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mk-card .pr{font-weight:800;font-size:15px;margin-top:1px}.mk-card .vd{display:flex;gap:4px;align-items:center;color:var(--tenue);font-size:12.5px;margin-top:2px;min-width:0}
 .mk-card .vd span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.vok{color:var(--esmeralda);font-weight:800;flex:none}
-#mkGrid{padding-bottom:70px}.mk-vacio{text-align:center;padding:60px 16px;color:var(--tenue)}.mk-vacio .em{font-size:52px}.mk-vacio b{display:block;color:var(--noche);font-size:18px;margin-top:8px}
+#mkGrid{padding-bottom:70px}.mk-vacio{text-align:center;padding:60px 16px;color:var(--tenue)}.mk-vacio .em{font-size:52px}.mk-vacio .acciones{justify-content:center}.mk-vacio .acciones .btn{margin:0;flex:none}.mk-vacio b{display:block;color:var(--noche);font-size:18px;margin-top:8px}
 .mk-fab{position:fixed;right:20px;bottom:22px;z-index:25;box-shadow:var(--sombra2);border-radius:999px!important;padding:13px 20px!important}
 .mk-foto{aspect-ratio:1;border-radius:var(--r-lg);overflow:hidden;background:var(--gris);display:flex;align-items:center;justify-content:center;max-width:560px}
 .mk-foto img{width:100%;height:100%;object-fit:cover}.mk-foto .ph{font-size:80px}
@@ -354,7 +354,7 @@ _CSS = """<style>
 .pack .tx{flex:1;min-width:0}.pack .tx b{display:block}.pack .btn{flex:none;padding:10px 14px;font-size:14px}
 .pack.sel{box-shadow:0 0 0 2px var(--esmeralda);border-color:transparent}
 .saldo{display:flex;gap:8px;align-items:center;background:var(--tinte);color:var(--teal);font-weight:800;border-radius:14px;padding:12px 14px;margin-top:12px}
-.mk-wrap{max-width:760px}
+.mk-wrap{max-width:960px;margin:0 auto}
 </style>"""
 
 
@@ -460,7 +460,8 @@ def pagina_marketplace(request: Request) -> HTMLResponse:
             f"<div class='mk-vacio' id='mkNada' style='display:none'><div class='em'>{_ic('lupa')}</div><b>Sin resultados</b>Prueba con otra palabra o categoría.</div>"
             if tarjetas else
             f"<div class='mk-vacio'><div class='em'>{_ic('tienda')}</div><b>Aún no hay productos</b>"
-            "Cuando los locales publiquen raquetas, pelotas y más, aparecerán aquí.</div>")
+            "Cuando los locales y jugadores verificados publiquen raquetas, pelotas y más, aparecerán aquí."
+            "<div class='acciones'><a class='btn' href='/anfitrion/tienda'>Publicar producto</a></div></div>")
     cuerpo = (_CSS
               + f"<div class='mk-h'><div><h1>Marketplace {MARCA}</h1>"
               "<p class='sub'>Raquetas, pelotas e indumentaria de los locales y jugadores verificados. Pagas seguro y coordinas la entrega con el vendedor.</p></div>"
@@ -877,7 +878,8 @@ def pagina_mis_bonos(request: Request, nuevo: str = "") -> HTMLResponse:
             + "</div>")
     lista = "".join(tarjetas) if tarjetas else (
         f"<div class='mk-vacio'><div class='em'>{_ic('bono')}</div><b>Aún no tienes bonos</b>"
-        "Compra un pack de horas en la ficha de una cancha y ahorra: pagas por adelantado y reservas descontando de tu bono.</div>")
+        "Compra un pack de horas en la ficha de una cancha y ahorra: pagas por adelantado y reservas descontando de tu bono."
+        "<div class='acciones'><a class='btn' href='/canchas'>Explorar canchas</a></div></div>")
     aviso = (f"<div class='estado ok'>¡Bono activado! {_ic('bono')} Tus horas ya están disponibles.</div>" if nuevo and any(b["id"] == nuevo for b in bonos) else "")
     cuerpo = (_CSS + "<div class='mk-wrap'><div class='mk-h'><div><h1>Mis bonos</h1>"
               "<p class='sub'>Paquetes de horas que compraste. Los pagaste una sola vez; al reservar con tu bono descuentas de aquí, sin volver a pagar.</p></div></div>"

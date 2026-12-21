@@ -46,7 +46,7 @@ PUEDE = ["Ver Hoy, Calendario y Reservas del local", "Registrar reservas manuale
          "Marcar reservas como cobradas, por cobrar o no-show", "Aprobar o rechazar comprobantes en Pagos por confirmar"]
 NO_PUEDE = ["Ver ingresos, billetera, reportes, caja, clientes ni liquidaciones",
             "Cambiar precios, reglas, horarios, fotos o datos del local",
-            "Tocar la cuenta Culqi, los medios de pago ni la cuenta de cobro",
+            "Tocar el cobro en línea, los medios de pago ni la cuenta de cobro",
             "Cancelar con devolución o eliminar canchas", "Invitar a otras personas"]
 ACCIONES_TXT = {"reserva_manual": "registró una reserva manual", "quitar_manual": "quitó una reserva manual",
                 "bloquear": "bloqueó un turno", "desbloquear": "desbloqueó un turno",
@@ -145,7 +145,7 @@ def sin_permiso(ses: dict, seccion: str = "") -> HTMLResponse:
     cuerpo = (va.cabecera("Tu rol no incluye esta sección", f"Eres Recepción en {locales}.")
               + va.panel(f"<p class='vcl-p'>Puedes ver la agenda, registrar reservas, bloquear turnos, marcar pagos y confirmar "
                          "comprobantes. La plata, los precios y la configuración del local los maneja el dueño.</p>"
-                         "<div class='vcl-form-acc'><a class='btn' href='/anfitrion/mis-canchas'>Ir a Hoy</a>"
+                         "<div class='vcl-form-acc'><a class='btn' href='/anfitrion'>Ir a Hoy</a>"
                          "<a class='btn sec' href='/anfitrion/calendario'>Calendario</a>"
                          "<a class='btn sec' href='/anfitrion/pagos-por-confirmar'>Pagos por confirmar</a></div>", clase="vcl-sinp"))
     _ = seccion  # firma de siempre (la barra del modo anfitrión ya marca la sección)

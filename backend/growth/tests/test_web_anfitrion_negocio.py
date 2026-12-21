@@ -67,8 +67,8 @@ def test_resumen_y_cobros_cuadran_con_el_app(cli, monkeypatch):
              _res(4, hoy.isoformat(), "18:00", medio_pago="bono", extras=[{"clave": "arbitro", "precio": 30}])]
     monkeypatch.setattr(ng, "reservas_dueno", lambda ids, a, b: [dict(r) for r in filas if a <= r["fecha"] <= b])
     html = cli.get("/anfitrion/reportes").text
-    # Resumen (reportes_screen): cobrado del mes = precios pagados sin no-show (r1 + r4 = 120), por cobrar 60, 3 reservas.
-    assert "S/ 120" in html and "Reservas del mes" in html and "<b>3</b>" in html and "S/ 60" in html
+    # Resumen (reportes_screen): cobrado del mes = precio + extras pagados sin no-show (r1 60 + r4 60 + árbitro 30 = 150), por cobrar 60, 3 reservas.
+    assert "S/ 150" in html and "Reservas del mes" in html and "<b>3</b>" in html and "S/ 60" in html
     assert "Ocupación de hoy" in html and "3 de 16 turnos" in html and "Ver como tabla" in html
     # Cobros (reporte_canchas_screen): el bono no suma plata; comisión con mínimo por moneda.
     html = cli.get("/anfitrion/reportes/cobros").text
@@ -144,12 +144,14 @@ def test_clientes_segmentos_ficha_y_notas(cli, monkeypatch):
     html = cli.get("/anfitrion/clientes").text
     assert "Base de clientes" in html and "https://lh3/ana.jpg" in html
     assert "VIP · 1" in html and "En riesgo · 1" in html and "Deudores · 1" in html and "Nuevos · 1" in html
-    assert "Debe S/ 60.00" in html and '"wa": "912345678"' in html
+    assert "Debe S/ 60.00" in html and "wa.me/51912345678?text=" in html   # con el prefijo del país
+    assert "window.__cli=" not in html   # el historial no viaja con la página: la ficha se pide al abrirla
     html = cli.get("/anfitrion/clientes?seg=riesgo").text
-    assert "Ana" in html and "Carlos" not in html.split("id='listaCli'")[1].split("id='cliVacio'")[0]
+    assert "Ana" in html and "Carlos" not in html.split("id='listaCli'")[1].split("</tbody>")[0]
     assert cli.post("/anfitrion/clientes/nota", json={"clave": "ana@x.com", "texto": "Juega martes"}).json()["ok"]
     assert stores.negocio_web[YO]["notas"]["ana@x.com"] == "Juega martes"
-    assert "Juega martes" in cli.get("/anfitrion/clientes").text
+    ficha = cli.post("/anfitrion/clientes/ficha", json={"clave": "ana@x.com"}).json()["ficha"]
+    assert ficha["nota"] == "Juega martes" and ficha["foto"] == "https://lh3/ana.jpg" and len(ficha["historial"]) == 3
 
 
 def test_bonos_crear_editar_pausar_y_vendidos(cli, monkeypatch):
@@ -256,7 +258,7 @@ def test_cobros_de_academia_recordar_y_cobrar_cuota(cli, monkeypatch):
     import web.jugador_liga as jl
     avisos = []
     monkeypatch.setattr(jl, "aviso_push", lambda *a, **k: avisos.append(a))
-    monkeypatch.setattr(ng, "marcar_cuota_cobrada", lambda a, m, c: {"id": c, "concepto": "Oct", "monto": 180} if c == "cu1" else None)
+    monkeypatch.setattr(ng, "marcar_cuota_cobrada", lambda a, m, c, pais: {"id": c, "concepto": "Oct", "monto": 180} if c == "cu1" else None)
     assert cli.post("/anfitrion/cobros/cuota", json={"academia_id": "ac1", "alumno_id": "al1", "cuota_id": "cu1"}).json()["ok"]
     assert avisos and avisos[0][0] == "carla@x.com" and avisos[0][1] == "Pago registrado ✓"
     assert cli.post("/anfitrion/cobros/cuota", json={"academia_id": "ac1", "alumno_id": "al1", "cuota_id": "cu0"}).status_code == 409
@@ -389,7 +391,7 @@ def test_recordar_a_todos_en_lote_sin_repetir_la_semana(cli, monkeypatch):
     r = cli.post("/anfitrion/cobros/recordar-todos", json={"academia_id": "ac1"}).json()
     assert r["ok"] and r["app"] == 1 and len(lotes) == 1 and [em for em, _t in lotes[0][1]] == ["carla@x.com"]
     assert "Mis clases y pagos" in lotes[0][1][0][1]
-    assert [w["id"] for w in r["whatsapp"]] == ["al2"] and r["whatsapp"][0]["wa"].startswith("https://wa.me/999888777")
+    assert [w["id"] for w in r["whatsapp"]] == ["al2"] and r["whatsapp"][0]["wa"].startswith("https://wa.me/51999888777")
     assert r["sin_contacto"] == ["Ana"]
     assert "al1" in stores.negocio_web[YO]["recordados"] and "al2" not in stores.negocio_web[YO]["recordados"]
     # Segunda vez en la semana: Carla ya no recibe otro aviso.

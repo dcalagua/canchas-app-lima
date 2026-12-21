@@ -148,7 +148,7 @@ def test_mensajes_en_dos_columnas_y_chat_sin_recargar(monkeypatch, fk):  # noqa:
     assert h.count("<h1") == 1
     assert not re.search(r"\son(?:click|change|submit)=", h.split("<main", 1)[1])   # CSP: sin manejadores en línea
     css = M._CSS
-    assert "grid-template-columns:340px minmax(0,1fr)" in css and "align-items:stretch" in css
+    assert "grid-template-columns:360px minmax(0,1fr)" in css and "align-items:stretch" in css
     assert "@media(max-width:899px)" in css
     # el panel de un chat se pide por JSON y no trae otro <h1>
     clave = M.fila_json(M.bandeja(YO)["filas"][0])["k"]

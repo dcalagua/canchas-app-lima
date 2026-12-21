@@ -241,14 +241,14 @@ def pagina_comprobante(ref: str, request: Request = None, enviado: str = "", cam
     canje_fid = datos.canje_por_ref(ref)
     if canje_fid and canje_fid.get("estado") == "usado":
         import fidelidad as _fid
-        lineas += (f"<div class='linea' style='color:var(--verde)'><span>Premio de fidelidad · "
+        lineas += (f"<div class='linea' style='color:var(--ok-fg)'><span>Premio de fidelidad · "
                    f"{'hora gratis' if canje_fid.get('tipo') == 'hora_gratis' else 'descuento'}</span>"
                    f"<b>ya descontado {e(sim)} {float(canje_fid.get('descuento') or 0):.2f}</b></div>")
     if aj["bono_cubre"] > 0:
-        lineas += (f"<div class='linea' style='color:var(--verde)'><span>Pagado con tu bono · {aj['bono_horas']} "
+        lineas += (f"<div class='linea' style='color:var(--ok-fg)'><span>Pagado con tu bono · {aj['bono_horas']} "
                    f"{'hora' if aj['bono_horas'] == 1 else 'horas'}</span><b>−{e(sim)} {aj['bono_cubre']:.2f}</b></div>")
     if aj["puntos_desc"] > 0:
-        lineas += (f"<div class='linea' style='color:var(--verde)'><span>Canje de {aj['puntos']} puntos {MARCA}</span>"
+        lineas += (f"<div class='linea' style='color:var(--ok-fg)'><span>Canje de {aj['puntos']} puntos {MARCA}</span>"
                    f"<b>−{e(sim)} {aj['puntos_desc']:.2f}</b></div>")
     if cargo_c > 0:
         lineas += (f"<div class='linea'><span>Cargo por servicio {MARCA}</span><b>{e(sim)} {cargo_c / 100.0:.2f}</b></div>")

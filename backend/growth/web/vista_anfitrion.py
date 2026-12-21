@@ -63,10 +63,12 @@ def icono(clave: str, color: str = "azul", tam: int = 18, suave: bool = False) -
 
 def cabecera(titulo: str, sub: str = "", *, volver: str = "/anfitrion", volver_txt: str = "", acciones: str = "") -> str:
     """Encabezado de una vista. Por defecto "‹ Título" (el ‹ vuelve a
-    [volver]); con [volver_txt] ("Roles", "Perfil") va como miga pequeña arriba
+    [volver]; `volver=""` = pestaña de primer nivel, sin ‹); con [volver_txt] ("Roles", "Perfil") va como miga pequeña arriba
     del título, como en las capturas de Soy boleador / Verificador / Pro."""
     if volver_txt:
         tit = (f"<a class='va-miga' href='{e(volver)}'>‹ {e(volver_txt)}</a><h1>{e(titulo)}</h1>")
+    elif not volver:
+        tit = f"<h1>{e(titulo)}</h1>"
     else:
         tit = (f"<h1><a class='va-volver' href='{e(volver)}' aria-label='Volver'>‹</a>{e(titulo)}</h1>")
     return (f"<header class='va-cab'><div class='va-cab-t'>{tit}" + (f"<p>{e(sub)}</p>" if sub else "") + "</div>"

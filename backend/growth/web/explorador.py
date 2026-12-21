@@ -10,18 +10,16 @@ Movido tal cual desde `web/router.py`, que lo re-exporta.
 from __future__ import annotations
 
 import re
-from datetime import date
 
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse
 
 import config
-from paises import _CAJAS, pais_de_coordenadas, moneda_de_pais, simbolo_de_moneda
+from paises import pais_de_coordenadas, moneda_de_pais, simbolo_de_moneda
 from web import catalogos, datos, descubrir, horarios, iconos, marca, miniaturas, sesion, ui
 from web.ui import e
 import academia_plan as _ap
 from config import MARCA  # noqa: E402 — nombre y dominio de marca (un solo lugar)
-from web.estilos_v2 import DEPORTES_ILUSTRADOS
 from web.comun import (dep_attr, AMENIDAD_NOMBRE, CIUDAD_DEFECTO, DEPORTES, DIAS_ADELANTE, NOMBRE_PAIS, PLAY_URL, _deporte,
                        _deportes_de, _fotos, _moneda_de, _no_encontrada, _pais_de, _sin_google, _zona)
 from web.disponibilidad import _es_iso
@@ -55,6 +53,8 @@ _JS_EXPLORAR = (r"""
   // ubicación SOLO salen canchas/academias dentro del radio (nunca las de otro
   // país); al buscar por zona/nombre el radio no aplica.
   var RADIOS = [5, 10, 20, 30], radio = 10;
+  // "Ver todas": apaga el radio en esta visita (y siempre en las páginas por zona, que ya son un lugar).
+  var verTodo = !!C.zona;
   try { var rg = parseInt(localStorage.getItem('pcg_radio') || '', 10); if(RADIOS.indexOf(rg) >= 0) radio = rg; } catch(e){}
   var pend = {q: '', fecha: '', hora: '', cerca: false}; // lo elegido en el buscador; se aplica al pulsar Buscar
   var favs = {};
@@ -64,12 +64,6 @@ _JS_EXPLORAR = (r"""
     var x = Math.sin(dLat/2)*Math.sin(dLat/2) + Math.cos(a*Math.PI/180)*Math.cos(c*Math.PI/180)*Math.sin(dLng/2)*Math.sin(dLng/2);
     return 2*R*Math.asin(Math.sqrt(x)); }
   function fmtKm(d){ return d < 1 ? (Math.round(d*1000) + ' m') : (d < 10 ? d.toFixed(1) + ' km' : Math.round(d) + ' km'); }
-  function paisDe(lat, lng){
-    var dentro = [], best = null, bd = 1e9;
-    Object.keys(C.cajas).forEach(function(k){ var c = C.cajas[k]; if(lat >= c[0] && lat <= c[1] && lng >= c[2] && lng <= c[3]) dentro.push(k); });
-    (dentro.length ? dentro : Object.keys(C.cajas)).forEach(function(k){ var c = C.cajas[k]; var d = Math.hypot(lat-c[4], lng-c[5]); if(d < bd){ bd = d; best = k; } });
-    return best;
-  }
   // ── corazones (favoritos en este navegador) ──
   // Un local puede tener varias canchas (data-ids); sin él, la tarjeta es una sola cancha.
   function idsDe(c){ return (c.dataset.ids || c.dataset.id || '').split(' ').filter(Boolean); }
@@ -133,38 +127,44 @@ _JS_EXPLORAR = (r"""
     reordenar(); aplicar();
   });
   // ── filtros (buscador, deporte, fecha, solo verificadas, precio máx) ──
+  // Locales (o academias) PUBLICADOS en la plataforma; lo demás son canchas descubiertas.
+  function publicados(){ return Array.prototype.slice.call(document.querySelectorAll(C.dep === 'academias' ? '.grupo-aca .lst' : '#grupos .lst')); }
+  function visible(c){ return c.style.display !== 'none'; }
+  function conRadio(){ return !!yo && !filtro.q && !verTodo; }
   function pasaBase(c){
     if(filtro.q && c.dataset.q !== filtro.q && c.dataset.t.indexOf(filtro.q) < 0) return false;
-    if(yo && !filtro.q && c.dataset.d && parseFloat(c.dataset.d) > radio) return false;
+    if(conRadio() && c.dataset.d && parseFloat(c.dataset.d) > radio) return false;
     if(c.classList.contains('aca')) return true; // academias: solo zona/texto y cercanía
     if(filtro.hora && !abiertaA(c, filtro.hora)) return false;
     if(filtro.hora && filtro.fecha && c.dataset.ok === '1'){ var lk = libres[filtro.fecha + '|' + filtro.hora]; if(lk && idsDe(c).every(function(i){ return lk[i] === false; })) return false; }
     return true;
   }
   function aplicar(){
-    var n = 0;
     cards().forEach(function(c){
       var ok = pasaBase(c) && (c.classList.contains('aca') || pasaFil(c, fil));
-      c.style.display = ok ? '' : 'none'; if(ok) n++;
+      c.style.display = ok ? '' : 'none';
       if(c.dataset.base){ var qs = []; if(filtro.fecha) qs.push('fecha=' + filtro.fecha); if(filtro.hora) qs.push('hora=' + filtro.hora);
         var base = c.dataset.base; if(filtro.hora && filtro.fecha && c.dataset.ids){ var lk2 = libres[filtro.fecha + '|' + filtro.hora] || {}; var libre = idsDe(c).filter(function(i){ return lk2[i] !== false; })[0]; if(libre) base = '/reservar/' + libre; }
         c.setAttribute('href', base + (qs.length ? '?' + qs.join('&') : '')); }
     });
     // Los pines del mapa siguen a la lista: lo que no se muestra (fuera del
     // radio o filtrado) tampoco se pinta.
-    if(mapa) marcadores.concat(pinesDesc).forEach(function(m){ if(!m._card) return; var on = m._card.style.display !== 'none';
+    if(mapa) marcadores.concat(pinesDesc).forEach(function(m){ if(!m._card) return; var on = visible(m._card);
       if(on && !mapa.hasLayer(m)) m.addTo(mapa); else if(!on && mapa.hasLayer(m)) m.remove(); });
-    document.querySelectorAll('.grupo-pais, .grupo-aca').forEach(function(g){
-      var vis = Array.prototype.some.call(g.querySelectorAll('.lst'), function(c){ return c.style.display !== 'none'; });
-      g.style.display = vis ? '' : 'none';
+    var grupos = Array.prototype.filter.call(document.querySelectorAll('.grupo-pais, .grupo-aca'), function(g){
+      var vis = Array.prototype.some.call(g.querySelectorAll('.lst'), visible);
+      g.style.display = vis ? '' : 'none'; return vis;
     });
-    var sd = $('descubiertas'); if(sd){ var ls = sd.querySelectorAll('.lst');
-      if(ls.length) sd.style.display = Array.prototype.some.call(ls, function(c){ return c.style.display !== 'none'; }) ? '' : 'none';
-      // Solo las DESC_MAX más cercanas; el resto con "Ver más" (con búsqueda por nombre, todas).
-      var visD = Array.prototype.filter.call(ls, function(c){ return c.style.display !== 'none'; });
-      var abiertoD = descAbierto || !!filtro.q;
-      visD.forEach(function(c, i){ c.classList.toggle('desc-extra', !abiertoD && i >= DESC_MAX); });
-      var bm = $('descMas'), restoD = visD.length - DESC_MAX;
+    // Con un solo país a la vista el título del grupo sobra (lo dice la franja de ubicación).
+    var paises = grupos.filter(function(g){ return g.classList.contains('grupo-pais'); });
+    document.querySelectorAll('.grupo-pais').forEach(function(g){ g.classList.toggle('unico', paises.length === 1); });
+    var sd = $('descubiertas'), nd = 0; if(sd){ var ls = sd.querySelectorAll('.lst');
+      // Solo las más cercanas (`descMax`); el resto con "Ver más" (con búsqueda por nombre, todas).
+      var visD = Array.prototype.filter.call(ls, visible); nd = visD.length;
+      if(ls.length) sd.style.display = nd ? '' : 'none';
+      var abiertoD = descAbierto || !!filtro.q, topeD = descMax();
+      visD.forEach(function(c, i){ c.classList.toggle('desc-extra', !abiertoD && i >= topeD); });
+      var bm = $('descMas'), restoD = visD.length - topeD;
       if(bm){ bm.style.display = (!abiertoD && restoD > 0) ? '' : 'none';
         if(restoD > 0) $('btnDescMas').textContent = 'Ver ' + restoD + ' cancha' + (restoD === 1 ? '' : 's') + ' más'; } }
     // Paginación progresiva: PAG tarjetas por bloque y "Mostrar más canchas"; con una búsqueda o un
@@ -183,20 +183,40 @@ _JS_EXPLORAR = (r"""
         pm.style.display = ''; pm.firstChild.textContent = 'Mostrar más ' + (g.classList.contains('grupo-aca') ? 'academias' : 'canchas') + ' (' + resto + ' restante' + (resto === 1 ? '' : 's') + ')';
       } else if(pm){ pm.style.display = 'none'; }
     });
-    var rc = $('resCuenta'); if(rc){ var que = C.dep === 'academias' ? ['academia', 'academias'] : ['local', 'locales'];
-      // Solo lo publicado en la plataforma (locales o academias); las canchas descubiertas van en su propia sección.
-      var nr = Array.prototype.filter.call(document.querySelectorAll(C.dep === 'academias' ? '.grupo-aca .lst' : '#grupos .lst'), function(c){ return c.style.display !== 'none'; }).length;
-      rc.textContent = nr ? (nr + ' ' + que[nr === 1 ? 0 : 1] + (yo && !filtro.q ? ' a ' + radio + ' km de ti' : '')) : ''; }
-    var v = $('vacio'); if(v){ v.style.display = n ? 'none' : '';
-      if(!n && v.dataset.base !== undefined){
-        var why = (yo && !filtro.q && !filtro.hora) ? (C.dep === 'academias' ? 'No hay academias a ' + radio + ' km de ti.' : 'No hay canchas a ' + radio + ' km de ti.') + (radio < 30 ? ' Amplía la distancia o busca otra zona.' : ' Busca otra zona por nombre.')
-                : filtro.hora ? 'Ninguna cancha' + (filtro.cerca ? ' cerca de ti' : '') + ' tiene turno libre ' + (filtro.fecha ? etiquetaFecha(filtro.fecha).toLowerCase() : '') + ' a las ' + filtro.hora + '. Prueba con otra hora u otro día.'
-                              : C.dep === 'academias' ? (filtro.q ? 'No encontramos academias con “' + filtro.q + '”. Prueba con otro nombre o zona.' : 'No hay academias con esa búsqueda. Prueba con otra zona.')
-                              : (filtro.q && C.lugares ? (busqGoogle[filtro.q] === 'pendiente' ? 'Buscando “' + filtro.q + '” también en Google Maps…' : 'No encontramos “' + filtro.q + '” en ⟦MARCA⟧ ni en Google Maps. Prueba con otro nombre o zona.')
-                              : 'No hay canchas libres con esa búsqueda. Prueba con otra zona, día u hora.');
-        v.textContent = why; } }
-    if(mapa) marcadores.forEach(function(m){ var ok = m._card.style.display !== 'none'; if(ok){ m.addTo(mapa); } else { m.remove(); } });
+    var nr = publicados().filter(visible).length, esAca = C.dep === 'academias';
+    var rc = $('resCuenta'); if(rc){
+      rc.textContent = nr ? (nr + ' ' + (esAca ? 'academia' : 'local') + (nr === 1 ? '' : (esAca ? 's' : 'es'))) : '';
+      rc.parentNode.classList.toggle('vacia', nr === 0); }
+    var so = document.querySelector('.expl-orden'); if(so) so.classList.toggle('vacia', nr <= 1);
+    $('expl').classList.toggle('sin-nada', !nr && !nd);   // nada que ubicar: sin botón de mapa
+    pintarAviso(nr, nd);
   }
+  // Aviso de UNA línea cuando no hay locales publicados con lo elegido: explica el motivo y ofrece la
+  // salida (ampliar la distancia, ver todo o quitar filtros). Las canchas descubiertas siguen debajo.
+  function pintarAviso(nr, nd){
+    var v = $('vacio'); if(!v) return;
+    if(nr || (filtro.q && nd)){ v.style.display = 'none'; return; }
+    var esAca = C.dep === 'academias', acciones = [], txt;
+    if(filtro.hora) txt = 'Ninguna cancha' + (filtro.cerca ? ' cerca de ti' : '') + ' tiene turno libre ' + (filtro.fecha ? etiquetaFecha(filtro.fecha).toLowerCase() + ' ' : '') + 'a las ' + filtro.hora + '. Prueba con otra hora u otro día.';
+    else if(filtro.q) txt = esAca ? 'No encontramos academias con “' + filtro.q + '”. Prueba con otro nombre o zona.'
+      : (C.lugares && busqGoogle[filtro.q] === 'pendiente') ? 'Buscando “' + filtro.q + '” también en Google Maps…'
+      : 'No encontramos “' + filtro.q + '” en ⟦MARCA⟧' + (C.lugares ? ' ni en Google Maps' : '') + '. Prueba con otro nombre o zona.';
+    else if(nFiltros(fil)) txt = 'Ningún local cumple los filtros que elegiste' + (conRadio() ? ' a ' + radio + ' km de ti' : '') + '.';
+    else if(conRadio()){
+      txt = (esAca ? 'Aún no hay academias a ' : 'Aún no hay canchas con reserva instantánea a ') + radio + ' km de ti.';
+      if(publicados().some(function(c){ return c.dataset.d && parseFloat(c.dataset.d) <= 30; })) acciones.push(['ampliar', 'Ampliar a 30 km']);
+    } else txt = 'No hay ' + (esAca ? 'academias' : 'canchas libres') + ' con esa búsqueda. Prueba con otra zona' + (esAca ? '.' : ', día u hora.');
+    if(nFiltros(fil)) acciones.push(['filtros', 'Quitar filtros']);
+    if(conRadio()) acciones.push(['todas', esAca ? 'Ver todas las academias' : 'Ver todas las canchas verificadas']);
+    v.innerHTML = '<span class="tx">' + esc(txt) + '</span>' + acciones.map(function(a){ return '<button type="button" data-av="' + a[0] + '">' + a[1] + '</button>'; }).join('');
+    v.style.display = '';
+  }
+  if($('vacio')) $('vacio').addEventListener('click', function(ev){
+    var b = ev.target.closest('[data-av]'); if(!b) return;
+    if(b.dataset.av === 'ampliar') cambiarRadio(30);
+    else if(b.dataset.av === 'todas') cambiarRadio(0);
+    else { fil = filVacio(); pintarBadge(); aplicar(); }
+  });
   // Deporte: lo filtra el SERVIDOR (?deporte=), las pestañas son enlaces normales (SEO, sin JS).
   var sQ = $('sQ'), sF = $('sF'), sH = $('sH');
   if(sQ) sQ.addEventListener('input', function(){ pend.cerca = false; pend.q = sQ.value.trim().toLowerCase(); });
@@ -319,10 +339,15 @@ _JS_EXPLORAR = (r"""
   // Fecha/hora que vienen en la URL (?fecha=&hora=) arrancan seleccionadas.
   if(C.fecha && C.fecha >= hoyIso && C.fecha <= maxIso){ filtro.fecha = pend.fecha = C.fecha; if(sF){ sF.value = etiquetaFecha(C.fecha); sF.dataset.iso = C.fecha; } }
   if(C.hora && !horaPasada(C.hora)){ filtro.hora = pend.hora = C.hora; if(sH){ sH.value = C.hora; sH.dataset.hora = C.hora; } consultarLibres(); }
+  // Celular: el buscador es UNA pastilla que despliega los tres campos.
+  var exp = $('busqExp'), bMov = $('busqMov');
+  function abrirBuscador(on){ if(!exp || !bMov) return; exp.classList.toggle('abierto', on); bMov.setAttribute('aria-expanded', on ? 'true' : 'false'); if(!on) abrirPanel(null); }
+  if(bMov) bMov.addEventListener('click', function(){ abrirBuscador(!exp.classList.contains('abierto')); });
   function pintarResumenBusq(){
     var r = $('resBusq'); if(!r) return;
     var partes = []; if(filtro.cerca) partes.push('Cerca de ti'); if(filtro.q) partes.push('“' + filtro.q + '”'); if(filtro.fecha) partes.push(etiquetaFecha(filtro.fecha)); if(filtro.hora) partes.push(filtro.hora);
-    r.innerHTML = partes.length ? '· Buscando: <b>' + esc(partes.join(' · ')) + '</b> <button type="button" id="btnLimpiar">Limpiar</button>' : '';
+    if(bMov) bMov.querySelector('span').textContent = partes.length ? partes.join(' · ') : bMov.dataset.vacio;
+    r.innerHTML = partes.length ? 'Buscando: <b>' + esc(partes.join(' · ')) + '</b> <button type="button" id="btnLimpiar">Limpiar</button>' : '';
     var bl = $('btnLimpiar'); if(bl) bl.addEventListener('click', function(){ pend = {q: '', fecha: '', hora: '', cerca: false}; if(sQ) sQ.value = ''; ponerFecha('', false); ponerHora('', true); buscar(); });
   }
   // ── desplegable bajo "Dónde": búsquedas recientes (este navegador) + zonas sugeridas ──
@@ -330,7 +355,7 @@ _JS_EXPLORAR = (r"""
   try { recientes = JSON.parse(localStorage.getItem('pcg_busq') || '[]') || []; } catch(e){}
   function pintarRecientes(){
     var box = $('sugRecientes'), lst = $('sugRecientesLista'); if(!box || !lst) return;
-    lst.innerHTML = recientes.map(function(q){ return '<button type="button" class="it" data-zona="' + esc(q) + '"><span class="ic">🕘</span><div><b>' + esc(q) + '</b><small>Búsqueda reciente</small></div></button>'; }).join('');
+    lst.innerHTML = recientes.map(function(q){ return '<button type="button" class="it" data-zona="' + esc(q) + '"><span class="ic">' + pcgIcono('reloj', 20) + '</span><div><b>' + esc(q) + '</b><small>Búsqueda reciente</small></div></button>'; }).join('');
     box.style.display = recientes.length ? '' : 'none';
   }
   function recordar(q){
@@ -358,7 +383,7 @@ _JS_EXPLORAR = (r"""
     filtro.q = pend.cerca ? '' : pend.q; filtro.cerca = pend.cerca; filtro.fecha = pend.fecha; filtro.hora = pend.hora;
     if(filtro.cerca){ if(yo) ordenar(); else ubicar(true); }
     if(filtro.q) buscarEnGoogle(filtro.q);
-    consultarLibres(); aplicar(); pintarResumenBusq();
+    consultarLibres(); aplicar(); pintarResumenBusq(); abrirBuscador(false);
     var g = $('grupos'); if(g) g.scrollIntoView({behavior: 'smooth', block: 'start'});
   }
   var bF = $('btnBuscar'); if(bF) bF.addEventListener('click', buscar);
@@ -377,34 +402,31 @@ _JS_EXPLORAR = (r"""
         busqGoogle[q] = 'listo';
         var lst = (j.lugares || []).filter(function(l){ return l.deporte && (!C.dep || l.deporte === C.dep); });
         lst.forEach(function(l){ l.q = q; if(!l.fotos) l.fotos = []; });
-        if(lst.length) pintarDescubiertas(lst, false); else aplicar();
+        if(lst.length) pintarDescubiertas(lst); else aplicar();
       })
       .catch(function(){ busqGoogle[q] = 'listo'; aplicar(); });
   }
   // ── Filtros (modal): amenidades, tipo, precio, superficie, duración ──
-  var fil = {am: {}, tipo: '', sup: '', dur: 0, min: 0, max: 0}, filTmp = null, precioMon = '', pRango = [0, 0];
+  function filVacio(){ return {am: {}, sup: '', dur: 0, min: 0, max: 0}; }
+  var fil = filVacio(), filTmp = null, precioMon = '', pRango = [0, 0];
   var modal = $('modalFiltros'), bFil = $('btnFiltros');
-  function copiaFil(f){ return {am: Object.assign({}, f.am), tipo: f.tipo, sup: f.sup, dur: f.dur, min: f.min, max: f.max}; }
+  function copiaFil(f){ return {am: Object.assign({}, f.am), sup: f.sup, dur: f.dur, min: f.min, max: f.max}; }
   function pasaFil(c, f){
     for(var a in f.am){ if(f.am[a] && (' ' + (c.dataset.am || '') + ' ').indexOf(' ' + a + ' ') < 0) return false; }
-    if(f.tipo === 'ok' && c.dataset.ok !== '1') return false;
-    if(f.tipo === 'pend' && c.dataset.ok === '1') return false;
     if(f.sup && (' ' + (c.dataset.sup || '') + ' ').indexOf(' ' + f.sup + ' ') < 0) return false;
     if(f.dur && (' ' + (c.dataset.pasos || c.dataset.paso || '60') + ' ').indexOf(' ' + f.dur + ' ') < 0) return false;
     if((f.min || f.max) && c.dataset.mon === precioMon){ var p = parseFloat(c.dataset.pnum || '0'); if(f.min && p < f.min) return false; if(f.max && p > f.max) return false; }
     return true;
   }
-  function nFiltros(f){ var n = 0; for(var a in f.am){ if(f.am[a]) n++; } if(f.tipo) n++; if(f.sup) n++; if(f.dur) n++; if(f.min || f.max) n++; return n; }
+  function nFiltros(f){ var n = 0; for(var a in f.am){ if(f.am[a]) n++; } if(f.sup) n++; if(f.dur) n++; if(f.min || f.max) n++; return n; }
   function pintarBadge(){ var b = $('nFiltros'); if(!b) return; var n = nFiltros(fil); b.textContent = n; b.style.display = n ? '' : 'none'; if(bFil) bFil.classList.toggle('on', n > 0); }
-  function pintarQuick(){ document.querySelectorAll('.qam').forEach(function(b){ b.classList.toggle('sel', !!fil.am[b.dataset.am]); }); }
-  document.querySelectorAll('.qam').forEach(function(b){ b.addEventListener('click', function(){ fil.am[b.dataset.am] = !fil.am[b.dataset.am]; pintarQuick(); pintarBadge(); aplicar(); }); });
   function cuentaModal(){
-    var n = cards().filter(function(c){ return pasaBase(c) && pasaFil(c, filTmp); }).length;
-    var m = $('mostrarFiltros'); if(m) m.textContent = n ? 'Mostrar ' + n + ' cancha' + (n === 1 ? '' : 's') : 'Sin canchas con estos filtros';
+    // Mismo conteo que la franja de resultados: locales publicados (las descubiertas no tienen filtros).
+    var n = publicados().filter(function(c){ return pasaBase(c) && pasaFil(c, filTmp); }).length;
+    var m = $('mostrarFiltros'); if(m) m.textContent = n ? 'Mostrar ' + n + (n === 1 ? ' local' : ' locales') : (nFiltros(filTmp) ? 'Sin locales con estos filtros' : 'Mostrar resultados');
   }
   function pintarModal(){
     document.querySelectorAll('#modalFiltros .tile, #modalFiltros .fam').forEach(function(b){ b.classList.toggle('sel', !!filTmp.am[b.dataset.am]); });
-    document.querySelectorAll('#fTipo button').forEach(function(b){ b.classList.toggle('on', b.dataset.tipo === filTmp.tipo); });
     document.querySelectorAll('#modalFiltros .fsup').forEach(function(b){ b.classList.toggle('sel', b.dataset.sup === filTmp.sup); });
     document.querySelectorAll('#modalFiltros .fdur').forEach(function(b){ b.classList.toggle('sel', parseInt(b.dataset.dur) === filTmp.dur); });
     var rMin = $('rMin'), rMax = $('rMax'), pMin = $('pMin'), pMax = $('pMax');
@@ -419,17 +441,18 @@ _JS_EXPLORAR = (r"""
     var mx = Math.max.apply(null, bins.concat([1])), a = parseFloat($('rMin').value), b = parseFloat($('rMax').value);
     h.innerHTML = bins.map(function(n, i){ var v = lo + (i + .5) / nb * (hi - lo); return '<i style="height:' + Math.max(5, Math.round(n / mx * 100)) + '%" class="' + (v >= a && v <= b ? 'on' : '') + '"></i>'; }).join('');
     var mm = $('monMin'), mM = $('monMax'); if(mm) mm.textContent = precioMon; if(mM) mM.textContent = precioMon;
-    var ps = $('precioSub'); if(ps) ps.textContent = 'Precio por hora en ' + precioMon + (vals.length ? ' · ' + vals.length + ' canchas' : '');
+    var ps = $('precioSub'); if(ps) ps.textContent = 'Precio por hora en ' + precioMon + (vals.length ? ' · ' + vals.length + (vals.length === 1 ? ' local' : ' locales') : '');
   }
   function abrirModal(on){
     if(!modal) return;
     if(on){
       var cs = cards().filter(function(c){ return c.dataset.pnum; });
-      var pais = yo ? paisDe(yo.lat, yo.lng) : null;
+      var pais = yo ? pcgPaisDe(yo.lat, yo.lng) : null;
       var grupo = pais ? document.querySelector('.grupo-pais[data-pais="' + pais + '"] .lst[data-mon]') : null;
       precioMon = (grupo || cs[0] || {dataset: {}}).dataset.mon || 'S/';
       var vals = cs.filter(function(c){ return c.dataset.mon === precioMon; }).map(function(c){ return parseFloat(c.dataset.pnum); });
       pRango = vals.length ? [Math.floor(Math.min.apply(null, vals)), Math.ceil(Math.max.apply(null, vals))] : [0, 0];
+      if($('secPrecio')) $('secPrecio').style.display = pRango[1] > pRango[0] ? '' : 'none';   // sin rango no hay nada que elegir
       ['rMin', 'rMax'].forEach(function(id){ var r = $(id); if(r){ r.min = pRango[0]; r.max = pRango[1]; } });
       filTmp = copiaFil(fil); pintarModal();
     }
@@ -442,7 +465,6 @@ _JS_EXPLORAR = (r"""
     document.addEventListener('keydown', function(ev){ if(ev.key === 'Escape' && modal.classList.contains('open')) abrirModal(false); });
     modal.addEventListener('click', function(ev){
       var t = ev.target.closest('.tile, .fam'); if(t){ filTmp.am[t.dataset.am] = !filTmp.am[t.dataset.am]; pintarModal(); return; }
-      var ty = ev.target.closest('#fTipo button'); if(ty){ filTmp.tipo = ty.dataset.tipo; pintarModal(); return; }
       var su = ev.target.closest('.fsup'); if(su){ filTmp.sup = filTmp.sup === su.dataset.sup ? '' : su.dataset.sup; pintarModal(); return; }
       var du = ev.target.closest('.fdur'); if(du){ var d = parseInt(du.dataset.dur); filTmp.dur = filTmp.dur === d ? 0 : d; pintarModal(); return; }
     });
@@ -458,13 +480,13 @@ _JS_EXPLORAR = (r"""
     }
     ['rMin', 'rMax'].forEach(function(id){ var r = $(id); if(r) r.addEventListener('input', function(){ leerRango(false); }); });
     ['pMin', 'pMax'].forEach(function(id){ var r = $(id); if(r) r.addEventListener('change', function(){ leerRango(true); }); });
-    $('limpiarFiltros').addEventListener('click', function(){ filTmp = {am: {}, tipo: '', sup: '', dur: 0, min: 0, max: 0}; pintarModal(); });
-    $('mostrarFiltros').addEventListener('click', function(){ fil = copiaFil(filTmp); pintarQuick(); pintarBadge(); aplicar(); abrirModal(false); var g = $('grupos'); if(g) g.scrollIntoView({behavior: 'smooth', block: 'start'}); });
+    $('limpiarFiltros').addEventListener('click', function(){ filTmp = filVacio(); pintarModal(); });
+    $('mostrarFiltros').addEventListener('click', function(){ fil = copiaFil(filTmp); pintarBadge(); aplicar(); abrirModal(false); var g = $('grupos'); if(g) g.scrollIntoView({behavior: 'smooth', block: 'start'}); });
   }
   // ── cercanía ──
   function ordenar(){
     if(!yo) return;
-    var pais = paisDe(yo.lat, yo.lng);
+    var pais = pcgPaisDe(yo.lat, yo.lng);
     // Academias ocultas en los países que la torre no habilitó (BO/EC hoy).
     if(C.acadPaises && C.acadPaises.indexOf(pais) < 0){
       document.querySelectorAll('.cat[data-dep="academias"]').forEach(function(x){ x.style.display = 'none'; });
@@ -485,13 +507,22 @@ _JS_EXPLORAR = (r"""
   }
   function pintarRadio(){
     var u = $('ubicTxt'); if(!u || !yo) return;
-    u.innerHTML = (C.dep === 'academias' ? 'Academias' : 'Canchas') + ' a <select id="selRadio" aria-label="Distancia máxima">' +
-      RADIOS.map(function(r){ return '<option value="' + r + '"' + (r === radio ? ' selected' : '') + '>' + r + ' km</option>'; }).join('') + '</select> de ti<span class="ubic-ext">, las más cercanas primero.</span>';
-    $('selRadio').addEventListener('change', function(){ radio = parseInt(this.value, 10) || 10; try { localStorage.setItem('pcg_radio', String(radio)); } catch(e){} aplicar(); ajustarMapa(); });
+    u.innerHTML = '<span class="pal">' + (C.dep === 'academias' ? 'Academias' : 'Canchas') + ' a</span> <select id="selRadio" aria-label="Distancia máxima">' +
+      RADIOS.concat(0).map(function(r){ return '<option value="' + r + '"' + (r === (verTodo ? 0 : radio) ? ' selected' : '') + '>' + (r ? r + ' km' : 'cualquier distancia') + '</option>'; }).join('') + '</select> <span class="pal">de ti</span>';
+    $('selRadio').addEventListener('change', function(){ cambiarRadio(parseInt(this.value, 10) || 0); });
+  }
+  // km = 5…30 (se recuerda) · 0 = cualquier distancia (solo esta visita).
+  function cambiarRadio(km){
+    verTodo = !km;
+    if(km){ radio = km; try { localStorage.setItem('pcg_radio', String(km)); } catch(e){} }
+    pintarRadio(); aplicar(); ajustarMapa();
+    if(yo && km) descubrir(yo.lat, yo.lng);
   }
   function ajustarMapa(){
     if(!mapa || !yo) return;
-    var pts = cards().filter(function(c){ return parseFloat(c.dataset.d) <= radio; }).map(function(c){ return [parseFloat(c.dataset.lat), parseFloat(c.dataset.lng)]; });
+    var ver = publicados().filter(visible);
+    if(!ver.length) ver = Array.prototype.filter.call(document.querySelectorAll('#gridDesc .lst'), visible);
+    var pts = ver.map(function(c){ return [parseFloat(c.dataset.lat), parseFloat(c.dataset.lng)]; }).filter(function(p){ return !isNaN(p[0]) && !isNaN(p[1]); });
     pts.push([yo.lat, yo.lng]); mapa.fitBounds(L.latLngBounds(pts).pad(0.2), {maxZoom: 14});
   }
   function ubicar(interactivo){
@@ -518,16 +549,17 @@ _JS_EXPLORAR = (r"""
     // OpenStreetMap: nunca se pide foto a Google (placeholder del deporte) y
     // va la atribución de la licencia ODbL.
     var esOsm = c.fuente === 'osm';
-    var foto = fs.length ? fs.slice(0, 3).map(function(u, i){ return fotoImg(u, ms[i]); }).join('') : '<div class="sinfoto"' + (esOsm ? '' : ' data-buscar="1"') + (C.ilus.indexOf(c.deporte) >= 0 ? ' data-dep="' + c.deporte + '"' : '') + '>' + (c.emoji || '🏟️') + '</div>';
+    var foto = fs.length ? fs.slice(0, 3).map(function(u, i){ return fotoImg(u, ms[i]); }).join('') : '<div class="sinfoto"' + (esOsm ? '' : ' data-buscar="1"') + '>' + (pcgIcono(c.deporte, 44) || pcgIcono('todas', 44)) + '</div>';
     var extra = fs.length > 1 ? '<button class="flecha izq" aria-label="Anterior">‹</button><button class="flecha der" aria-label="Siguiente">›</button><div class="dots">' + fs.slice(0, 3).map(function(){ return '<i></i>'; }).join('') + '</div>' : '';
     var hrefLugar = '/lugar/' + encodeURIComponent(c.id) + '?nombre=' + encodeURIComponent(c.nombre) + '&direccion=' + encodeURIComponent(c.direccion) + '&lat=' + c.lat + '&lng=' + c.lng + '&deporte=' + encodeURIComponent(c.deporte);
-    return '<a class="lst pend" href="' + hrefLugar + '" data-id="' + esc(c.id) + '" data-lat="' + c.lat + '" data-lng="' + c.lng + '" data-ok="0" data-deps="' + esc(c.deporte) + '" data-nombre="' + esc(c.nombre) + '" data-sub="' + esc(c.direccion) + '" data-precio="' + esc(c.deporte_nombre) + '" data-emoji="' + esc(c.emoji || '') + '" data-t="' + esc((c.nombre + ' ' + c.direccion).toLowerCase()) + '" data-q="' + esc(c.q || '') + '"' + (yo && c.km != null ? ' data-d="' + c.km + '"' : '') + '>' +
-      '<div class="foto"><div class="fotos">' + foto + '</div><span class="badge pend">Aún sin registrar</span>' + extra + '</div>' +
-      '<div class="lb"><div class="l1"><b>' + esc(c.nombre) + '</b><span class="rate">' + esc(c.deporte_nombre) + '</span></div>' +
-      '<div class="l2">' + esc(c.direccion) + '</div><div class="l2"><span class="dist">' + (c.km != null ? 'a ' + fmtKm(c.km) : '') + '</span>' +
-      (esOsm ? ' <span class="wa osm-atrib" data-wa="https://www.openstreetmap.org/copyright" style="font-size:12px;color:#717171">© OpenStreetMap</span>' : '') + '</div>' +
-      '<div class="l3"><span class="app">Reservar en la app</span> <span class="app">⟪pin⟫ <span class="ir" data-lat="' + c.lat + '" data-lng="' + c.lng + '">Cómo llegar</span></span> ' +
-      '<span class="app reclamar" data-id="' + esc(c.id) + '" data-nombre="' + esc(c.nombre) + '" data-dir="' + esc(c.direccion) + '" data-lat="' + c.lat + '" data-lng="' + c.lng + '" data-dep="' + esc(c.deporte) + '">⟪etiqueta⟫ ¿Es tuya? Reclámala</span></div></div></a>';
+    return '<a class="lst pend" href="' + hrefLugar + '" data-id="' + esc(c.id) + '" data-lat="' + c.lat + '" data-lng="' + c.lng + '" data-ok="0" data-deps="' + esc(c.deporte) + '" data-nombre="' + esc(c.nombre) + '" data-sub="' + esc(c.direccion) + '" data-precio="' + esc(c.deporte_nombre) + '" data-dep="' + esc(c.deporte) + '" data-t="' + esc((c.nombre + ' ' + c.direccion).toLowerCase()) + '" data-q="' + esc(c.q || '') + '"' + (yo && c.km != null ? ' data-d="' + c.km + '"' : '') + '>' +
+      '<div class="foto"><div class="fotos">' + foto + '</div><span class="badge pend">Sin registrar</span>' + extra + '</div>' +
+      '<div class="lb"><div class="l1"><b>' + esc(c.nombre) + '</b></div>' +
+      (c.direccion ? '<div class="l2">' + esc(c.direccion) + '</div>' : '') +
+      '<div class="l2">' + esc(c.deporte_nombre) + ' <span class="dist">' + (c.km != null ? 'a ' + fmtKm(c.km) : '') + '</span>' +
+      (esOsm ? ' <span class="wa osm-atrib" data-wa="https://www.openstreetmap.org/copyright">© OpenStreetMap</span>' : '') + '</div>' +
+      '<div class="l3 pills"><span class="app reclamar" data-id="' + esc(c.id) + '" data-nombre="' + esc(c.nombre) + '" data-dir="' + esc(c.direccion) + '" data-lat="' + c.lat + '" data-lng="' + c.lng + '" data-dep="' + esc(c.deporte) + '">⟪etiqueta⟫ ¿Es tuya? Reclámala</span>' +
+      '<span class="app ir" data-lat="' + c.lat + '" data-lng="' + c.lng + '">⟪pin⟫ Cómo llegar</span></div></div></a>';
   }
   document.addEventListener('click', function(ev){ var g = ev.target.closest('.ir'); if(!g) return; ev.preventDefault(); ev.stopPropagation();
     window.open('https://www.google.com/maps/search/?api=1&query=' + g.dataset.lat + ',' + g.dataset.lng, '_blank'); });
@@ -538,25 +570,26 @@ _JS_EXPLORAR = (r"""
   // Las descubiertas se ACUMULAN por id entre búsquedas (cada celda que se
   // explora suma; la distancia se recalcula desde el usuario o el centro del mapa).
   var descAcum = {};
-  var DESC_MAX = 6, descAbierto = false;  // 6 = filas completas en la grilla de 2 y 3 columnas (rediseño azul)
+  var descAbierto = false;
+  // Dos filas COMPLETAS según las columnas de la grilla (4 → 8, 3 → 6); en una o dos columnas, 6.
+  function descMax(){ var g = $('gridDesc'), n = g ? getComputedStyle(g).gridTemplateColumns.split(' ').length : 3; return n > 3 ? n * 2 : 6; }
   document.addEventListener('click', function(ev){ if(!ev.target.closest('#btnDescMas')) return; descAbierto = true; aplicar(); });
-  function kmEntre(a, b, c, d){ var R = 6371, x = (c - a) * Math.PI / 180, y = (d - b) * Math.PI / 180; var h = Math.sin(x/2)*Math.sin(x/2) + Math.cos(a*Math.PI/180)*Math.cos(c*Math.PI/180)*Math.sin(y/2)*Math.sin(y/2); return 2 * R * Math.asin(Math.sqrt(h)); }
   // Pin de una cancha descubierta: ícono del deporte + NOMBRE del local
   // (recortado por CSS; con el mapa alejado queda solo el ícono, así no se
   // enciman). El nombre completo va en el title y en el popup.
-  function pinDesc(nombre, emoji, deporte){
+  function pinDesc(nombre, dep, deporte){
     var n = (nombre || '').trim() || deporte || 'Cancha';
-    return '<span class="pin-precio pend pin-desc" title="' + esc(n) + '"><i>' + esc(emoji || '🏟️') + '</i><span class="nom">' + esc(n) + '</span></span>';
+    return '<span class="pin-precio pend pin-desc" title="' + esc(n) + '"><i>' + (pcgIcono(dep, 15) || pcgIcono('todas', 15)) + '</i><span class="nom">' + esc(n) + '</span></span>';
   }
-  function zoomPines(){ var el = $('mapa'); if(el && mapa) el.classList.toggle('mapa-lejos', mapa.getZoom() < 13); }
-  function pintarDescubiertas(lista, conFotos){
+  function zoomPines(){ var el = $('mapa'); if(el && mapa) el.classList.toggle('mapa-lejos', mapa.getZoom() < 14); }
+  function pintarDescubiertas(lista){
     var sec = $('descubiertas'), grid = $('gridDesc');
     if(!sec || !grid) return;
     (lista || []).forEach(function(c){ var prev = descAcum[c.id]; if(prev && !(c.fotos && c.fotos.length) && prev.fotos && prev.fotos.length){ c.fotos = prev.fotos; c.minis = prev.minis; } descAcum[c.id] = c; });
     var ref = yo ? yo : (mapa ? {lat: mapa.getCenter().lat, lng: mapa.getCenter().lng} : null);
-    lista = Object.keys(descAcum).map(function(k){ var c = descAcum[k]; if(ref) c.km = Math.round(kmEntre(ref.lat, ref.lng, c.lat, c.lng) * 100) / 100; return c; })
+    lista = Object.keys(descAcum).map(function(k){ var c = descAcum[k]; if(ref) c.km = Math.round(km(ref.lat, ref.lng, c.lat, c.lng) * 100) / 100; return c; })
       .sort(function(a, b){ return (a.km == null ? 1e9 : a.km) - (b.km == null ? 1e9 : b.km); });
-    if(!lista.length){ if(!conFotos) sec.style.display = 'none'; return; }
+    if(!lista.length){ sec.style.display = 'none'; return; }
     sec.style.display = '';
     grid.innerHTML = lista.map(tarjetaDesc).join('');
     resolverFotos();
@@ -564,23 +597,25 @@ _JS_EXPLORAR = (r"""
       pinesDesc.forEach(function(m){ m.remove(); }); pinesDesc = [];
       var hijosDesc = grid.children;
       lista.forEach(function(c, i){
-        var m = L.marker([c.lat, c.lng], {icon: L.divIcon({className: '', html: pinDesc(c.nombre, c.emoji, c.deporte_nombre), iconSize: null})}).addTo(mapa);
+        var m = L.marker([c.lat, c.lng], {icon: L.divIcon({className: '', html: pinDesc(c.nombre, c.deporte, c.deporte_nombre), iconSize: null})}).addTo(mapa);
         m.bindPopup('<b>' + esc(c.nombre) + '</b><br>' + esc(c.direccion) + '<br><a class="btn sec" href="/lugar/' + encodeURIComponent(c.id) + '?nombre=' + encodeURIComponent(c.nombre) + '&direccion=' + encodeURIComponent(c.direccion) + '&lat=' + c.lat + '&lng=' + c.lng + '&deporte=' + encodeURIComponent(c.deporte) + '">Ver lugar</a>');
         m._card = hijosDesc[i]; pinesDesc.push(m);
       });
     }
     aplicar();
   }
+  function zonaDe(lat, lng){ return lat.toFixed(2) + ',' + lng.toFixed(2); }
+  var ESQUELETO = '<div class="lst esq" aria-hidden="true"><div class="foto"></div><div class="lb"><i></i><i></i></div></div>';
   function descubrir(lat, lng){
     if(C.dep === 'academias' || !$('descubiertas')) return;  // pestaña Academias: sin canchas de Google
-    var k = lat.toFixed(2) + ',' + lng.toFixed(2);
-    if(descubiertas[k]) return; descubiertas[k] = true;
-    var sec = $('descubiertas'); if(sec){ sec.style.display = ''; if(!Object.keys(descAcum).length) $('gridDesc').innerHTML = '<span class="skel"></span><span class="skel"></span><span class="skel"></span>'; }
+    // Una consulta por zona; se repite solo si se AMPLÍA la distancia (suma OpenStreetMap: a Google se le pide lo mismo).
+    var k = zonaDe(lat, lng); if((descubiertas[k] || 0) >= radio) return; descubiertas[k] = radio;
+    var sec = $('descubiertas'); if(sec){ sec.style.display = ''; if(!Object.keys(descAcum).length) $('gridDesc').innerHTML = ESQUELETO + ESQUELETO + ESQUELETO + ESQUELETO; }
     var qd = '&deporte=' + encodeURIComponent(C.dep || '');
     // UNA sola llamada (antes había una 2.ª con fotos=1: el doble de Google).
     // Las fotos de cada tarjeta visible las trae /web/foto (guardadas 30 días).
-    fetch('/web/descubrir?lat=' + lat + '&lng=' + lng + qd).then(function(r){ return r.json(); })
-      .then(function(j){ pintarDescubiertas(j.canchas || [], false); })
+    fetch('/web/descubrir?lat=' + lat + '&lng=' + lng + '&radio_m=' + radio * 1000 + qd).then(function(r){ return r.json(); })
+      .then(function(j){ pintarDescubiertas(j.canchas || []); if(yo && lat === yo.lat && lng === yo.lng && !publicados().some(visible)) ajustarMapa(); })
       .catch(function(){ if(sec && !Object.keys(descAcum).length) sec.style.display = 'none'; });
   }
   // ── mapa (se dibuja al mostrarlo; split view en escritorio, pantalla completa en móvil) ──
@@ -616,7 +651,7 @@ _JS_EXPLORAR = (r"""
     L.DomEvent.disableClickPropagation(btnZona);
     btnZona.addEventListener('click', function(){ var c = mapa.getCenter(); btnZona.style.display = 'none'; descubrir(c.lat, c.lng); });
     mapa.on('zoomend', zoomPines); zoomPines();
-    mapa.on('moveend', function(){ if(mapa.getZoom() < 12) { btnZona.style.display = 'none'; return; } var c = mapa.getCenter(); btnZona.style.display = descubiertas[c.lat.toFixed(2) + ',' + c.lng.toFixed(2)] ? 'none' : ''; });
+    mapa.on('moveend', function(){ if(mapa.getZoom() < 12) { btnZona.style.display = 'none'; return; } var c = mapa.getCenter(); btnZona.style.display = descubiertas[zonaDe(c.lat, c.lng)] ? 'none' : ''; });
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19, attribution: '&copy; OpenStreetMap'}).addTo(mapa);
     var pts = [];
     cards().forEach(function(c){
@@ -626,7 +661,7 @@ _JS_EXPLORAR = (r"""
       var ok = c.dataset.ok === '1', esAca = c.classList.contains('aca');
       var m = L.marker([lat, lng], {icon: L.divIcon({className: '', html: '<span class="pin-precio' + (ok ? '' : ' pend') + (esAca ? ' aca' : '') + '">' + c.dataset.precio + '</span>', iconSize: null})});
       m._card = c;
-      m.bindPopup('<b>' + esc(c.dataset.nombre) + '</b><br>' + esc(c.dataset.sub) + '<br>' + (esAca ? '' : '<span style="font-weight:800">' + esc(c.dataset.precio) + ' por hora</span><br>') + '<a class="btn' + (ok ? '' : ' sec') + '" href="' + c.getAttribute('href') + '">' + (esAca ? 'Ver academia' : (ok ? 'Ver horarios' : 'Reservar en la app')) + '</a>');
+      m.bindPopup('<b>' + esc(c.dataset.nombre) + '</b><br>' + esc(c.dataset.sub) + '<br>' + (esAca ? '' : '<span style="font-weight:800">' + esc(c.dataset.precio) + ' ' + esc(c.dataset.unidad || '') + '</span><br>') + '<a class="btn' + (ok ? '' : ' sec') + '" href="' + c.getAttribute('href') + '">' + (esAca ? 'Ver academia' : 'Ver horarios') + '</a>');
       m.on('mouseover', function(){ c.style.outline = '2px solid #3056ED'; c.style.outlineOffset = '4px'; c.style.borderRadius = '14px'; });
       m.on('mouseout', function(){ c.style.outline = ''; });
       marcadores.push(m); m.addTo(mapa);
@@ -635,7 +670,7 @@ _JS_EXPLORAR = (r"""
     if(yo) ajustarMapa(); else if(pts.length) mapa.fitBounds(L.latLngBounds(pts).pad(0.25), {maxZoom: 13});
     // Las descubiertas ya pintadas también van al mapa.
     var desc = Array.prototype.slice.call(document.querySelectorAll('#gridDesc .lst'));
-    desc.forEach(function(c){ var m; m = L.marker([parseFloat(c.dataset.lat), parseFloat(c.dataset.lng)], {icon: L.divIcon({className: '', html: pinDesc(c.dataset.nombre, c.dataset.emoji, c.dataset.precio), iconSize: null})}).addTo(mapa);
+    desc.forEach(function(c){ var m; m = L.marker([parseFloat(c.dataset.lat), parseFloat(c.dataset.lng)], {icon: L.divIcon({className: '', html: pinDesc(c.dataset.nombre, c.dataset.dep, c.dataset.precio), iconSize: null})}).addTo(mapa);
       m.bindPopup('<b>' + esc(c.dataset.nombre) + '</b><br>' + esc(c.dataset.sub) + '<br><a class="btn sec" href="' + c.getAttribute('href') + '">Ver lugar</a>'); m._card = c; pinesDesc.push(m); });
     aplicar();
   }
@@ -685,6 +720,8 @@ _JS_EXPLORAR = (r"""
     try { localStorage.setItem('pcg_mapa', on ? '1' : '0'); } catch(e){}
     if(on){ pintarMapa(); setTimeout(function(){ if(mapa) mapa.invalidateSize(); }, 60); }
   }
+  // El botón flotante es del explorador: se esconde al llegar a las secciones de abajo y al pie.
+  if(btnMapa && 'IntersectionObserver' in window) new IntersectionObserver(function(en){ btnMapa.classList.toggle('fuera', !en[0].isIntersecting); }, {rootMargin: '0px 0px -120px 0px'}).observe(expl);
   if(btnMapa) btnMapa.addEventListener('click', function(){ verMapa(!expl.classList.contains('con-mapa')); });
   var bu = $('btnUbic'); if(bu) bu.addEventListener('click', function(){ ubicar(true); });
   pintarFavs();
@@ -696,15 +733,14 @@ _JS_EXPLORAR = (r"""
   try { if(localStorage.getItem('pcg_mapa') === '1' && window.innerWidth > 900) verMapa(true); } catch(e){}
 })();
 """).replace('⟦MARCA⟧', MARCA)
-for _k in ("pin", "auricular", "etiqueta", "mapa", "todas"):   # íconos de línea dentro del JS (comillas dobles: el JS usa simples)
+for _k in ("pin", "etiqueta", "mapa", "todas"):   # íconos de línea dentro del JS (comillas dobles: el JS usa simples)
     _JS_EXPLORAR = _JS_EXPLORAR.replace(f"⟪{_k}⟫", iconos.svg(_k, 15).replace("'", '"'))
 
 _LUPA = ("<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='3' stroke-linecap='round'>"
          "<circle cx='11' cy='11' r='7'/><path d='M20 20l-3.5-3.5'/></svg>")
 _CORAZON = "<svg viewBox='0 0 24 24'><path d='M12 21s-7.5-4.6-9.5-9.2C1.2 8.6 3.2 5 6.8 5c2 0 3.4 1.1 5.2 3 1.8-1.9 3.2-3 5.2-3 3.6 0 5.6 3.6 4.3 6.8C19.5 16.4 12 21 12 21z'/></svg>"
-CATEGORIAS = [("", "Todas", "🏟️"), ("futbol", "Fútbol", "⚽"), ("tenis", "Tenis", "🎾"), ("padel", "Pádel", "🏓"),
-              ("futsal", "Futsal", "🥅"), ("pickleball", "Pickleball", "🥒"), ("voley", "Vóley", "🏐"),
-              ("basquet", "Básquet", "🏀"), ("academias", "Academias", "🎓")]
+CATEGORIAS = [("", "Todas"), ("futbol", "Fútbol"), ("tenis", "Tenis"), ("padel", "Pádel"), ("futsal", "Futsal"),
+              ("pickleball", "Pickleball"), ("voley", "Vóley"), ("basquet", "Básquet"), ("academias", "Academias")]
 
 
 def _zonas_sugeridas(lista: list[dict], n: int = 6) -> list[tuple[str, int]]:
@@ -723,15 +759,12 @@ def _nav_explorar(dep: str, ses: dict | None = None, zonas: list[tuple[str, int]
     (centradas) · "Modo dueño" + avatar + ☰ · buscador grande centrado
     (Dónde · Deporte · Cuándo · Buscar) con desplegable de búsquedas
     recientes y zonas sugeridas bajo "Dónde"."""
-    hoy = date.today().isoformat()
     # Pestañas: solo los deportes prendidos en la torre (y la que llegó por URL).
     activos = set(catalogos.deportes_activos())
     cats = [c for c in CATEGORIAS if (c[0] in ("", "academias") or c[0] in activos or c[0] == dep)
             and (c[0] != "academias" or _ap.paises_habilitados())]
-    ops = "".join(f"<option value='{k}'{' selected' if k == dep else ''}>{n}</option>" for k, n, _ in cats)
-    # Rediseño azul: pastillas con ícono de línea (web/iconos.py); el emoji queda de respaldo.
     tabs = "".join(f"<a class='cat{' sel' if k == dep else ''}' href='/canchas{('?deporte=' + k) if k else ''}' data-dep='{k}'>"
-                   f"<span class='ico'>{iconos.svg(k or 'todas', 20) or ico}</span>{n}</a>" for k, n, ico in cats)
+                   f"<span class='ico'>{iconos.svg(k or 'todas', 20)}</span>{n}</a>" for k, n in cats)
     sug_zonas = "".join(
         f"<button type='button' class='it' data-zona='{e(z)}'><span class='ic'>{iconos.svg('pin', 20)}</span>"
         f"<div><b>{e(z)}</b><small>{n} cancha{'s' if n != 1 else ''}</small></div></button>"
@@ -741,8 +774,13 @@ def _nav_explorar(dep: str, ses: dict | None = None, zonas: list[tuple[str, int]
         + "".join(f"<button type='button' class='chip hchip' data-hora='{h:02d}:00'>{h:02d}:00</button>" for h in rango)
         + "</div></div>"
         for t, rango in (("Mañana", range(6, 12)), ("Tarde", range(12, 18)), ("Noche", range(18, 24))))
+    invita = "¿Qué academia o zona buscas?" if dep == "academias" else "¿Dónde y cuándo quieres jugar?"
     busq = (
-        "<div class='busq' role='search'>"
+        # Celular: una sola pastilla que despliega los tres campos (`abrirBuscador`).
+        "<div class='busq-exp' id='busqExp'>"
+        f"<button type='button' class='busq-mov' id='busqMov' aria-expanded='false' aria-controls='busqCaja' data-vacio='{invita}'>"
+        f"<span>{invita}</span><i>{_LUPA}</i></button>"
+        "<div class='busq' id='busqCaja' role='search'>"
         f"<label class='seg donde'><small>{iconos.svg('pin', 18)}Dónde</small><input id='sQ' placeholder='{'Busca academias por nombre o zona' if dep == 'academias' else 'Explora zonas, clubes o canchas'}' autocomplete='off'></label>"
         f"<label class='seg cuando'><small>{iconos.svg('calendario', 18)}Cuándo</small><input id='sF' placeholder='Agrega fecha' readonly data-iso=''></label>"
         f"<label class='seg hora'><small>{iconos.svg('reloj', 18)}Hora</small><input id='sH' placeholder='¿A qué hora?' readonly data-hora=''></label>"
@@ -768,15 +806,16 @@ def _nav_explorar(dep: str, ses: dict | None = None, zonas: list[tuple[str, int]
         "<div><b>Cualquier hora</b><small>Muestra todas las canchas abiertas</small></div></button>"
         "<div class='hora-aviso' id='horaAviso' style='display:none'>Hoy ya no quedan horas por delante. Elige otro día en “Cuándo”.</div>"
         f"{horas}</div>"
-        "</div>")
+        "</div></div>")
     # Rediseño v3: sin banner; el título visible (<h1>) va sobre el catálogo (`_explorar`).
     return ui.cabecera(tabs=tabs, busq=busq, ses=ses, volver="/", extra_banda=barra,
                        seccion="academias" if dep == "academias" else "canchas")
 
 
-AMENIDAD_ICONO = {**{k: v[1] for k, v in catalogos.AMENIDADES.items()},
-                  "estacionamiento": "🅿️", "vestuarios": "👕", "iluminacion": "💡", "techada": "🏠",
-                  "tribuna": "🪑", "seguridad": "🛡️"}
+def _ico_amenidad(a: str, tam: int = 18) -> str:
+    return iconos.svg(iconos.AMENIDAD.get(a) or "check", tam)
+
+
 _RECOMENDADAS = ("parking", "luces", "vestuario", "techado", "estacionamiento", "iluminacion", "vestuarios", "techada")
 
 
@@ -791,18 +830,11 @@ def _amenidades_de(lista: list[dict]) -> list[tuple[str, int]]:
     return sorted(cuenta.items(), key=lambda kv: (-kv[1], kv[0]))
 
 
-def _barra_filtros(lista: list[dict]) -> str:
-    """Como la barra de Airbnb bajo el buscador: botón "Filtros" + chips
-    rápidos con las amenidades más comunes (aplican al instante)."""
-    def ico(a: str) -> str:
-        return iconos.svg(iconos.AMENIDAD.get(a, ""), 18) or AMENIDAD_ICONO.get(a, '✓')
-    chips = "".join(
-        f"<button type='button' class='chip qam' data-am='{e(a)}'>{ico(a)} {e(AMENIDAD_NOMBRE.get(a, a.capitalize()))}</button>"
-        for a, _n in _amenidades_de(lista)[:6])
-    # Rediseño azul: va DENTRO de la franja del buscador (cabecera), con "Filtros" al final como en el PDF.
+def _barra_filtros() -> str:
+    """Botón "Filtros" (con el número de filtros activos) al final de la fila de deportes."""
     return ("<div class='barra-filtros'>"
-            f"<div class='qchips'>{chips}</div>"
-            f"<button type='button' class='filtros' id='btnFiltros'>{iconos.svg('filtros', 18)}<span class='tx'>Filtros</span><span class='n' id='nFiltros' style='display:none'></span></button></div>")
+            f"<button type='button' class='filtros' id='btnFiltros'>{iconos.svg('filtros', 18)}<span class='tx'>Filtros</span>"
+            "<span class='n' id='nFiltros' style='display:none'></span></button></div>")
 
 
 def _modal_filtros(lista: list[dict]) -> str:
@@ -814,11 +846,11 @@ def _modal_filtros(lista: list[dict]) -> str:
     presentes = {a for a, _ in ams}
     recomendadas = [a for a in _RECOMENDADAS if a in presentes] or [a for a, _ in ams[:4]]
     tiles = "".join(
-        f"<button type='button' class='tile' data-am='{e(a)}'><span class='ico'>{AMENIDAD_ICONO.get(a, '✓')}</span>"
+        f"<button type='button' class='tile' data-am='{e(a)}'><span class='ico'>{_ico_amenidad(a, 30)}</span>"
         f"<span>{e(AMENIDAD_NOMBRE.get(a, a.capitalize()))}</span></button>" for a in recomendadas)
     servicios = "".join(
-        f"<button type='button' class='chip fam' data-am='{e(a)}'>{AMENIDAD_ICONO.get(a, '✓')} {e(AMENIDAD_NOMBRE.get(a, a.capitalize()))}"
-        f" <small>({n})</small></button>" for a, n in ams)
+        f"<button type='button' class='chip fam' data-am='{e(a)}'>{_ico_amenidad(a)} {e(AMENIDAD_NOMBRE.get(a, a.capitalize()))}"
+        f" <small>({n})</small></button>" for a, n in ams if a not in recomendadas)
     sups = sorted({(c.get("superficie") or "").strip().lower() for c in lista} - {""})
     superficies = "".join(f"<button type='button' class='chip fsup' data-sup='{e(x)}'>{e(x.capitalize())}</button>" for x in sups)
     durs = sorted({int(c.get("duracion_slot_min") or 60) for c in lista})
@@ -829,7 +861,7 @@ def _modal_filtros(lista: list[dict]) -> str:
         "<div class='modal-cab'><button type='button' class='cerrar' id='cerrarFiltros' aria-label='Cerrar'>✕</button><h3 id='modalTit'>Filtros</h3></div>"
         "<div class='modal-cuerpo'>"
         + (f"<section><h4>Recomendado para ti</h4><div class='tiles'>{tiles}</div></section>" if tiles else "")
-        + "<section><h4>Rango de precios</h4><p class='sub' id='precioSub'>Precio por hora</p>"
+        + "<section id='secPrecio'><h4>Rango de precios</h4><p class='sub' id='precioSub'>Precio por hora</p>"
         "<div class='histo' id='histo'></div>"
         "<div class='rango'><input type='range' id='rMin' aria-label='Precio mínimo' min='0' max='100' value='0'><input type='range' id='rMax' aria-label='Precio máximo' min='0' max='100' value='100'></div>"
         "<div class='topes'><label>Mínimo<div class='tope'><span id='monMin'></span><input type='number' id='pMin' min='0'></div></label>"
@@ -839,7 +871,7 @@ def _modal_filtros(lista: list[dict]) -> str:
         + (f"<section><h4>Duración del turno</h4><div class='chips'>{duraciones}</div></section>" if len(durs) > 1 else "")
         + "</div>"
         "<div class='modal-pie'><button type='button' class='limpiar' id='limpiarFiltros'>Limpiar filtros</button>"
-        "<button type='button' class='btn dark' id='mostrarFiltros'>Mostrar canchas</button></div>"
+        "<button type='button' class='btn' id='mostrarFiltros'>Mostrar canchas</button></div>"
         "</div></div>")
 
 
@@ -981,7 +1013,7 @@ def _tarjeta(canchas: list[dict] | dict, ratings: dict | tuple | None = None, fe
             f"data-ap='{e(ap_txt)}' data-ci='{e(ci_txt)}' data-paso='{int(c.get('duracion_slot_min') or 60)}' data-pasos='{e(' '.join(str(pv) for pv in pasos))}' "
             f"data-am='{e(' '.join(ams))}' data-sup='{e(' '.join(sups))}' data-mon='{e(sim)}' "
             f"data-deps='{e(' '.join(deps))}' data-lat='{c.get('lat')}' data-lng='{c.get('lng')}' data-nombre='{e(local)}' data-club='{e(c.get('club', ''))}' "
-            f"data-sub='{e(sub)}' data-precio='{e(desde)}{e(sim)} {ptxt}' data-pnum='{pmin:.2f}' data-rate='{(suma / n_res) if n_res else 0:.2f}' data-nres='{n_res}' data-ok='{1 if ok else 0}'>"
+            f"data-sub='{e(sub)}' data-precio='{e(desde)}{e(sim)} {ptxt}' data-unidad='{e(unidad)}' data-pnum='{pmin:.2f}' data-rate='{(suma / n_res) if n_res else 0:.2f}' data-nres='{n_res}' data-ok='{1 if ok else 0}'>"
             f"<div class='foto'><div class='fotos'>{fotos}</div>{badge}"
             f"<button class='corazon' aria-label='Guardar'>{_CORAZON}</button>{extra}</div>"
             f"<div class='lb'><div class='l1'><b>{e(local)}</b>{rate}</div>"
@@ -1019,7 +1051,7 @@ def _botones_redes(a: dict) -> str:
     for red, nombre in catalogos.REDES.items():
         url = _url_red(red, str(redes.get(red) or ""))
         if url:
-            out.append(f" <span class='app red-{red}'><span class='wa' data-wa='{e(url)}'>{_RED_SVG.get(red, '')} {e(nombre)}</span></span>")
+            out.append(f" <span class='app wa red-{red}' data-wa='{e(url)}'>{_RED_SVG.get(red, '')} {e(nombre)}</span>")
     return "".join(out)
 
 
@@ -1057,8 +1089,8 @@ def _tarjeta_academia(a: dict) -> str:
     if tel and not tel.startswith(pref) and len(tel) <= 10:
         tel = pref + tel
     # OJO: la tarjeta ya es un <a>; un <a> anidado rompe el HTML (el navegador parte la tarjeta). Va como <span> con manejador, igual que "Cómo llegar".
-    wa = (f" <span class='app'>{iconos.svg('whatsapp', 15)} <span class='wa' data-wa='{e(ui.enlace_whatsapp(f'Hola, vi tu academia en {MARCA}', tel))}'>WhatsApp</span></span>" if tel else "")
-    ir = (f" <span class='app'>{iconos.svg('pin', 15)} <span class='ir' data-lat='{a.get('lat')}' data-lng='{a.get('lng')}'>Cómo llegar</span></span>" if a.get("lat") or a.get("lng") else "")
+    wa = (f" <span class='app wa' data-wa='{e(ui.enlace_whatsapp(f'Hola, vi tu academia en {MARCA}', tel))}'>{iconos.svg('whatsapp', 15)} WhatsApp</span>" if tel else "")
+    ir = (f" <span class='app ir' data-lat='{a.get('lat')}' data-lng='{a.get('lng')}'>{iconos.svg('pin', 15)} Cómo llegar</span>" if a.get("lat") or a.get("lng") else "")
     sub = ui.unir_lugar(a.get("sedeClub"), a.get("zona"), sep=" · ")
     n_prog = len([x for x in programas if x])
     texto = f"{a.get('nombre', '')} {a.get('sedeClub', '')} {a.get('zona', '')} {dep_nombre} academia clases".lower()
@@ -1071,10 +1103,24 @@ def _tarjeta_academia(a: dict) -> str:
             f"data-lat='{a.get('lat') or ''}' data-lng='{a.get('lng') or ''}' data-nombre='{e(a.get('nombre', ''))}' data-sub='{e(sub)}' "
             f"data-precio='Academia · {e(dep_nombre)}' data-ok='1'>"
             f"<div class='foto'><div class='fotos'>{foto}</div><span class='badge aca'>{iconos.svg('academias', 15)} Academia</span>{extra}</div>"
-            f"<div class='lb'><div class='l1'><b>{e(a.get('nombre', ''))}</b><span class='rate'>{emoji} {e(dep_nombre)}</span></div>"
+            f"<div class='lb'><div class='l1'><b>{e(a.get('nombre', ''))}</b><span class='rate'>{iconos.svg(dep, 15)} {e(dep_nombre)}</span></div>"
             f"<div class='l2'>{e(sub) or e(a.get('descripcion', '')[:60])}</div>"
             f"<div class='l2'>{(str(n_prog) + ' programa' + ('s' if n_prog != 1 else '') + ' · ') if n_prog else ''}<span class='dist'></span></div>"
             f"<div class='l3'>{desde}<br>{ver}{redes_html}{wa}{ir}</div></div></a>")
+
+
+def _sin_publicados(solo_aca: bool, dep_txt: str, hay_otras: bool) -> str:
+    """Un ÚNICO estado vacío, compacto, cuando no hay nada publicado que mostrar."""
+    if solo_aca:
+        tit, txt = "Todavía no hay academias publicadas", "¿Tienes una academia? Publícala gratis y recibe matrículas en línea."
+        acc = "<a class='btn' href='/anfitrion/academia'>Publicar mi academia</a><a class='btn sec' href='/canchas'>Ver canchas</a>"
+    else:
+        tit = f"Todavía no hay canchas de {dep_txt} con reserva en línea" if dep_txt else "Todavía no hay canchas con reserva en línea"
+        txt = "¿Tienes una? Publícala gratis y empieza a recibir reservas."
+        acc = ("<a class='btn' href='/anfitrion/nueva'>Publicar mi cancha</a>"
+               + ("<a class='btn sec' href='/canchas'>Ver todas las canchas</a>" if hay_otras and dep_txt
+                  else f"<a class='btn sec' href='{PLAY_URL}'>Abrir app</a>"))
+    return f"<div class='expl-nada'><h2>{e(tit)}</h2><p>{e(txt)}</p><div class='acciones'>{acc}</div></div>"
 
 
 def _n_locales(n: int) -> str:
@@ -1132,20 +1178,33 @@ def _explorar(deporte: str = "", fecha: str = "", request: Request | None = None
         bajada = ("Programas por nivel, precios a la vista y matrícula en línea." if solo_aca else
                   "Turnos libres y precios reales de los clubes · reserva al instante.")
         encabezado = f"<div class='expl-cab'><h1>{e(h1)}</h1><p class='sub'>{bajada}</p></div>"
-    cuerpo = (encabezado + "<div class='ubic-mini'><span>" + iconos.svg("pin", 20) + "</span><span id='ubicTxt'>Permite tu ubicación para ver primero las canchas más cercanas.</span>"
-              "<button id='btnUbic'>Usar mi ubicación</button><span id='resBusq'></span></div>")
-    # v3.5: conteo de resultados (lo anuncia el lector de pantalla) y orden de la lista.
-    cuerpo += ("<div class='expl-barra'><span id='resCuenta' class='res-cuenta' role='status' aria-live='polite'></span>"
-               + ("" if (solo_aca or not lista) else
-                  "<label class='expl-orden' for='selOrden'><span>Ordenar por</span><select id='selOrden'>"
-                  "<option value='cerca'>Más cercanas</option><option value='precio'>Menor precio</option>"
-                  "<option value='rate'>Mejor calificadas</option></select></label>")
-               + "</div>")
+    # UNA franja: ubicación y distancia a la izquierda; conteo (lo anuncia el
+    # lector de pantalla) y orden de la lista a la derecha.
+    cuerpo = (encabezado + "<div class='expl-barra'><div class='ubic-mini'><span>" + iconos.svg("pin", 18) + "</span>"
+              "<span id='ubicTxt'>Permite tu ubicación para ver primero las canchas más cercanas.</span>"
+              "<button id='btnUbic'>Usar mi ubicación</button><span id='resBusq'></span></div>"
+              "<div class='expl-der vacia'><span id='resCuenta' class='res-cuenta' role='status' aria-live='polite'></span>"
+              + ("" if (solo_aca or not lista) else
+                 "<label class='expl-orden' for='selOrden'><span>Ordenar por</span><select id='selOrden'>"
+                 "<option value='cerca'>Cercanía</option><option value='precio'>Menor precio</option>"
+                 "<option value='rate'>Calificación</option></select></label>")
+              + "</div></div>")
     barra = ""
     if not solo_aca:  # amenidades / precio por hora no aplican a academias
-        barra = _barra_filtros(lista)   # va en la franja celeste de la cabecera
+        barra = _barra_filtros()
         cuerpo += _modal_filtros(lista)
-    cuerpo += "<div class='expl' id='expl'><div class='lista'><div id='grupos'>"
+    # Academias solo de los países habilitados en la torre (decisión del
+    # director, 10-oct-2026: ocultas en Bolivia y Ecuador).
+    dep_aca = "" if solo_aca else dep
+    acads = [a for a in datos.academias_publicas() if isinstance(a, dict) and a.get("nombre")
+             and (not dep_aca or (a.get("deporte") or "").lower() == dep_aca) and _ap.habilitada(a)]
+    cuerpo += "<div class='expl' id='expl'><div class='lista'>"
+    if (acads if solo_aca else lista):
+        # Hay algo publicado, pero lo elegido (distancia, hora, filtros) puede dejarlo fuera: lo explica el JS.
+        cuerpo += "<div class='expl-aviso' id='vacio' role='status' style='display:none'></div>"
+    else:
+        cuerpo += _sin_publicados(solo_aca, dep_txt, bool(todas))
+    cuerpo += "<div id='grupos'>"
     primeras = 4  # tarjetas cuya foto se pide con prioridad (las que se ven al abrir)
     for pais in ("PE", "EC", "BO"):
         lst = por_pais.get(pais) or []
@@ -1161,41 +1220,19 @@ def _explorar(deporte: str = "", fecha: str = "", request: Request | None = None
         cuerpo += (f"<section class='grupo-pais' data-pais='{pais}'><div class='tit'><h2>{ui.bandera(pais)} Canchas en {NOMBRE_PAIS[pais]}"
                    f"<span class='cerca'></span></h2></div><div class='lst-grid'>{cards}</div></section>")
     cuerpo += "</div>"
-    if solo_aca:
-        cuerpo += "<div class='vacio' id='vacio' data-base='' style='display:none'>No encontramos academias con esa búsqueda. Prueba con otro nombre o zona.</div>"
-    elif not lista:
-        cuerpo += ("<div class='vacio' id='vacio'><h3>Todavía no hay canchas publicadas aquí</h3>"
-                   "<p class='sub'>Estamos sumando locales. En la app ya puedes explorar el mapa completo.</p>"
-                   f"<div class='acciones' style='justify-content:center'><a class='btn' href='{PLAY_URL}'>Abrir {MARCA} en Google Play</a></div></div>")
-    else:
-        cuerpo += "<div class='vacio' id='vacio' data-base='' style='display:none'>No hay canchas libres con esa búsqueda. Prueba con otra zona, día u hora.</div>"
-    if todas and not lista and not solo_aca:
-        cuerpo += ("<div class='vacio'>Todavía no hay canchas de este deporte. "
-                   "<a href='/canchas'>Ver todas las canchas</a></div>")
-    dep_aca = "" if solo_aca else dep
-    # Academias solo de los países habilitados en la torre (decisión del
-    # director, 10-oct-2026: ocultas en Bolivia y Ecuador).
-    acads = [a for a in datos.academias_publicas() if isinstance(a, dict) and a.get("nombre")
-             and (not dep_aca or (a.get("deporte") or "").lower() == dep_aca) and _ap.habilitada(a)]
     if acads:
         titulo_aca = "Academias" + (f" de {_deporte(dep_aca)[0].lower()}" if dep_aca else "")
-        cuerpo += (f"<section id='academias' class='grupo-aca'><div class='tit'><h2>{e(titulo_aca)}<span class='cerca'></span></h2></div>"
-                   "<p class='sub' style='margin:-4px 0 12px'>Clases y programas por nivel. Entra a su página, escribe por WhatsApp o matricúlate en línea.</p>"
+        cuerpo += (f"<section id='academias' class='grupo-aca{' unico' if solo_aca else ''}'><div class='tit'><h2>{e(titulo_aca)}<span class='cerca'></span></h2></div>"
+                   + ("" if solo_aca else "<p class='sub'>Clases y programas por nivel, con matrícula en línea.</p>") +
                    f"<div class='lst-grid' id='gridAca'>{''.join(_tarjeta_academia(a) for a in acads)}</div></section>")
-    elif solo_aca:
-        cuerpo += ("<div class='vacio'><h3>Todavía no hay academias publicadas</h3>"
-                   "<p class='sub'>Si tienes una academia, publícala desde Modo anfitrión → Mi academia.</p>"
-                   "<div class='acciones' style='justify-content:center'><a class='btn' href='/anfitrion/academia'>Publicar mi academia</a>"
-                   "<a class='btn sec' href='/canchas'>Ver canchas</a></div></div>")
     if not solo_aca:
         cuerpo += ("<section id='descubiertas' style='display:none'><div class='tit'><h2>Más canchas cerca de ti</h2></div>"
-                   f"<p class='sub' style='margin:-4px 0 12px'>Locales que aún no están en {MARCA}. Reserva desde la app o, si es tu "
-                   "cancha, ¡Reclámala! y empieza a recibir reservas.</p><div class='lst-grid' id='gridDesc'></div>"
+                   f"<p class='sub'>Locales que aún no reciben reservas en {MARCA}. ¿Uno es tuyo? Reclámalo gratis.</p><div class='lst-grid' id='gridDesc'></div>"
                    "<div class='desc-mas' id='descMas' style='display:none'><button type='button' class='btn sec' id='btnDescMas'>"
                    "Ver más</button></div></section>")
     cuerpo += "</div><aside class='mapa-lado'><div class='mapa' id='mapa' aria-label='Mapa de canchas'></div></aside></div>"
     cuerpo += "<button class='btn-mapa' id='btnMapa'><span>Mostrar mapa</span>" + iconos.svg("mapa", 18) + "</button>"
-    css_m, html_m, js_m = marca.secciones()
+    css_m, html_m = marca.secciones()
     if html_m:
         cuerpo += f"<div class='marca'>{html_m}</div>"
     centro = list(CIUDAD_DEFECTO["PE"])
@@ -1203,14 +1240,12 @@ def _explorar(deporte: str = "", fecha: str = "", request: Request | None = None
     if c0:
         centro = [c0.get("lat") or centro[0], c0.get("lng") or centro[1]]
     hora = hora if horarios.hora_en_minutos(hora) is not None else ""
-    cfg = ui.json_js({"cajas": {k: list(v) for k, v in _CAJAS.items()}, "centro": centro, "play": PLAY_URL, "dep": dep, "sizesTarjeta": miniaturas.SIZES_TARJETA,
+    cfg = ui.json_js({"centro": centro, "play": PLAY_URL, "dep": dep, "sizesTarjeta": miniaturas.SIZES_TARJETA,
                       "fecha": fecha, "hora": hora, "diasAdelante": DIAS_ADELANTE, "lugares": bool(config.PLACES_API_KEY),
-                      "acadPaises": _ap.paises_habilitados(), "leaflet": LEAFLET, "ilus": list(DEPORTES_ILUSTRADOS)})
+                      "acadPaises": _ap.paises_habilitados(), "leaflet": LEAFLET, "zona": zona})
     # Leaflet ya no va aquí: el JS lo carga al abrir el mapa (`cargarLeaflet`).
     head = (f"<style>{css_m}</style>" if css_m else "")
     cuerpo += f"<script>window.__explorar={cfg};</script><script>{_JS_EXPLORAR}</script>"
-    if js_m:
-        cuerpo += f"<script>{js_m}</script>"
     base_pub = config.PUBLIC_BASE_URL.rstrip('/') if getattr(config, "PUBLIC_BASE_URL", "") else ""
     canonical = (f"{base_pub}/canchas/{dep or 'todas'}/{zona}" if zona else f"{base_pub}/") if base_pub else ""
     ses = sesion.de_request(request)
@@ -1270,20 +1305,21 @@ def paginas_zona() -> list[str]:
 # ── descubrir (Google Places, como el APK) ────────────────────────────────────
 
 @router.get("/web/descubrir")
-def descubrir_web(lat: float, lng: float, fotos: int = 0, deporte: str = "") -> dict:
+def descubrir_web(lat: float, lng: float, fotos: int = 0, deporte: str = "", radio_m: float = 0) -> dict:
     """Canchas que Google conoce cerca del usuario y aún no están en Pichangol:
-    salen en el explorador con "Reservar en la app". Misma Edge Function y
+    salen en el explorador como "Sin registrar". Misma Edge Function y
     heurística que el APK; caché por zona. `deporte` = la pestaña activa (en
-    Tenis no salen canchas de fútbol; queja del director, sep-2026)."""
+    Tenis no salen canchas de fútbol; queja del director, sep-2026). `radio_m` =
+    la distancia elegida (acotada a 5-30 km; solo amplía OpenStreetMap)."""
     region = pais_de_coordenadas(lat, lng)
     reg = [{"nombre": c.get("nombre"), "club": c.get("club"), "lat": c.get("lat"), "lng": c.get("lng")}
            for c in datos.canchas_publicas() if datos.reservable(c) or (c.get("dueno") or "").strip()]
-    lista = descubrir.descubrir_cerca(lat, lng, region=region, fotos=bool(fotos), registradas=reg)
+    lista = descubrir.descubrir_cerca(lat, lng, region=region, fotos=bool(fotos), registradas=reg, radio_m=radio_m)
     dep = (deporte or "").strip().lower()
     if dep:
         lista = [c for c in lista if (c.get("deporte") or "").lower() == dep]
     for c in lista:
-        c["deporte_nombre"], c["emoji"] = _deporte(c["deporte"])
+        c["deporte_nombre"] = _deporte(c["deporte"])[0]
         if c.get("fotos"):
             descubrir.recordar_fotos_edge(c)  # cosecha gratis: ya las pagó la Edge
             c["minis"] = miniaturas.para_js(c["fotos"][:3])

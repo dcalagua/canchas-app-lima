@@ -2,7 +2,8 @@
 
 Se inyecta en el HTML de `propiedad/panel.py` (estilos + script) para no
 engordar más ese archivo. Usa los helpers de la torre: `headers()`, `salir()`,
-`toast()`, `esc()`. Todo pasa por `/admin/api/mkt/*` (sesión admin).
+`toast()`, `esc()`,
+`modalConfirmar()`, `IDIOMA`. Todo pasa por `/admin/api/mkt/*` (sesión admin).
 """
 from config import MARCA  # noqa: E402 — nombre y dominio de marca (un solo lugar)
 
@@ -91,7 +92,7 @@ function mkVideo(p){
 function mkVideoTag(v){
   return /^https:\/\/[^"'<>\s]+$/.test(v.url||'') ? `<video class="mk-img" src="${v.url}" controls playsinline preload="metadata"></video>` : '';
 }
-function mkFecha(s){ if(!s) return '—'; const d=new Date(s); return d.toLocaleString('es-PE',{weekday:'short',day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}); }
+function mkFecha(s){ if(!s) return '—'; const d=new Date(s); return d.toLocaleString(IDIOMA,{weekday:'short',day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}); }
 function mkLocalInput(s){ const d=s?new Date(s):new Date(Date.now()+3600e3); const p=n=>String(n).padStart(2,'0');
   return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; }
 async function mkApi(ruta, cuerpo){
@@ -212,10 +213,14 @@ async function mkGuardar(id){
     toast(j.pieza.status==='PENDING_APPROVAL'?'Guardado y validado ✓':'Guardado, pero no pasa la validación'); }catch(e){ return; }
   mkCargar();
 }
-function mkRechazar(id){ const m = prompt('Motivo del rechazo (ayuda al agente a aprender):',''); if(m===null) return; mkAccion(id,'rechazar',{motivo:m}); }
-function mkReprogramar(id){
+async function mkRechazar(id){
+  const m = await modalConfirmar('¿Rechazar esta pieza?', 'No se publicará.', 'Rechazar', {peligro:true,
+    campo:{etiqueta:'Motivo (ayuda al agente a aprender)', tipo:'textarea', opcional:true}});
+  if(m!==null) mkAccion(id,'rechazar',{motivo:m});
+}
+async function mkReprogramar(id){
   const p = MK.piezas.find(x=>x.id===id);
-  const v = prompt('Nueva fecha y hora (AAAA-MM-DDTHH:MM, hora de tu navegador):', mkLocalInput(p&&p.scheduled_at));
+  const v = await modalConfirmar('Reprogramar la pieza', '', 'Reprogramar', {campo:{etiqueta:'Nueva fecha y hora (la de tu navegador)', tipo:'datetime-local', valor:mkLocalInput(p&&p.scheduled_at)}});
   if(!v) return;
   const d = new Date(v); if(isNaN(d)) { toast('Fecha inválida'); return; }
   mkAccion(id,'reprogramar',{cuando:d.toISOString()});
@@ -233,9 +238,9 @@ function mkCalendario(){
   const col = d => { const fin = new Date(d); fin.setDate(fin.getDate()+1);
     const ev = visibles.filter(p=>{ const t=new Date(p.published_at||p.scheduled_at||p.created_at); return t>=d && t<fin; })
       .sort((a,b)=>new Date(a.published_at||a.scheduled_at)-new Date(b.published_at||b.scheduled_at));
-    return `<div class="mk-dia"><h4>${d.toLocaleDateString('es-PE',{weekday:'long',day:'2-digit',month:'short'})}</h4>
+    return `<div class="mk-dia"><h4>${d.toLocaleDateString(IDIOMA,{weekday:'long',day:'2-digit',month:'short'})}</h4>
       ${ev.map(p=>`<div class="mk-ev" onclick="MK.tab='${p.status==='PUBLISHED'?'publicadas':(['REJECTED','FAILED'].includes(p.status)?'rechazadas':'bandeja')}';mkRender()">
-        <span class="st st-${p.status}">${MK_ESTADO[p.status]}</span><br>${new Date(p.published_at||p.scheduled_at).toLocaleTimeString('es-PE',{hour:'2-digit',minute:'2-digit'})} · ${esc(p.title||'')}<br>
+        <span class="st st-${p.status}">${MK_ESTADO[p.status]}</span><br>${new Date(p.published_at||p.scheduled_at).toLocaleTimeString(IDIOMA,{hour:'2-digit',minute:'2-digit'})} · ${esc(p.title||'')}<br>
         <small>${p.platform} · ${p.audiencia==='duenos'?'dueños':'jugadores'}</small></div>`).join('')||'<small style="color:var(--muted)">—</small>'}</div>`; };
   return `<div class="mk-bar"><button class="mk-tab" onclick="MK.semana--;mkRender()">← Semana anterior</button>
     <button class="mk-tab" onclick="MK.semana=0;mkRender()">Esta semana</button><button class="mk-tab" onclick="MK.semana++;mkRender()">Semana siguiente →</button></div>
@@ -318,7 +323,7 @@ async function mkGuardarConfig(){
     ia_ambientar:g('ia_ambientar').checked, video_ia:g('video_ia').checked, video_seg:+g('video_seg').value, video_motor:g('video_motor').value,
     pro_cupo_mes:+g('pro_cupo_mes').value, pro_max_dia:+g('pro_max_dia').value, media_tope_usd:+g('media_tope_usd').value,
     costo_imagen:+g('costo_imagen').value, costo_video_seg:+g('costo_video_seg').value};
-  if(cuerpo.modo==='auto_validado' && !confirm('En modo automático el agente publica sin revisión humana las piezas que pasan todos los controles. ¿Continuar?')) return;
+  if(cuerpo.modo==='auto_validado' && !await modalConfirmar('¿Activar el modo automático?', 'El agente publica sin revisión humana las piezas que pasan todos los controles.', 'Activar')) return;
   try{ await mkApi('/config', cuerpo); toast('Configuración guardada'); }catch(e){ return; }
   mkCargar();
 }

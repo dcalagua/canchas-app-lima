@@ -565,9 +565,6 @@ footer.pie{margin-top:56px;background:var(--blanco);border-top:1px solid var(--t
 .filtros{flex:none;display:inline-flex;align-items:center;gap:8px;border:1px solid var(--trazo);border-radius:14px;padding:10px 14px;font-weight:700;font-size:13.5px;background:var(--blanco);cursor:pointer;color:var(--noche);font-family:inherit}
 .filtros:hover{border-color:var(--noche)}.filtros.on{border-color:var(--noche);box-shadow:inset 0 0 0 1px var(--noche)}
 .barra-filtros{display:flex;align-items:center;gap:10px;padding:12px 0 4px;min-width:0}
-.barra-filtros .qchips:before{content:"";width:1px;height:28px;background:var(--trazo);flex:none;margin-right:2px}
-.barra-filtros .qchips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;min-width:0;padding:4px 0}
-.barra-filtros .qchips::-webkit-scrollbar{display:none}
 .barra-filtros .chip{font-size:13.5px;padding:10px 14px;border-radius:14px}
 .filtros .n{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;border-radius:999px;background:var(--noche);color:#fff;font-size:12px;margin-left:6px;padding:0 5px}
 body.sin-scroll{overflow:hidden}
@@ -727,7 +724,7 @@ label.extra:has(input:checked) select.cant{display:block}
 .login-box{background:var(--tinte);border-radius:var(--r);padding:16px 18px;margin-top:8px}
 .login-box b{font-size:15px}
 .quien{display:flex;align-items:center;gap:12px;margin:10px 0 4px;padding:12px 14px;border:1px solid var(--trazo);border-radius:var(--r);background:var(--blanco)}
-.quien img{width:40px;height:40px;border-radius:50%;object-fit:cover}
+.quien img,.quien .ini{width:40px;height:40px;border-radius:50%;object-fit:cover;flex:none}
 .quien .m{font-size:13px;color:var(--tenue);font-weight:600}
 .quien>div{flex:1;min-width:0}.quien .btn{padding:8px 12px;font-size:13px}
 .marca{margin-top:56px;border-top:0}
@@ -1187,11 +1184,19 @@ _USER_SVG = ("<svg viewBox='0 0 24 24' fill='currentColor' style='width:22px;hei
              "<path d='M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10zm0 2c-4.4 0-8 2.2-8 5v1h16v-1c0-2.8-3.6-5-8-5z'/></svg>")
 
 
-def _avatar(ses: dict | None) -> str:
+def inicial(ses: dict | None) -> str:
+    return ((ses or {}).get("nombre") or (ses or {}).get("email") or "?")[:1].upper()
+
+
+def _avatar(ses: dict | None, clase: str = "") -> str:
+    """Foto de Google (sin referer: `lh3.googleusercontent.com` responde 403 a
+    algunos orígenes) o la inicial. `data-ini` = con qué la cambia `fotoRota()`
+    de JS_NAV si la foto no carga. En JS: `pcgAvatar(u)`."""
     if ses and ses.get("foto"):
-        return f"<img src='{e(ses.get('foto'))}' alt=''>"
+        cls = f" class='{clase}'" if clase else ""
+        return f"<img{cls} src='{e(ses.get('foto'))}' alt='' referrerpolicy='no-referrer' data-ini='{e(inicial(ses))}'>"
     if ses:
-        return f"<span class='ini'>{e((ses.get('nombre') or ses.get('email') or '?')[:1].upper())}</span>"
+        return f"<span class='{(clase + ' ini').strip()}'>{e(inicial(ses))}</span>"
     return _USER_SVG
 
 
@@ -1201,9 +1206,7 @@ def chip_sesion(ses: dict | None, volver: str = "/") -> str:
     llevan la cabecera Airbnb (p. ej. /entrar)."""
     from web import sesion as _s
     if ses:
-        foto = (f"<img class='avatar' src='{e(ses.get('foto'))}' alt=''>" if ses.get("foto")
-                else f"<span class='avatar ini'>{e((ses.get('nombre') or ses.get('email') or '?')[:1].upper())}</span>")
-        return (f"<a class='yo' href='/perfil' title='{e(ses.get('email'))}'>{foto}"
+        return (f"<a class='yo' href='/perfil' title='{e(ses.get('email'))}'>{_avatar(ses, 'avatar')}"
                 f"<span class='nom'>{e((ses.get('nombre') or ses.get('email') or '').split(' ')[0])}</span></a>")
     if not _s.activo():
         return ""
@@ -1434,6 +1437,12 @@ def _iconos_js() -> str:
     return json.dumps(_ic._I, ensure_ascii=True, separators=(",", ":"))
 
 
+def _cajas_js() -> str:
+    import json
+    from paises import _CAJAS
+    return json.dumps(_CAJAS, separators=(",", ":"))
+
+
 def _emoji_js() -> str:
     import json
     return json.dumps(_ICONO_DE_EMOJI, ensure_ascii=True, separators=(",", ":"))
@@ -1446,6 +1455,13 @@ JS_NAV = (r"""
   var I = ⟦ICONOS⟧, E = ⟦ICONOS_EMOJI⟧;
   window.pcgIcono = function(n, tam){ var c = I[n]; if(!c) return ''; tam = tam || 18;
     return '<svg class="ic-l pcg-ic" viewBox="0 0 24 24" width="' + tam + '" height="' + tam + '" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + c + '</svg>'; };
+  // País (PE|BO|EC) de un punto: mismas cajas y misma regla que `paises.pais_de_coordenadas`
+  // (dentro de varias cajas gana el centro más cercano: Quito también cae en la caja de Perú).
+  var CAJAS = ⟦CAJAS⟧;
+  window.pcgPaisDe = function(la, ln){
+    var ks = Object.keys(CAJAS), dentro = ks.filter(function(k){ var c = CAJAS[k]; return la >= c[0] && la <= c[1] && ln >= c[2] && ln <= c[3]; }), mejor = 'PE', dm = Infinity;
+    (dentro.length ? dentro : ks).forEach(function(k){ var c = CAJAS[k], d = Math.hypot(la - c[4], ln - c[5]); if(d < dm){ dm = d; mejor = k; } });
+    return mejor; };
   window.pcgIconoDe = function(em, tam){ var k = String(em || '').replace(/\uFE0F/g, ''); return I[k] ? pcgIcono(k, tam) : pcgIcono(E[k] || 'info', tam); };
 })();
 (function(){
@@ -1469,13 +1485,23 @@ JS_NAV = (r"""
   });
   // FOTOS QUE NUNCA SE VEN ROTAS (W2.2): una URL de Google caducada (o cualquier imagen que falle)
   // se reemplaza por un fondo neutro con el ícono del deporte, en vez del ícono de imagen rota.
-  var FOTO_RESPALDO = "data:image/svg+xml;charset=utf-8," + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 300'><rect width='400' height='300' fill='#E3E8FF'/><rect x='110' y='85' width='180' height='130' rx='10' fill='none' stroke='#B9D9CC' stroke-width='6'/><line x1='200' y1='85' x2='200' y2='215' stroke='#B9D9CC' stroke-width='6'/><circle cx='200' cy='150' r='26' fill='none' stroke='#B9D9CC' stroke-width='6'/></svg>");
+  var FOTO_RESPALDO = "data:image/svg+xml;charset=utf-8," + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 300'><rect width='400' height='300' fill='#E3E8FF'/><rect x='110' y='85' width='180' height='130' rx='10' fill='none' stroke='#9DB0F5' stroke-width='6'/><line x1='200' y1='85' x2='200' y2='215' stroke='#9DB0F5' stroke-width='6'/><circle cx='200' cy='150' r='26' fill='none' stroke='#9DB0F5' stroke-width='6'/></svg>");
   function fotoRota(img){
     if(!img || img.tagName !== 'IMG' || img.dataset.fallo || img.src.indexOf('data:') === 0) return;
     if(img.closest && img.closest('.vch, .pcg-dlg, #pcgDlg')) return;   // vistas previas propias
+    if(img.dataset.ini !== undefined){   // foto de una persona: su inicial, nunca una cancha
+      var i = document.createElement('span'); i.className = (img.className + ' ini').trim(); i.textContent = img.dataset.ini || '?';
+      img.replaceWith(i); return;
+    }
     img.dataset.fallo = '1'; img.removeAttribute('srcset'); img.src = FOTO_RESPALDO; img.classList.add('foto-respaldo');
     if(!img.getAttribute('alt')) img.setAttribute('alt', '');
   }
+  // Avatar de la sesión {nombre, email, foto} (espejo de `ui._avatar`).
+  window.pcgAvatar = function(u){
+    var h = function(s){ return String(s).replace(/[&<>"']/g, function(c){ return '&#' + c.charCodeAt(0) + ';'; }); };
+    var ini = h(((u && (u.nombre || u.email)) || '?').charAt(0).toUpperCase());
+    return u && u.foto ? '<img src="' + h(u.foto) + '" alt="" referrerpolicy="no-referrer" data-ini="' + ini + '">' : '<span class="ini">' + ini + '</span>';
+  };
   document.addEventListener('error', function(ev){ fotoRota(ev.target); }, true);
   document.addEventListener('DOMContentLoaded', function(){
     Array.prototype.forEach.call(document.images, function(i){ if(i.complete && i.naturalWidth === 0 && i.getAttribute('src')) fotoRota(i); });
@@ -1492,7 +1518,9 @@ JS_NAV = (r"""
       var mas = t.scrollWidth > t.clientWidth + 2;
       t.classList.toggle('mas-izq', mas && t.scrollLeft > 4);
       t.classList.toggle('mas-der', mas && t.scrollLeft + t.clientWidth < t.scrollWidth - 4);
-      if(!t.dataset.bordes){ t.dataset.bordes = '1'; t.addEventListener('scroll', bordesTabs, {passive: true}); }
+      if(!t.dataset.bordes){ t.dataset.bordes = '1'; t.addEventListener('scroll', bordesTabs, {passive: true});
+        var act = t.querySelector('.sel,.on,[aria-current=page]');   // la pestaña activa siempre a la vista (celular)
+        if(act && mas) t.scrollLeft = act.offsetLeft - t.offsetLeft - (t.clientWidth - act.offsetWidth) / 2; }
     });
   }
   document.addEventListener('DOMContentLoaded', bordesTabs); window.addEventListener('resize', bordesTabs);
@@ -1824,7 +1852,7 @@ from web.nav_anfitrion import JS as _JS_NAV_ANF  # noqa: E402
 JS_NAV = JS_NAV + _JS_NAV_ANF
 from web.vista_anfitrion import JS as _JS_VISTAS_ANF  # noqa: E402
 JS_NAV = JS_NAV + _JS_VISTAS_ANF
-JS_NAV = JS_NAV.replace('⟦ICONOS⟧', _iconos_js()).replace('⟦ICONOS_EMOJI⟧', _emoji_js())
+JS_NAV = JS_NAV.replace('⟦ICONOS⟧', _iconos_js()).replace('⟦ICONOS_EMOJI⟧', _emoji_js()).replace('⟦CAJAS⟧', _cajas_js())
 
 
 def nav_simple(ses: dict | None = None, volver: str = "/canchas") -> str:
@@ -1875,8 +1903,9 @@ def shell(titulo: str, cuerpo: str, *, desc: str = "", extra_head: str = "",
         (≤899 px) tampoco cabecera del sitio: la conversación ocupa 100dvh con
         su propia cabecera (‹ + contacto) y el teclado redimensiona la página
         (`interactive-widget=resizes-content`).
-      - "mensajes": bandeja / nuevo chat / grupos: en móvil la cabecera queda
-        en UNA fila (logo + avatar + ☰), sin la pastilla de búsqueda."""
+      - "mensajes": bandeja / nuevo chat / grupos: tampoco lleva pie (la bandeja
+        ocupa el alto de la pantalla) y en móvil la cabecera queda en UNA fila
+        (logo + avatar + ☰), sin la pastilla de búsqueda."""
     # Modo anfitrión: TODA página /anfitrion/* con sesión lleva la barra con los
     # desplegables (antes academia, tienda, bodega… salían con la del jugador).
     anf = bool(sesion) and (RUTA_REQUEST.get() or "").startswith("/anfitrion")
@@ -1918,7 +1947,7 @@ def shell(titulo: str, cuerpo: str, *, desc: str = "", extra_head: str = "",
         + "</head><body" + (f" class='{clases}'" if clases else "") + ">"
         f"{nav or nav_simple(sesion)}"
         f"<main class='{'wrap-xl' if ancho else 'wrap'}'>{cuerpo}</main>"
-        + ("" if pantalla == "chat" else footer())
+        + ("" if pantalla in ("chat", "mensajes") else footer())
         + ("<div class='tabbar-esp' aria-hidden='true'></div>" + barra_movil(sesion) if con_tabbar else "") +
         "</body></html>")
     if "data-badge-avisos" in page:

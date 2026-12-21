@@ -72,10 +72,10 @@ def calificar(request: Request, body: dict = Body(None)):
 
 
 def boton(cancha_id: str, local: str, mis_est: int = 0) -> str:
-    """Botón "⭐ Califica" para una tarjeta de reserva pasada (va dentro del <a>)."""
+    """Botón "⭐ Califica" para una tarjeta de reserva pasada."""
     txt = f"Tu calificación {'★' * mis_est}" if mis_est else "★ Califica"
-    return (f"<span class='lnk calificar' role='button' tabindex='0' data-cancha='{e(cancha_id)}' data-local='{e(local)}' "
-            f"data-est='{int(mis_est)}'>{txt}</span>")
+    return (f"<button type='button' class='lnk calificar' data-cancha='{e(cancha_id)}' data-local='{e(local)}' "
+            f"data-est='{int(mis_est)}'>{txt}</button>")
 
 
 def seccion_ficha(ids: list[str]) -> str:
@@ -151,8 +151,6 @@ JS = r"""
   }
   document.addEventListener('click', function(ev){ var b = ev.target.closest && ev.target.closest('.calificar'); if(!b) return;
     ev.preventDefault(); ev.stopPropagation(); abrir(b); });
-  document.addEventListener('keydown', function(ev){ var b = ev.target.closest && ev.target.closest('.calificar');
-    if(b && (ev.key === 'Enter' || ev.key === ' ')){ ev.preventDefault(); abrir(b); } });
 })();
 """
 

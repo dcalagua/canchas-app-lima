@@ -27,6 +27,7 @@ import urllib.request
 import config
 
 RADIO_M = 8000.0
+RADIO_OSM_MIN, RADIO_OSM_MAX = 5000.0, 30000.0
 TTL_SEG = 6 * 3600
 MAX_RESULTADOS = 60
 
@@ -400,13 +401,22 @@ def _celda(lat: float, lng: float) -> tuple[int, int]:
     return (math.floor(lat / 0.02), math.floor(lng / 0.02))
 
 
+def _radio_osm(radio_m: float) -> float:
+    try:
+        r = float(radio_m or 0)
+    except (TypeError, ValueError):
+        r = 0.0
+    return max(RADIO_OSM_MIN, min(RADIO_OSM_MAX, r)) if r > 0 else float(RADIO_M)
+
+
 def descubrir_cerca(lat: float, lng: float, region: str = "PE", fotos: bool = False,
-                    registradas: list[dict] | None = None) -> list[dict]:
+                    registradas: list[dict] | None = None, radio_m: float = 0) -> list[dict]:
     """Canchas de Google alrededor de (lat, lng), ya filtradas por la heurística,
     sin duplicar las REGISTRADAS en Pichangol (mismo nombre a <120 m), ordenadas
     por distancia. Cosecha primero; Google solo para zonas sin consultar (ver
     arriba). `fotos` se ignora: las fotos van por /web/foto (una por tarjeta
-    visible, guardadas 30 días)."""
+    visible, guardadas 30 días). `radio_m` (el radio que eligió el visitante,
+    acotado a 5-30 km) solo amplía OpenStreetMap: a Google se le pide lo mismo."""
     try:
         lat, lng = float(lat), float(lng)
     except (TypeError, ValueError):
@@ -455,7 +465,10 @@ def descubrir_cerca(lat: float, lng: float, region: str = "PE", fotos: bool = Fa
     # las registradas (≤150 m o mismo nombre). Nunca piden nada a Google.
     try:
         from web import osm
-        extra = osm.sin_duplicar(osm.cerca(lat, lng, RADIO_M), list(lista) + list(registradas or []))
+        radio = _radio_osm(radio_m)
+        # El tope crece con la distancia: ampliar a 20-30 km sí muestra más locales.
+        tope = int(osm.MAX_OSM * max(1.0, radio / 10000.0))
+        extra = osm.sin_duplicar(osm.cerca(lat, lng, radio), list(lista) + list(registradas or []), tope=tope)
     except Exception as ex:  # noqa: BLE001
         print(f"[osm] no se pudieron sumar en la web: {ex}", flush=True)
         extra = []

@@ -20,7 +20,7 @@ import config
 import empresa
 from pagos import cargo_servicio as _cs
 from pagos import devoluciones as _dev
-from web import beneficios, datos, horarios, iconos, osm, pago_hospedado, sesion, ui
+from web import beneficios, datos, horarios, iconos, mapa_ficha, osm, pago_hospedado, sesion, ui
 from reservas import reglas as _reglas
 from pagos import cobro_directo as _cd
 from web import dividir_pago as _dividir_web
@@ -226,7 +226,7 @@ _JS_RESERVA = (r"""
         .catch(function(){});
     }, 150);
   }
-  var BTN_INFO = '<button type="button" class="info-cargo" id="btnCargoInfo" aria-label="Qué incluye el cargo por servicio" style="border:1px solid var(--trazo);background:#fff;color:var(--tinta);border-radius:50%;width:20px;height:20px;line-height:18px;font-size:12px;cursor:pointer;padding:0;margin-left:4px;vertical-align:middle;display:inline-block">ⓘ</button>';
+  var BTN_INFO = '<button type="button" class="info-cargo" id="btnCargoInfo" aria-label="Qué incluye el cargo por servicio" style="border:1px solid var(--trazo);background:#fff;color:var(--noche);border-radius:50%;width:20px;height:20px;line-height:18px;font-size:12px;cursor:pointer;padding:0;margin-left:4px;vertical-align:middle;display:inline-block">ⓘ</button>';
   function htmlDesglose(c){
     var h = '<div style="text-align:left;display:grid;gap:8px">';
     (c.desglose || []).forEach(function(x){ h += '<div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start;border-bottom:1px solid #eee;padding:6px 0"><div><b>' + esc(x.nombre) + '</b><div style="color:#717171;font-size:12.5px">' + esc(x.detalle) + '</div></div><span style="white-space:nowrap;font-weight:700">' + fmt(x.monto_centimos / 100) + '</span></div>'; });
@@ -260,7 +260,7 @@ _JS_RESERVA = (r"""
       if(C.senaPct > 0 && !bonoActivo()){
         if(bl) h += '<div class="linea" style="color:var(--tenue);font-size:13px"><span>Con ' + esc(C.nombreBoleador.toLowerCase()) + ' la reserva se paga completa en línea (quítalo si prefieres solo la seña).</span></div>';
         else {
-          var op = function(m, tit, sub){ var on = modoPago === m; return '<label class="op-sena" data-modo="' + m + '" style="display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1.5px solid ' + (on ? 'var(--esmeralda)' : 'var(--trazo)') + ';border-radius:14px;cursor:pointer;background:' + (on ? '#EEF8F1' : '#fff') + '"><input type="radio" name="modoPago" ' + (on ? 'checked' : '') + ' style="width:auto;flex:none;margin-top:3px;accent-color:#3056ED"><span><b>' + tit + '</b><br><small style="color:var(--tenue)">' + sub + '</small></span></label>'; };
+          var op = function(m, tit, sub){ var on = modoPago === m; return '<label class="op-sena" data-modo="' + m + '" style="display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1.5px solid ' + (on ? 'var(--esmeralda)' : 'var(--trazo)') + ';border-radius:14px;cursor:pointer;background:' + (on ? '#F3F5FF' : '#fff') + '"><input type="radio" name="modoPago" ' + (on ? 'checked' : '') + ' style="width:auto;flex:none;margin-top:3px;accent-color:#3056ED"><span><b>' + tit + '</b><br><small style="color:var(--tenue)">' + sub + '</small></span></label>'; };
           h += '<div style="display:grid;gap:8px;margin:10px 0 4px">' +
             op('sena', 'Pagar seña ' + C.senaPct + ' % ahora · ' + fmt(senaTotal()), 'Asegura tu hora; el resto (' + fmt(t - senaTotal()) + ') lo pagas en la cancha.') +
             op('total', 'Pagar todo ahora · ' + fmt(t), 'No pagas nada en la cancha.') + '</div>';
@@ -276,12 +276,18 @@ _JS_RESERVA = (r"""
     $('tot').textContent = fmt(tt); $('totBarra').textContent = fmt(tt);
     $('totLbl').textContent = sn > 0 ? 'A pagar hoy' : 'Total'; if($('totBarraLbl')) $('totBarraLbl').textContent = sn > 0 ? 'Seña hoy' : 'Total';
     var txt = n ? (sn > 0 ? ('Pagar seña ' + fmt(tt) + ' y reservar') : tt > 0 ? ('Reservar y pagar ' + fmt(tt)) : (bonoActivo() ? 'Reservar con mi bono' : 'Reservar gratis')) : 'Elige un horario';
-    var corto = n ? (sn > 0 ? 'Pagar seña' : tt > 0 ? 'Reservar' : (bonoActivo() ? 'Usar mi bono' : 'Reservar gratis')) : 'Elige un horario';
+    var corto = n ? (sn > 0 ? 'Pagar seña' : tt > 0 ? 'Reservar' : (bonoActivo() ? 'Usar mi bono' : 'Reservar gratis')) : '';
     // PAGO DIVIDIDO (bloque de `web/dividir_pago.py`): cuánto paga cada uno y el texto del botón.
     if(window.pcgDividirPinta && pcgDividirPinta(tt, n, {sena: sn > 0, bono: bonoActivo(), puntos: pd > 0, fid: fidDescuento() > 0, bol: !!bl})){ txt = 'Apartar y dividir el pago'; corto = 'Dividir'; }
     $('btnPagar').disabled = !n; $('btnPagar').textContent = txt;
-    $('btnPagarBarra').disabled = !n; $('btnPagarBarra').textContent = corto;
+    // En el celular la barra fija nunca queda muerta: sin turno, lleva a los horarios.
+    $('btnPagarBarra').disabled = false; $('btnPagarBarra').textContent = n ? corto : 'Ver horarios libres';
+    // El medio de pago se elige con un turno ya marcado; antes solo se explica qué falta.
+    var mb = $('medioBox'); mb.classList.toggle('en-espera', !n); $('medioGuia').hidden = !!n;
+    mb.querySelectorAll('#medioPago button').forEach(function(x){ x.disabled = !n; });
+    if($('medioPagoMini')) $('medioPagoMini').hidden = !n;
   }
+  function verHorarios(){ $('reservar').scrollIntoView({behavior: 'smooth', block: 'start'}); }
   document.addEventListener('pcg-dividir', function(){ pintarResumen(); });
   function pintarDias(){
     $('dias').innerHTML = C.dias.map(function(d){
@@ -374,30 +380,19 @@ _JS_RESERVA = (r"""
         if(C.hora && !C._horaOk){
           C._horaOk = true;
           var hm = function(t){ var p = t.split(':'); return parseInt(p[0]) * 60 + parseInt(p[1]); };
-          var want = hm(C.hora);
+          var want = hm(C.hora), hallado = false, tomado = false;
           for(var j = 0; j < slots.length; j++){
             var a = hm(slots[j].hora), b = hm(slots[j].fin); if(b <= a) b += 1440;
             var ww = want < a && b > 1440 ? want + 1440 : want;
-            if(!slots[j].ocupado && a <= ww && ww < b){ var chip = document.querySelector('#slots .slot[data-i="' + j + '"]'); if(chip){ chip.click(); chip.scrollIntoView({behavior: 'smooth', block: 'center'}); } break; }
+            if(slots[j].ocupado && a <= ww && ww < b){ tomado = true; break; }
+            if(!slots[j].ocupado && a <= ww && ww < b){ var chip = document.querySelector('#slots .slot[data-i="' + j + '"]'); if(chip){ chip.click(); chip.scrollIntoView({behavior: 'smooth', block: 'center'}); hallado = true; } break; }
           }
+          if(!hallado) $('slots').insertAdjacentHTML('afterbegin', '<div class="cl-aviso warn" role="status"><b>' + pcgIcono('alerta') + ' ' +
+            (tomado ? 'El turno de las ' + esc(C.hora) + ' ya está reservado' : 'No hay turno a las ' + esc(C.hora) + ' este día') + '</b><span>' +
+            (libres ? 'Estos son los horarios que siguen libres.' : 'Prueba con otra fecha.') + '</span></div>');
         }
       }).catch(function(){ $('slots').innerHTML = '<span class="sub">No pudimos cargar los horarios.</span>'; });
   }
-  // "Cómo llegar": el mapa se abre AQUÍ (Leaflet + OpenStreetMap), no en otra pestaña.
-  var bLlegar = $('btnLlegar'), mapaFicha = null;
-  if(bLlegar) bLlegar.addEventListener('click', function(ev){
-    ev.preventDefault();
-    var box = $('mapaFicha'), on = !box.classList.contains('open');
-    box.classList.toggle('open', on); bLlegar.textContent = on ? 'Ocultar mapa' : 'Cómo llegar';
-    if(on && !mapaFicha && window.L){
-      var lat = parseFloat(bLlegar.dataset.lat), lng = parseFloat(bLlegar.dataset.lng);
-      mapaFicha = L.map('mapaFichaMapa', {scrollWheelZoom: false}).setView([lat, lng], 16);
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19, attribution: '© OpenStreetMap'}).addTo(mapaFicha);
-      L.marker([lat, lng]).addTo(mapaFicha).bindPopup('<b>' + esc(bLlegar.dataset.nombre) + '</b>').openPopup();
-      setTimeout(function(){ mapaFicha.invalidateSize(); }, 80);
-    } else if(on && mapaFicha){ setTimeout(function(){ mapaFicha.invalidateSize(); }, 80); }
-    if(on) box.scrollIntoView({behavior: 'smooth', block: 'nearest'});
-  });
   function mostrarError(m){ var el = $('err'); el.textContent = m; el.style.display = 'block'; el.scrollIntoView({behavior:'smooth', block:'center'}); }
   function ocultarError(){ $('err').style.display = 'none'; }
   function datos(){
@@ -411,7 +406,7 @@ _JS_RESERVA = (r"""
     if($('nombre') && !$('nombre').value) $('nombre').value = u.nombre || '';
     if($('celular') && !$('celular').value) $('celular').value = u.celular || '';
     if($('email')) $('email').value = u.email || '';
-    if(db && !$('quien')){ db.insertAdjacentHTML('afterbegin', '<div class="quien" id="quien">' + (u.foto ? '<img src="' + esc(u.foto) + '" alt="">' : '') + '<div><b>' + esc(u.nombre || u.email) + '</b><div class="m">' + esc(u.email) + '</div></div><button type="button" class="btn sec" onclick="cerrarSesion()">Cambiar cuenta</button></div>'); }
+    if(db && !$('quien')){ db.insertAdjacentHTML('afterbegin', '<div class="quien" id="quien">' + pcgAvatar(u) + '<div><b>' + esc(u.nombre || u.email) + '</b><div class="m">' + esc(u.email) + '</div></div><button type="button" class="btn sec" onclick="cerrarSesion()">Cambiar cuenta</button></div>'); }
     pintarResumen();
     cargarFidelidad();
     cargarBeneficios();
@@ -561,7 +556,7 @@ _JS_RESERVA = (r"""
       }).catch(function(){ pintarResumen(); mostrarError('No pudimos reservar el horario. Inténtalo de nuevo.'); });
   }
   $('btnPagar').addEventListener('click', pagar);
-  $('btnPagarBarra').addEventListener('click', pagar);
+  $('btnPagarBarra').addEventListener('click', function(){ if(Object.keys(sel).length) pagar(); else verHorarios(); });
   document.querySelectorAll('input[name=extra]').forEach(function(x){ x.addEventListener('change', pintarResumen); });
   window.addEventListener('beforeunload', liberar);
   // ¿Volvió de la pasarela con el botón "atrás" sin terminar? Su horario sigue apartado por la
@@ -765,7 +760,8 @@ def _ficha_cab(c: dict, pais: str, verificada: bool = True) -> str:
             f"<div class='fx-tit'><h1>{e(local)}</h1>{acc}</div>"
             f"<div class='fx-meta'><span class='pill gris'>{ui.bandera(pais)} {e(deps)}</span>{sello}"
             f"<span class='fx-lugar'>{iconos.svg('pin', 16)} {e(lugar or 'Dirección en la app')}</span>"
-            f"<a href='#mapaFicha' id='btnLlegar' data-lat='{c.get('lat')}' data-lng='{c.get('lng')}' data-nombre='{e(local)}'>Cómo llegar</a></div>"
+            + ("<a href='#mapaFicha' id='btnLlegar' aria-expanded='false'>Cómo llegar</a>" if mapa_ficha.con_punto(c.get("lat"), c.get("lng")) else "")
+            + "</div>"
             f"</div>{_galeria(c)}")
 
 
@@ -806,9 +802,7 @@ def _ficha_info(c: dict, sim: str, verificada: bool = True, hermanas: list[dict]
                 + (f"<li>{iconos.svg('etiqueta', 18)} <span>Hora feliz −{c['descuento_valle']} % de {e(c['valle_desde'] or '00:00')} a {e(c['valle_hasta'] or '12:00')}</span></li>" if c['descuento_valle'] > 0 else "")
                 + (f"<li>{iconos.svg('billetera', 18)} <span><b>{e(sim)} {pp[0]:.2f}</b> {e(pp[1])}</span></li>" if con_precio else "")
                 + "</ul>")
-    mapa = ("<div class='mapa-ficha' id='mapaFicha'><div class='mapa' id='mapaFichaMapa' aria-label='Mapa de la cancha'></div>"
-            f"<div class='pie-mapa'><span>{iconos.svg('pin', 16)} {e(lugar or local)}</span><a href='{_maps(c)}' target='_blank' rel='noopener'>Abrir en Google Maps</a>"
-            f"<a href='https://www.google.com/maps/dir/?api=1&destination={c.get('lat')},{c.get('lng')}' target='_blank' rel='noopener'>Indicaciones paso a paso</a></div></div>")
+    mapa = mapa_ficha.caja(c.get("lat"), c.get("lng"), local, lugar, _maps(c))
     amen = "".join(
         f"<span>{iconos.svg(iconos.AMENIDAD.get(str(a).lower(), '') or 'v3_check', 22)}"
         f"{e(AMENIDAD_NOMBRE.get(str(a).lower(), str(a).replace('_', ' ').capitalize()))}</span>"
@@ -822,7 +816,8 @@ def _ficha(c: dict, sim: str, pais: str, verificada: bool = True, hermanas: list
     """Ficha completa SIN reserva en línea (local en verificación o sin
     pasarela): encabezado + información, con el precio en la lista."""
     return (_ficha_cab(c, pais, verificada)
-            + f"<div class='fx-col fx-solo'>{_ficha_info(c, sim, verificada, hermanas, ses, con_precio=True)}</div>")
+            + f"<div class='fx-col fx-solo'>{_ficha_info(c, sim, verificada, hermanas, ses, con_precio=True)}</div>"
+            + f"<script>{mapa_ficha.JS}</script>")
 
 
 _DIA_NOMBRE = {"lun": "Lunes", "mar": "Martes", "mie": "Miércoles", "jue": "Jueves", "vie": "Viernes",
@@ -862,7 +857,7 @@ def _resenas_ficha(hermanas: list[dict]) -> str:
     if not rs:
         return ""
     n = len(rs)
-    prom = sum(r["estrellas"] for r in rs) / n
+    prom_txt = f"{sum(r['estrellas'] for r in rs) / n:.1f}".replace(".", ",")   # mismo formato que las tarjetas
     barras = "".join(
         f"<div class='fx-bar'><span>{k}</span><i><b style='width:{round(100 * sum(1 for r in rs if r['estrellas'] == k) / n)}%'></b></i></div>"
         for k in (5, 4, 3, 2, 1))
@@ -874,7 +869,7 @@ def _resenas_ficha(hermanas: list[dict]) -> str:
         for r in rs[:6])
     return (f"<style>{_jr.CSS}</style><section class='fx-sec rs' id='resenas'>"
             "<h2>Lo que dicen los jugadores</h2>"
-            f"<div class='fx-rs-top'><div class='fx-rs-num'><b>★ {prom:.1f}</b><span>{n} calificaci{'ón' if n == 1 else 'ones'} de quienes ya jugaron aquí</span></div>"
+            f"<div class='fx-rs-top'><div class='fx-rs-num'><b>★ {prom_txt}</b><span>{n} calificaci{'ón' if n == 1 else 'ones'} de quienes ya jugaron aquí</span></div>"
             f"<div class='fx-bars' aria-hidden='true'>{barras}</div></div>"
             f"<ul class='rs-lista'>{items}</ul></section>")
 
@@ -957,24 +952,27 @@ def pagina_lugar(request: Request, lugar_id: str, nombre: str = "", direccion: s
     pais = _pais_de(c)
     q = f"place={quote(lugar_id, safe='')}&nombre={quote(nombre)}&direccion={quote(direccion)}&lat={lat}&lng={lng}&deporte={quote(dep)}"
     cuerpo = (
-        f"<div style='padding-top:22px'>{_galeria(c)}"
-        "<div style='display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap;margin-top:16px'>"
-        f"<div><div style='display:flex;gap:8px;align-items:center;flex-wrap:wrap'><span class='pill gris'>{ui.bandera(pais)} {e(_deporte(dep)[0]) if dep else 'Cancha'}</span>"
-        "<span class='pill gris'>Aún sin registrar</span></div>"
-        f"<h1 style='margin-top:8px'>{e(nombre)}</h1><p class='sub'>{e(direccion) or ('Lugar del mapa de OpenStreetMap' if es_osm else 'Lugar encontrado en Google Maps')}</p></div></div>"
-        "<ul class='datos'>"
-        f"<li>{iconos.svg('pin', 16)} <span>{e(direccion or nombre)} · <a href='{_maps(c)}' target='_blank' rel='noopener'>Abrir en Google Maps</a> · "
-        f"<a href='https://www.google.com/maps/dir/?api=1&destination={lat},{lng}' target='_blank' rel='noopener'>Indicaciones</a></span></li>"
-        f"<li>{iconos.svg('reloj', 16)} <span>Horarios y precios aún no publicados: este local todavía no está en {MARCA}.</span></li></ul>"
-        + (f"<p class='osm-atrib' style='font-size:12px;color:#717171;margin-top:8px'>Datos del lugar: "
+        "<div class='fx fx-lugar-pag'><div class='fx-cab'>"
+        f"<div class='fx-tit'><h1>{e(nombre)}</h1><div class='fx-acc'>"
+        f"<button type='button' class='fx-btn' data-compartir=''>{iconos.svg('v3_compartir', 18)}<span>Compartir</span></button></div></div>"
+        f"<div class='fx-meta'><span class='pill gris'>{ui.bandera(pais)} {e(_deporte(dep)[0]) if dep else 'Cancha'}</span>"
+        "<span class='pill gris'>Aún sin registrar</span>"
+        f"<span class='fx-lugar'>{iconos.svg('pin', 16)} {e(direccion) or ('Lugar del mapa de OpenStreetMap' if es_osm else 'Lugar encontrado en Google Maps')}</span></div>"
+        f"</div>{_galeria(c)}"
+        "<div class='dos fx-dos'><div class='fx-col'>"
+        "<div class='fx-sec'><h2>Cómo llegar</h2>"
+        f"{mapa_ficha.caja(lat, lng, nombre, direccion, _maps(c), abierto=True, etiqueta='Mapa del lugar')}"
+        + (f"<p class='osm-atrib'>Datos del lugar: "
            f"<a href='{osm.ATRIBUCION_URL}' target='_blank' rel='noopener'>© colaboradores de OpenStreetMap</a></p>" if es_osm else "")
-        + "</div>"
-        "<div class='panel' style='margin-top:20px;border:1px solid var(--verde)'><h2>¿Es tuya esta cancha?</h2>"
+        + "</div><div class='fx-sec'><h2>¿Quieres jugar aquí?</h2>"
+        f"<p class='sub'>Horarios y precios aún no publicados: este local todavía no recibe reservas en {MARCA}. "
+        "Desde la app puedes guardarlo, ver cómo llegar y avisarle al local que lo estás buscando.</p>"
+        f"<div class='acciones'><a class='btn sec' href='/canchas'>{iconos.svg('lupa', 16)} Ver canchas disponibles</a>"
+        f"<a class='btn sec' href='{PLAY_URL}' rel='noopener'>{iconos.svg('movil', 16)} Abrir en la app</a></div></div></div>"
+        "<aside class='resumen'><div class='panel'><h2>¿Es tuya esta cancha?</h2>"
         f"<p class='sub'>Publícala en {MARCA} en 5 minutos: horarios, precios y fotos. Confirmamos que eres el dueño y empiezas a recibir reservas y pagos en línea.</p>"
-        f"<div class='acciones'><a class='btn' href='/anfitrion/nueva?{q}'>{iconos.svg('etiqueta', 16)} Reclámala y recibe reservas</a></div></div>"
-        "<div class='panel' style='margin-top:16px'><h2>¿Quieres jugar aquí?</h2>"
-        f"<p class='sub'>Este local aún no acepta reservas en {MARCA}. Desde la app puedes guardarlo, ver cómo llegar y avisarle al local que lo estás buscando.</p>"
-        f"<div class='acciones'><a class='btn sec' href='{PLAY_URL}' rel='noopener'>{iconos.svg('movil', 16)} Abrir en la app</a><a class='btn sec' href='/canchas'>Ver canchas disponibles</a></div></div>")
+        f"<div class='acciones'><a class='btn' href='/anfitrion/nueva?{q}'>{iconos.svg('etiqueta', 16)} Reclámala y recibe reservas</a></div></div></aside>"
+        f"</div></div><script>{mapa_ficha.JS}</script>")
     return ui.shell(nombre, cuerpo, desc=f"{nombre} · {direccion}", sesion=ses, titulo_tab=f"{nombre} · {MARCA}")
 
 
@@ -1109,7 +1107,7 @@ def pagina_reservar(request: Request, cancha_id: str, fecha: str = "", hora: str
                       "login": sesion.activo(), "sesion": ses}, ensure_ascii=False)
     if sesion.activo():
         quien = ("" if not ses else
-                 f"<div class='quien' id='quien'>{('<img src=' + chr(39) + e(ses['foto']) + chr(39) + ' alt=' + chr(39) + chr(39) + '>') if ses.get('foto') else ''}"
+                 f"<div class='quien' id='quien'>{ui._avatar(ses)}"
                  f"<div><b>{e(ses.get('nombre') or ses['email'])}</b><div class='m'>{e(ses['email'])}</div></div>"
                  "<button type='button' class='btn sec' onclick='cerrarSesion()'>Cambiar cuenta</button></div>")
         paso_datos = (
@@ -1158,7 +1156,9 @@ def pagina_reservar(request: Request, cancha_id: str, fecha: str = "", hora: str
         f"<div class='sub' style='margin-bottom:10px'>{e(c['nombre'])}{(' · ' + e(c.get('club'))) if c.get('club') else ''}</div>"
         "<div id='lineas'></div>"
         "<div class='total'><span id='totLbl'>Total</span><span id='tot'></span></div>"
-        f"<div style='margin-top:14px'>{ui.selector_medio_directo(directo) if directo else (ui.selector_medio_pago() if pasarela == 'culqi' else pago_hospedado.selector(pasarela))}</div>"
+        f"<div id='medioBox' class='en-espera' style='margin-top:14px'>"
+        f"<p class='medio-guia' id='medioGuia'>{iconos.svg('reloj', 16)} <span>Elige tu horario en «Reserva tu turno» y luego cómo pagar.</span></p>"
+        f"{ui.selector_medio_directo(directo) if directo else (ui.selector_medio_pago() if pasarela == 'culqi' else pago_hospedado.selector(pasarela))}</div>"
         + _dividir_web.bloque_ficha(c, directo, sim, ses) +
         "<div style='margin-top:14px'><button class='btn lg' id='btnPagar' disabled>Elige un horario</button></div>"
         "<div class='sub' style='font-size:12.5px;margin-top:12px'>"
@@ -1166,18 +1166,12 @@ def pagina_reservar(request: Request, cancha_id: str, fecha: str = "", hora: str
         + f" Cancelación con más de {_num_txt(_dev.horas_minimas(c))} h de anticipación: devolución del 100 %. <a href='#politica'>Ver política del club</a>.</div>"
         "</div></aside></div></div>"
         "<div class='barra-fija'><div><div class='sub' style='font-size:12px;margin:0' id='totBarraLbl'>Total</div><div class='t' id='totBarra'></div></div>"
-        f"{ui.medio_pago_mini('voucher' if pasarela == 'directo' else pasarela)}<button class='btn' id='btnPagarBarra' disabled>Elige un horario</button></div>"
+        f"{ui.medio_pago_mini('voucher' if pasarela == 'directo' else pasarela)}<button type='button' class='btn' id='btnPagarBarra'>Ver horarios libres</button></div>"
         f"<script>window.__cancha={cfg};var CORREO_SOPORTE={ui.json_js(empresa.valores()['empresa_correo'])};</script>"
         + ("<script src='https://checkout.culqi.com/js/v4'></script>" if pasarela == "culqi" else "")
-        + f"<script>{sesion.JS_SESION if sesion.activo() else ''}{_JS_RESERVA}</script>")
+        + f"<script>{sesion.JS_SESION if sesion.activo() else ''}{_JS_RESERVA}{mapa_ficha.JS}</script>")
     return ui.shell(f"Reservar en {titulo}", cuerpo, con_barra=True, canonical=canonical, og_image=og,
                     desc=(f"Reserva {c['nombre']} y paga en línea con Yape o tarjeta." if pasarela == "culqi"
                           else f"Reserva {c['nombre']} y paga en línea con {pago_hospedado.nombre_pasarela(pasarela)}."),
                     jsonld=_jsonld_cancha(c, sim),
-                    # Leaflet DIFERIDO: en la ficha el mapa solo se dibuja al tocar "Cómo llegar"
-                    # (no bloquea la primera pintura). SRI = el archivo de unpkg no puede cambiar.
-                    extra_head=("<link rel='stylesheet' href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css' "
-                                "integrity='sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=' crossorigin=''>"
-                                "<script defer src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js' "
-                                "integrity='sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=' crossorigin=''></script>"
-                                + (sesion.GIS_SCRIPT if (sesion.activo() and not ses) else "")), sesion=ses)
+                    extra_head=sesion.GIS_SCRIPT if (sesion.activo() and not ses) else "", sesion=ses)

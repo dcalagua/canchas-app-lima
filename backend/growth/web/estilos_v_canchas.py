@@ -146,6 +146,7 @@ CSS = r"""
 .mc-ing .panel h2,.mc-ing .cc-com h2{font-size:18px;margin:0}
 .mc-ing .kpis{gap:12px}.mc-ing .kpi{border:1px solid var(--anf-borde);box-shadow:none;border-radius:14px}
 .mc-vacio-acc{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.mc-vacio-app{margin:12px 0 0;text-align:center;font-size:13.5px;color:var(--tenue)}
 .mc-nota-c{text-align:center;font-size:13px;color:var(--anf-tenue);margin:8px 0 0}
 @media(max-width:1000px){.mc-ley{margin-left:0}}
 @media(max-width:860px){

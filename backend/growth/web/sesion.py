@@ -228,16 +228,17 @@ def enlace_revision(volver: str = "") -> str:
             f"<a href='/entrar{q}#revision' style='color:#3056ED;font-weight:700'>Acceso de revisión con usuario y contraseña</a></div>")
 
 
-def boton_google(callback: str = "onGoogleCred", volver: str = "") -> str:
+def boton_google(callback: str = "onGoogleCred", volver: str = "", con_revision: bool = True) -> str:
     """HTML del botón oficial de Google (Google Identity Services) + el enlace
-    de acceso de revisión cuando está configurado."""
+    de acceso de revisión cuando está configurado ([con_revision]=False en
+    `/entrar`, que ya trae el formulario plegado)."""
     if not activo():
         return ""
     return (f"<div id='g_id_onload' data-client_id='{config.GOOGLE_WEB_CLIENT_ID}' data-callback='{callback}' "
             "data-auto_prompt='false' data-ux_mode='popup' data-context='signin'></div>"
             "<div class='g_id_signin' data-type='standard' data-shape='pill' data-theme='outline' "
             "data-text='signin_with' data-size='large' data-locale='es' data-logo_alignment='left'></div>"
-            + enlace_revision(volver))
+            + (enlace_revision(volver) if con_revision else ""))
 
 
 GIS_SCRIPT = "<script src='https://accounts.google.com/gsi/client' async defer></script>"

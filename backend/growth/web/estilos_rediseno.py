@@ -80,8 +80,6 @@ header.cl{display:contents}
 .cl .busq .seg:hover{background:var(--azul-suave)}
 /* amenidades rápidas + Filtros, dentro de la franja */
 .cl-banda .barra-filtros{justify-content:center;padding:0;max-width:680px;width:100%;gap:10px;min-width:0}
-.cl-banda .barra-filtros .qchips{min-width:0;padding:2px;flex-wrap:wrap;justify-content:center;overflow:visible}
-.cl-banda .barra-filtros .qchips:before{display:none}
 .cl-banda .barra-filtros .chip{background:#fff;border:0;border-radius:999px;box-shadow:0 1px 4px rgba(48,86,237,.12);font-weight:600;font-size:13.5px;padding:9px 16px;gap:8px}
 .cl-banda .barra-filtros .chip svg{color:var(--azul)}
 .cl-banda .barra-filtros .chip.sel{background:var(--carbon);color:#fff}.cl-banda .barra-filtros .chip.sel svg{color:#fff}
@@ -186,7 +184,6 @@ footer.pie>*{position:relative}
   .cl .busq .seg{padding:0 10px}.cl .busq .seg small{font-size:13px;gap:5px}.cl .busq .seg small svg{width:15px;height:15px}
   .cl .busq .lupa{width:44px;height:44px;padding:0;margin-right:8px}
   .cl-banda .barra-filtros{justify-content:flex-start}
-  .cl-banda .barra-filtros .qchips{flex:1;flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto}
   .cl-banda .busq-mini,.cl-banda a.busq-mini{width:100%;height:54px;padding:0 16px;gap:12px}
   .cl-banda .busq-mini span,.cl-banda .busq-mini>i:last-child{display:none}
   .cl-banda .busq-mini .lupa-mov{display:inline-flex;width:auto;height:auto;background:transparent;color:var(--azul);margin:0}.cl-banda .busq-mini .lupa-mov svg{width:18px;height:18px}

@@ -315,7 +315,7 @@ def pagina_tarjetas(request: Request) -> HTMLResponse:
     vacio = (f"<div class='pr-vacio'><span>{_ic('tarjeta')}</span><b>Aún no tienes tarjetas guardadas</b>"
              "<small>Guárdala una vez y paga en un toque desde la app.</small></div>")
     disponible = bool(config.CULQI_PUBLIC_KEY) and culqi.disponible()
-    agregar = ("<button type='button' class='btn pr-cta' id='btnTarjeta'>＋ Agregar tarjeta</button>" if disponible else
+    agregar = (f"<button type='button' class='btn pr-cta' id='btnTarjeta'>{_ic('mas')} Agregar tarjeta</button>" if disponible else
                "<p class='aviso warn'>El registro de tarjetas no está disponible por ahora. Inténtalo más tarde.</p>")
     cuerpo = ("<div class='pr-wrap'><a class='pr-back' href='/mi-billetera'>‹ Mi billetera</a><h1 class='pr-h1'>Métodos de pago</h1>"
               "<p class='sub'>Las tarjetas que guardes aquí son las mismas de la app (pago en un toque, débito automático de academias).</p>"

@@ -379,9 +379,8 @@ $('relampago').addEventListener('change',function(){$('hastaJ').disabled=this.ch
 $('desde').addEventListener('change',function(){if($('relampago').checked||!$('hastaJ').value||$('hastaJ').value<this.value)$('hastaJ').value=this.value;topeCierre()});
 topeCierre();
 // sede: canchas de ⟦MARCA⟧ (como `_SelectorSede`) + Google Maps
-function paisDe(la,ln){var C={PE:[-18.4,-0.03,-81.4,-68.6],EC:[-5.1,1.7,-81.1,-75.1],BO:[-22.95,-9.6,-69.7,-57.4]};for(var k in C){var c=C[k];if(la>=c[0]&&la<=c[1]&&ln>=c[2]&&ln<=c[3])return k}return 'PE'}
 function ponerPunto(la,ln){lat=la;lng=ln;$('ubicTxt').textContent=la.toFixed(5)+', '+ln.toFixed(5);if(mapa){if(marker)marker.setLatLng([la,ln]);else marker=L.marker([la,ln]).addTo(mapa);mapa.setView([la,ln],15)}
-  iso=paisDe(la,ln);$('monSpan').textContent=CFG.monedas[iso]||'S/';$('docTxt').textContent=CFG.doc[iso]||'DNI'}
+  iso=pcgPaisDe(la,ln);$('monSpan').textContent=CFG.monedas[iso]||'S/';$('docTxt').textContent=CFG.doc[iso]||'DNI'}
 if(window.L){var c0=lat!=null?[lat,lng]:{PE:[-12.05,-77.04],EC:[-2.17,-79.92],BO:[-16.5,-68.15]}[iso];mapa=L.map('mapaSede').setView(c0,lat!=null?15:11);L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap'}).addTo(mapa);if(lat!=null)marker=L.marker([lat,lng]).addTo(mapa)}
 var tSede=null,inSede=$('sede'),res=$('resSede');
 function pintarRes(items,extra){res.hidden=false;res.innerHTML=items.map(function(x){return "<button type='button' class='res-it' data-nombre='"+esc(x.nombre)+"' data-lat='"+(x.lat==null?'':x.lat)+"' data-lng='"+(x.lng==null?'':x.lng)+"'><b>"+esc(x.nombre)+"</b><small>"+esc(x.direccion||x.club||'')+(x.km!=null?' · a '+x.km+' km':'')+"</small></button>"}).join('')+(extra||'')}

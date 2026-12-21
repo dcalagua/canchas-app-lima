@@ -51,11 +51,12 @@ from fastapi.responses import HTMLResponse, JSONResponse, Response
 
 from db import pg
 from db.store import stores
+import academia_plan as _plan
 from reservas import reglas as _reglas
 from web import datos, horarios, sesion, ui
 from web import vista_anfitrion as va
 from web.estilos_anfitrion import RAMPA
-from web.anfitrion import (JS_PAGAR, _cabecera, _contexto, _en_segundo_plano, _motivo_cierre, _pais_de, _sesion_o_entrar)
+from web.anfitrion import (JS_PAGAR, _bloquear_lote, _cabecera, _contexto, _en_segundo_plano, _motivo_cierre, _pais_de, _sesion_o_entrar, _wa_de)
 from web.router import PLAY_URL, _moneda_de, e
 from config import MARCA  # noqa: E402 — nombre y dominio de marca (un solo lugar)
 
@@ -289,7 +290,7 @@ def eliminar_oferta(oferta_id: str, email: str) -> bool:
         return False
 
 
-def marcar_cuota_cobrada(academia_id: str, alumno_id: str, cuota_id: str) -> dict | None:
+def marcar_cuota_cobrada(academia_id: str, alumno_id: str, cuota_id: str, *, pais: str = "PE") -> dict | None:
     """`AppState.marcarCuotaPagada` hecho por el PROFE (cobro en efectivo):
     bloquea la matrícula, marca la cuota (si sigue impaga) y devuelve la cuota
     marcada. None si no se pudo (no existe, ya pagada o sin base)."""
@@ -308,7 +309,7 @@ def marcar_cuota_cobrada(academia_id: str, alumno_id: str, cuota_id: str) -> dic
             for c in data.get("cuotas") or []:
                 if isinstance(c, dict) and str(c.get("id") or "") == cuota_id and not c.get("pagada"):
                     c["pagada"] = True
-                    c["fechaPago"] = datetime.now().isoformat()
+                    c["fechaPago"] = _ahora_sin_zona(pais).isoformat()
                     hecha = dict(c)
             if hecha is None:
                 conn.rollback()
@@ -725,8 +726,27 @@ def _hoy_de(canchas: list[dict]) -> datetime:
     return horarios.ahora_local(_pais_de(canchas[0]) if canchas else "PE")
 
 
+def _ahora_sin_zona(pais: str) -> datetime:
+    """Hora local del país SIN zona: el formato que el app guarda y lee en las
+    cuotas (`DateTime.toIso8601String`)."""
+    return horarios.ahora_local(pais).replace(tzinfo=None)
+
+
 def _slots(c: dict) -> list[str]:
     return horarios.slots(c.get("hora_apertura") or "07:00", c.get("hora_cierre") or "23:00", int(c.get("duracion_slot_min") or 60))
+
+
+def _turnos_ofrecidos(canchas: list[dict], desde: date, dias: int) -> int:
+    """Turnos que de verdad se ofrecieron en el período: horario de cada día y
+    días cerrados según las reglas del club."""
+    total = 0
+    for c in canchas:
+        if not _reglas.de_cancha(c):
+            total += len(_slots(c)) * dias
+            continue
+        for i in range(dias):
+            total += len(horarios.slots_de(_reglas.cancha_del_dia(c, (desde + timedelta(days=i)).isoformat())))
+    return total
 
 
 def _slots_dia_semana(c: dict, dia: int) -> list[str]:
@@ -784,15 +804,15 @@ def pagina_resumen(request: Request, m: str = "", d: str = "7") -> HTMLResponse:
     desde = min((hoy - timedelta(days=40)).replace(day=1), hoy - timedelta(days=ndias - 1))
     filas = reservas_dueno(ids, desde.isoformat(), (hoy + timedelta(days=62)).isoformat())
     del_mes = [r for r in filas if r["fecha"].startswith(clave) and not es_noshow(r)]
-    ingreso = sum(r["precio"] for r in del_mes if r["pagado"])
-    por_cobrar = sum(r["precio"] for r in del_mes if not r["pagado"])
+    ingreso = sum(total_con_extras(r) for r in del_mes if r["pagado"])
+    por_cobrar = sum(total_con_extras(r) for r in del_mes if not r["pagado"])
     serie, etq = [], []
     for i in range(ndias - 1, -1, -1):
         dd = hoy - timedelta(days=i)
-        serie.append(float(sum(r["precio"] for r in filas if r["fecha"] == dd.isoformat() and r["pagado"])))
+        serie.append(float(sum(total_con_extras(r) for r in filas if r["fecha"] == dd.isoformat() and r["pagado"] and not es_noshow(r))))
         etq.append("Hoy" if i == 0 else (f"{horarios.DIAS[dd.weekday()]} {dd.day}" if ndias == 7 else f"{dd.day} {MESES_CORTO[dd.month - 1]}"))
     res_hoy = sum(1 for r in filas if r["fecha"] == hoy.isoformat() and not es_noshow(r))
-    slots_hoy = sum(len(_slots(c)) for c in canchas)
+    slots_hoy = _turnos_ofrecidos(canchas, hoy, 1)
     pct = (res_hoy * 100) // slots_hoy if slots_hoy else 0
     seg = va.segmentado([(f"?d=7&m={iso}", "7 días", ndias == 7), (f"?d=30&m={iso}", "30 días", ndias == 30)], etiqueta="Período del gráfico")
     grafico = _grafico(serie, etq, sim, f"Cobrado por día, últimos {ndias} días", hoy_idx=len(serie) - 1, cada=1 if ndias == 7 else 5)
@@ -1123,7 +1143,8 @@ def pagina_ocupacion(request: Request, p: str = "d90", m: str = "", cancha: str 
     noshows = len(en) - len(activas)
     horas = set()
     for c in canchas:
-        horas.update(_slots(c))
+        for ds in range(1, 8):
+            horas.update(_slots_dia_semana(c, ds))
     horas.update(r["hora_inicio"] for r in activas if r["hora_inicio"])
     horas_l = sorted(horas)
     celda: dict[tuple[int, str], int] = {}
@@ -1140,17 +1161,17 @@ def pagina_ocupacion(request: Request, p: str = "d90", m: str = "", cancha: str 
     mx = max(celda.values(), default=0)
     hora_pico = max(por_hora.items(), key=lambda kv: kv[1])[0] if por_hora else ""
     dia_pico = max(range(7), key=lambda i: por_dia[i]) if any(por_dia) else -1
-    cap = sum(len(_slots(c)) for c in canchas) * dias
+    cap = _turnos_ofrecidos(canchas, desde, dias)
     ocup = round(len(activas) * 100 / cap) if cap else 0
     ns_pct = round(noshows * 100 / len(en)) if en else 0
-    ing: dict[str, int] = {}
+    ing: dict[str, float] = {}
     for r in activas:
         if r["pagado"]:
-            ing[r["cancha_id"]] = ing.get(r["cancha_id"], 0) + r["precio"]
+            ing[r["cancha_id"]] = ing.get(r["cancha_id"], 0) + total_con_extras(r)
     mes, pasado = hoy.isoformat()[:7], (hoy.replace(day=1) - timedelta(days=1)).isoformat()[:7]
     # Mes vs mes (independiente del período): se consultan sus fechas aunque "todo" no alcance.
-    ing_mes = sum(r["precio"] for r in mias if r["fecha"].startswith(mes) and r["pagado"] and not es_noshow(r))
-    ing_pas = sum(r["precio"] for r in mias if r["fecha"].startswith(pasado) and r["pagado"] and not es_noshow(r))
+    ing_mes = sum(total_con_extras(r) for r in mias if r["fecha"].startswith(mes) and r["pagado"] and not es_noshow(r))
+    ing_pas = sum(total_con_extras(r) for r in mias if r["fecha"].startswith(pasado) and r["pagado"] and not es_noshow(r))
     var = "" if ing_pas <= 0 else f"{'▲' if ing_mes >= ing_pas else '▼'} {abs(round((ing_mes - ing_pas) * 100 / ing_pas))} % vs mes pasado"
     # Mapa de calor como el diseño: filas = días (L..D), columnas = horas.
     n_h = len(horas_l)
@@ -1232,6 +1253,7 @@ def pagina_cancelaciones(request: Request) -> HTMLResponse:
         return resp
     email = ses["email"].lower()
     hoy = _hoy_de(canchas).date()
+    por_id = {c["id"]: c for c in canchas}
     items = []
     for c in cancelaciones_de(email):
         local, cn = str(c.get("local") or "").strip(), str(c.get("cancha_nombre") or "").strip()
@@ -1243,16 +1265,15 @@ def pagina_cancelaciones(request: Request) -> HTMLResponse:
             est, favor = f"Seña {mon} {sena:.0f} a tu favor · resto ya no se debe", True
         else:
             est, favor = "Sin pago de por medio · nadie debe nada", False
-        items.append({"cuando": c.get("cancelada_en") or "", "jugador": c.get("jugador") or "",
+        items.append({"cuando": c.get("cancelada_en") or "", "cancha": por_id.get(c.get("cancha_id")), "jugador": c.get("jugador") or "",
                       "lugar": f"{local} · {cn}" if local and local != cn else (cn or local),
                       "fecha": c.get("fecha") or "", "hora": f"{c.get('hora_inicio') or ''}–{c.get('hora_fin') or ''}",
                       "monto": f"{mon} {float(c.get('precio') or 0):.0f}", "estado": est, "favor": favor, "quien": ""})
-    ids = {c["id"] for c in canchas}
     for w in stores.cancelaciones_web:
-        if (w.get("dueno") or "").lower() != email and w.get("cancha_id") not in ids:
+        if (w.get("dueno") or "").lower() != email and w.get("cancha_id") not in por_id:
             continue
         local, cn = str(w.get("club") or "").strip(), str(w.get("cancha") or "").strip()
-        items.append({"cuando": w.get("creado_en") or "", "jugador": w.get("usuario") or "", "fecha": w.get("fecha") or "",
+        items.append({"cuando": w.get("creado_en") or "", "cancha": por_id.get(w.get("cancha_id")), "jugador": w.get("usuario") or "", "fecha": w.get("fecha") or "",
                       "lugar": f"{local} · {cn}" if local and local != cn else (cn or local),
                       "hora": f"{w.get('hora_inicio') or ''}–{w.get('hora_fin') or ''}",
                       "monto": f"{w.get('moneda') or 'S/'} {float(w.get('monto') or 0) / 100.0:.2f}",
@@ -1260,15 +1281,16 @@ def pagina_cancelaciones(request: Request) -> HTMLResponse:
                       "favor": bool(w.get("pagado")), "quien": "Cancelaste tú" if w.get("cancela_anfitrion") else "Canceló el jugador"})
     items.sort(key=lambda x: str(x["cuando"]), reverse=True)
 
-    def cuando(iso: str) -> str:
+    def cuando(iso: str, cancha: dict | None) -> str:
+        """Fecha y hora en el país de la cancha (Bolivia va una hora adelante)."""
         try:
             d = datetime.fromisoformat(str(iso).replace("Z", "+00:00"))
         except ValueError:
             return ""
         if d.tzinfo:
-            d = d.astimezone(timezone(timedelta(hours=-5)))
+            d = d.astimezone(horarios.ahora_local(_pais_de(cancha or canchas[0])).tzinfo)
         return f"{_fecha_bonita(d.date().isoformat(), hoy)} · {d.strftime('%H:%M')}"
-    filas = [[f"<b>{e(x['jugador'] or 'Jugador')}</b><small>Cancelada {e(cuando(x['cuando']))}</small>",
+    filas = [[f"<b>{e(x['jugador'] or 'Jugador')}</b><small>Cancelada {e(cuando(x['cuando'], x['cancha']))}</small>",
               f"{e(x['lugar'])}<small>{e(horarios.fecha_larga(x['fecha']))} · {e(x['hora'])}{(' · ' + e(x['quien'])) if x['quien'] else ''}</small>",
               f"<b>{e(x['monto'])}</b>", va.pill(x["estado"], "ok" if x["favor"] else "gris")] for x in items]
     n_favor = sum(1 for x in items if x["favor"])
@@ -1313,7 +1335,7 @@ def caja_dia(filas: list[dict], iso: str, canchas: list[dict]) -> dict:
             por_cobrar += t - s
             if s > 0:
                 medios["sena"] = medios.get("sena", 0) + s
-    slots = sum(len(_slots(c)) for c in canchas)
+    slots = _turnos_ofrecidos(canchas, date.fromisoformat(iso), 1)
     return {"cobrado": cobrado, "por_cobrar": por_cobrar, "reservas": len(lst), "ocupacion": (len(lst) * 100) // slots if slots else 0,
             "lista": lst, "medios": medios}
 
@@ -1560,85 +1582,102 @@ def _moda(vals) -> str:
     return max(cnt.items(), key=lambda kv: kv[1])[0] if cnt else ""
 
 
-def _wa(tel: str) -> str:
-    return "".join(ch for ch in tel if ch.isdigit())
+CLIENTES_POR_PAGINA = 40
+
+
+def _msj_deuda(nombre: str, monto: str) -> str:
+    return f"Hola {nombre}, te recordamos tu saldo pendiente de {monto} por tu reserva. ¡Gracias!"
+
+
+def _clientes_de_dueno(canchas: list[dict], hoy: date) -> list[dict]:
+    """TODOS los clientes de esas canchas (historial completo + próximos 6 meses)."""
+    return clientes_de(reservas_dueno([c["id"] for c in canchas], "2020-01-01", (hoy + timedelta(days=180)).isoformat()), hoy)
+
+
+def _qs_clientes(m: str, seg: str, orden: str, q: str = "", pag: int = 1) -> str:
+    """Enlace a la misma vista cambiando solo lo necesario (conserva la búsqueda)."""
+    return (f"?seg={seg}&orden={orden}&m={m}" + (f"&q={quote(q)}" if q else "") + (f"&pag={pag}" if pag > 1 else ""))
 
 
 @router.get("/anfitrion/clientes", response_class=HTMLResponse)
-def pagina_clientes(request: Request, seg: str = "todos", orden: str = "gasto", m: str = "") -> HTMLResponse:
+def pagina_clientes(request: Request, seg: str = "todos", orden: str = "gasto", m: str = "", q: str = "", pag: int = 1) -> HTMLResponse:
+    """Base de clientes. Las cifras, los segmentos y la búsqueda se calculan
+    sobre TODOS los clientes; al navegador solo viaja la página que se ve (la
+    ficha se pide al abrirla: `/anfitrion/clientes/ficha`)."""
     from web.jugador_liga import avatar, perfiles
     ses, canchas, resp = _contexto(request, "/anfitrion/clientes")
     if resp is not None:
         return resp
     canchas, iso_mon, sim, chips_m = _por_moneda(canchas, m)
     hoy = _hoy_de(canchas).date()
-    por_id = {c["id"]: c for c in canchas}
-    filas = reservas_dueno(list(por_id), "2020-01-01", (hoy + timedelta(days=180)).isoformat())
-    todos = clientes_de(filas, hoy)
-    fotos = perfiles([c["email"] for c in todos if c["email"]])
-    notas = _negocio(ses["email"])["notas"]
+    pais = _pais_de(canchas[0])
+    todos = _clientes_de_dueno(canchas, hoy)
     seg = seg if seg in dict(SEGMENTOS) else "todos"
     orden = orden if orden in ("frecuentes", "gasto", "recientes") else "gasto"
-    lista = [c for c in todos if seg == "todos" or seg in c["segmentos"]]
+    q = " ".join(q.split())[:80]
+    ql = q.lower()
+    lista = [c for c in todos if (seg == "todos" or seg in c["segmentos"])
+             and (not ql or ql in f"{c['visible']} {c['email']} {c['telefono']}".lower())]
     if orden == "gasto":
         lista.sort(key=lambda c: (-c["gastado"], -c["reservas"]))
     elif orden == "recientes":
         lista.sort(key=lambda c: c["ultima"], reverse=True)
     else:
         lista.sort(key=lambda c: (-c["reservas"], -c["gastado"]))
+    paginas = max(1, -(-len(lista) // CLIENTES_POR_PAGINA))
+    pag = min(max(1, pag), paginas)
+    ini = (pag - 1) * CLIENTES_POR_PAGINA
+    visibles = lista[ini:ini + CLIENTES_POR_PAGINA]
+    fotos = perfiles([c["email"] for c in visibles if c["email"]])
     recurrentes = sum(1 for c in todos if "recurrente" in c["segmentos"])
     nuevos = sum(1 for c in todos if "nuevo" in c["segmentos"])
     deudores = [c for c in todos if c["por_cobrar"] > 0]
     te_deben = sum(c["por_cobrar"] for c in deudores)
     chips_seg = "".join(
-        f"<a class='vn-chip{' sel' if k == seg else ''}' href='?seg={k}&orden={orden}&m={iso_mon}'" + (" aria-current='page'" if k == seg else "")
+        f"<a class='vn-chip{' sel' if k == seg else ''}' href='{e(_qs_clientes(iso_mon, k, orden, q))}'" + (" aria-current='page'" if k == seg else "")
         + f">{e(t)} · {len(todos) if k == 'todos' else sum(1 for c in todos if k in c['segmentos'])}</a>" for k, t in SEGMENTOS)
 
     def th(k: str, t: str) -> str:
         sel = k == orden
         return (f"<th scope='col'{' aria-sort=' + chr(39) + 'descending' + chr(39) if sel else ''}><a class='vn-orden{' sel' if sel else ''}' "
-                f"href='?seg={seg}&orden={k}&m={iso_mon}'>{e(t)}{' ↓' if sel else ''}</a></th>")
-    filas_html, fichas = "", {}
-    for i, c in enumerate(lista):
+                f"href='{e(_qs_clientes(iso_mon, seg, k, q))}'>{e(t)}{' ↓' if sel else ''}</a></th>")
+    filas_html = ""
+    for c in visibles:
         p = fotos.get(c["email"]) or {}
         nom = c["visible"]
         contacto = c["email"] or c["telefono"] or "Cliente de mostrador"
         badge = va.pill({"vip": "VIP", "nuevo": "Nuevo", "riesgo": "En riesgo"}.get(c["badge"], ""), {"moroso": "warn", "riesgo": "bad", "vip": "azul", "nuevo": "ok"}.get(c["badge"], "gris"),
                         "estrella" if c["badge"] == "vip" else "") if c["badge"] and c["badge"] != "moroso" else ""
         ult = _fecha_bonita(c["ultima"], hoy) if c["ultima"] else "Sin fecha"
-        wa = _wa(c["telefono"])
+        wa = _wa_de(c["telefono"], pais)
+        acc = f"<button type='button' class='vn-acc' data-cli='{e(c['clave'])}' aria-label='Ver la ficha de {e(nom)}'>Ver</button>"
         if c["por_cobrar"] > 0:
-            deuda = va.pill(f"Debe {_m(c['por_cobrar'], sim)}", "warn")
-            msg = f"Hola {nom}, te recordamos tu saldo pendiente de {_m(c['por_cobrar'], sim)} por tu reserva. ¡Gracias!"
-            acc = ((f"<a class='vn-acc' target='_blank' rel='noopener' href='{e(ui.enlace_whatsapp(msg, wa))}'>{_svg('chat', 16)}Recordar pago</a>" if wa else "")
-                   + f"<button type='button' class='vn-acc' data-cli='{i}'>Ver</button>")
+            monto = _m(c["por_cobrar"], sim)
+            deuda = va.pill(f"Debe {monto}", "warn")
+            if wa:
+                acc = (f"<a class='vn-acc' target='_blank' rel='noopener' href='{e(ui.enlace_whatsapp(_msj_deuda(nom, monto), wa))}'>"
+                       f"{_svg('chat', 16)}Recordar pago</a>") + acc
         else:
             deuda = "<span class='vn-al-dia'>Al día</span>"
-            acc = f"<button type='button' class='vn-acc' data-cli='{i}'>Ver</button>"
-        filas_html += (f"<tr data-q='{e((nom + ' ' + c['email'] + ' ' + c['telefono']).lower())}'>"
-                       f"<td data-et='Cliente'><div class='vn-cli'>{avatar(nom, p.get('foto_url') or '', 'vn-av')}<div><b>{e(nom)}</b>{badge}"
+        filas_html += (f"<tr><td data-et='Cliente'><div class='vn-cli'>{avatar(nom, p.get('foto_url') or '', 'vn-av')}<div><b>{e(nom)}</b>{badge}"
                        f"<small>{e(contacto)}{(' · ' + e(c['nivel'])) if c['nivel'] else ''}</small></div></div></td>"
                        f"<td data-et='Reservas'><b>{c['reservas']}</b></td><td data-et='Gastado'><b>{e(_m(c['gastado'], sim, 0))}</b></td>"
                        f"<td data-et='Última vez'>{e(ult)}</td><td data-et='Deuda'>{deuda}</td>"
                        f"<td data-et='Acciones' class='vn-td-acc'>{acc}</td></tr>")
-        suyas = sorted(c["filas"], key=lambda r: r["fecha"], reverse=True)
-        pagadas = [r for r in suyas if r["pagado"]]
-        ticket = sum(total_con_extras(r) for r in pagadas) / len(pagadas) if pagadas else 0
-        fichas[i] = {
-            "nombre": nom, "contacto": contacto, "foto": p.get("foto_url") or "", "clave": c["clave"], "nota": notas.get(c["clave"], ""),
-            "wa": wa, "debe": round(c["por_cobrar"], 2), "moneda": sim,
-            "datos": [["Ticket promedio", _m(ticket, sim)], ["Cancha favorita", _moda((por_id.get(r["cancha_id"]) or {}).get("nombre", "") for r in suyas) or "Sin datos"],
-                      ["Horario favorito", _moda(r["hora_inicio"] for r in suyas) or "Sin datos"],
-                      ["Paga con", MEDIOS_LABEL.get(_moda(r["medio_pago"] for r in suyas), "Sin datos")],
-                      ["No-show", f"{round(c['noshows'] * 100 / c['reservas']) if c['reservas'] else 0}%"], ["Reservas", str(c["reservas"])]],
-            "historial": [[_fecha_bonita(r["fecha"], hoy), r["hora_inicio"], (por_id.get(r["cancha_id"]) or {}).get("nombre", ""),
-                           _estado_txt(r), _m(total_con_extras(r), sim)] for r in suyas[:30]]}
     if lista:
         tabla = ("<div class='va-tabla-w'><table class='va-tabla vn-clientes'><thead><tr><th scope='col'>Cliente</th>"
                  + th("frecuentes", "Reservas") + th("gasto", "Gastado") + th("recientes", "Última vez")
                  + "<th scope='col'>Deuda</th><th scope='col' class='vn-th-acc'>Acciones</th></tr></thead>"
-                 f"<tbody id='listaCli'>{filas_html}</tbody></table></div>"
-                 "<div id='cliVacio' hidden>" + va.vacio("lupa", "Ningún cliente coincide con tu búsqueda") + "</div>")
+                 f"<tbody id='listaCli'>{filas_html}</tbody></table></div>")
+        if paginas > 1:
+            def paso(n: int, txt: str, ok: bool) -> str:
+                return (f"<a class='btn sec' href='{e(_qs_clientes(iso_mon, seg, orden, q, n))}'>{txt}</a>" if ok
+                        else f"<span class='btn sec' aria-disabled='true'>{txt}</span>")
+            tabla += (f"<nav class='vn-pag' aria-label='Páginas de clientes'>{paso(pag - 1, 'Anterior', pag > 1)}"
+                      f"<span>{ini + 1}–{ini + len(visibles)} de {len(lista)}</span>{paso(pag + 1, 'Siguiente', pag < paginas)}</nav>")
+    elif q:
+        tabla = va.vacio("lupa", "Ningún cliente coincide con tu búsqueda", "Revisa el nombre, el correo o el celular.",
+                         f"<a class='btn sec' href='{e(_qs_clientes(iso_mon, seg, orden))}'>Quitar búsqueda</a>")
     else:
         tabla = va.vacio("comparar", "Aún no tienes clientes" if not todos else "Nadie en este segmento por ahora",
                          "Aparecen cuando alguien reserva en tus canchas." if not todos else "")
@@ -1649,11 +1688,47 @@ def pagina_clientes(request: Request, seg: str = "todos", orden: str = "gasto", 
                    _cifra("usuario", "Nuevos este mes", str(nuevos)),
                    _cifra("alerta", "Te deben", e(_m(te_deben, sim, 0)), sub=f"{len(deudores)} deudor{'es' if len(deudores) != 1 else ''}",
                           tono="warn" if te_deben else "")])
-        + "<div class='vn-filtros'><label class='vn-buscar'><span class='vh'>Buscar cliente</span>" + _svg("lupa", 18)
-        + "<input type='search' id='qCli' placeholder='Buscar por nombre o correo…' aria-label='Buscar cliente'></label>"
-        f"<nav class='vn-chips' aria-label='Segmentos'>{chips_seg}</nav></div>"
-        + va.panel(tabla, clase="vn-cli-p"))
-    return _render("Clientes", cuerpo, ses, js=f"window.__cli={ui.json_js(fichas, ensure_ascii=False)};{JS_CLIENTES}")
+        + f"<div class='vn-filtros'><form method='get' class='vn-buscar' id='fCli' role='search'><input type='hidden' name='seg' value='{seg}'>"
+        f"<input type='hidden' name='orden' value='{orden}'><input type='hidden' name='m' value='{iso_mon}'>" + _svg("lupa", 18)
+        + f"<input type='search' id='qCli' name='q' value='{e(q)}' maxlength='80' placeholder='Buscar por nombre, correo o celular…' aria-label='Buscar cliente'></form>"
+        f"<nav class='vn-chips' id='cliSeg' aria-label='Segmentos'>{chips_seg}</nav></div>"
+        + va.panel(f"<div id='cliRes' aria-live='polite'>{tabla}</div>", clase="vn-cli-p"))
+    return _render("Clientes", cuerpo, ses, js=f"window.__cliM={ui.json_js(iso_mon)};{JS_CLIENTES}")
+
+
+@router.post("/anfitrion/clientes/ficha")
+def ficha_cliente(request: Request, body: dict = Body(default_factory=dict)) -> JSONResponse:
+    """Ficha de UN cliente (perfil de consumo, historial y notas), a pedido."""
+    from web.jugador_liga import perfiles
+    ses = sesion.de_request(request)
+    if not ses:
+        return _err("sesion_requerida", 401)
+    canchas = datos.canchas_de_dueno(ses["email"])
+    if not canchas:
+        return _err("sin_canchas", 403)
+    canchas, _iso, sim, _chips = _por_moneda(canchas, str(body.get("m") or ""))
+    hoy = _hoy_de(canchas).date()
+    clave = str(body.get("clave") or "")
+    c = next((x for x in _clientes_de_dueno(canchas, hoy) if x["clave"] == clave), None)
+    if c is None:
+        return _err("No encontramos a ese cliente entre tus reservas.", 404)
+    por_id = {x["id"]: x for x in canchas}
+    suyas = sorted(c["filas"], key=lambda r: r["fecha"], reverse=True)
+    pagadas = [r for r in suyas if r["pagado"]]
+    ticket = sum(total_con_extras(r) for r in pagadas) / len(pagadas) if pagadas else 0
+    nom, wa, debe = c["visible"], _wa_de(c["telefono"], _pais_de(canchas[0])), c["por_cobrar"]
+    foto = ((perfiles([c["email"]]) if c["email"] else {}).get(c["email"]) or {}).get("foto_url") or ""
+    return _json_ok(ficha={
+        "nombre": nom, "contacto": c["email"] or c["telefono"] or "Cliente de mostrador", "foto": foto, "clave": c["clave"],
+        "nota": _negocio(ses["email"])["notas"].get(c["clave"], ""), "wa": f"https://wa.me/{wa}" if wa else "",
+        "wa_cobro": ui.enlace_whatsapp(_msj_deuda(nom, _m(debe, sim)), wa) if wa and debe > 0 else "",
+        "debe": _m(debe, sim) if debe > 0 else "",
+        "datos": [["Ticket promedio", _m(ticket, sim)], ["Cancha favorita", _moda((por_id.get(r["cancha_id"]) or {}).get("nombre", "") for r in suyas) or "Sin datos"],
+                  ["Horario favorito", _moda(r["hora_inicio"] for r in suyas) or "Sin datos"],
+                  ["Paga con", MEDIOS_LABEL.get(_moda(r["medio_pago"] for r in suyas), "Sin datos")],
+                  ["No-show", f"{round(c['noshows'] * 100 / c['reservas']) if c['reservas'] else 0}%"], ["Reservas", str(c["reservas"])]],
+        "historial": [[_fecha_bonita(r["fecha"], hoy), r["hora_inicio"], (por_id.get(r["cancha_id"]) or {}).get("nombre", ""),
+                       _estado_txt(r), _m(total_con_extras(r), sim)] for r in suyas[:30]]})
 
 
 @router.post("/anfitrion/clientes/nota")
@@ -1716,8 +1791,14 @@ def pagina_bonos(request: Request, local: str = "") -> HTMLResponse:
                  f"<button type='button' class='vn-bbtn' data-acc='activo' data-v='{0 if b['activo'] else 1}'>{_svg('pausa' if b['activo'] else 'play', 15)}"
                  f"{'Pausar' if b['activo'] else 'Reanudar'}</button>"
                  f"<button type='button' class='vn-bbtn rojo' data-acc='eliminar'>{_svg('basura', 15)}Retirar</button></div></article>")
-    tarj += (f"<button type='button' class='vn-bono-nuevo' id='nuevoBono'><span>{_svg('mas', 24, 2.6)}</span><b>Nuevo bono</b>"
-             "<small>Ej.: pack de 10 horas</small></button>")
+    if bonos:
+        tarj += (f"<button type='button' class='vn-bono-nuevo' id='nuevoBono'><span>{_svg('mas', 24, 2.6)}</span><b>Nuevo bono</b>"
+                 "<small>Ej.: pack de 10 horas</small></button>")
+        lista_b = f"<div class='vn-bonos'>{tarj}</div>"
+    else:
+        lista_b = va.panel(va.vacio("bono", "Aún no vendes bonos en este local",
+                                    "Crea tu primer pack de horas: cobras por adelantado y tus clientes vuelven.",
+                                    "<button type='button' class='btn' id='nuevoBono'>Crear mi primer bono</button>"))
     total = sum(v["precio"] for v in vend)
     hv, hu = sum(v["horas_total"] for v in vend), sum(v["horas_usadas"] for v in vend)
     vendidos = [[f"<b>{e(v['comprador_nombre'] or v['comprador'].split('@')[0] or 'Jugador')}</b>",
@@ -1729,7 +1810,7 @@ def pagina_bonos(request: Request, local: str = "") -> HTMLResponse:
         + va.pasos([("etiqueta", "1. Creas el pack", "Horas y precio total"),
                     ("billete", "2. El jugador paga adelantado", "En línea, desde la app o la web"),
                     ("bono", "3. Descuenta 1 h por reserva", "Solo en este local")])
-        + f"<h2 class='vh'>Bonos · {e(club)}</h2><div class='vn-bonos'>{tarj}</div>"
+        + f"<h2 class='vh'>Bonos · {e(club)}</h2>{lista_b}"
         + (va.panel(va.kpis([_cifra("billete", "Vendido", e(_m(total, sim))), _cifra("reloj", "Horas usadas", f"{hu} / {hv}")])
                     + va.tabla(["Jugador", "Pagó", "Saldo", "Horas"], vendidos), "Bonos vendidos",
                     "Esta plata ya entró a tu billetera (\"por recibir\") al venderse. Cuando el jugador reserva con su bono, NO vuelve a "
@@ -2076,27 +2157,6 @@ def turnos_para_lote(turnos: list[dict], accion: str, ocupados: set | None = Non
     return out
 
 
-def _bloquear_lote(cancha_id: str, pares: list[tuple[str, str]], bloquear: bool) -> bool:
-    """Bloquea / desbloquea VARIOS turnos en UNA sentencia (misma tabla y clave
-    que `datos.bloquear`: PK (cancha_id, fecha, hora))."""
-    if not pg.habilitado or not cancha_id or not pares:
-        return False
-    fechas, horas = [f for f, _h in pares], [h for _f, h in pares]
-    try:
-        with pg.conexion() as conn, conn.cursor() as cur:
-            if bloquear:
-                cur.execute("INSERT INTO pichangol_bloqueos (cancha_id, fecha, hora) SELECT %s, f, h FROM unnest(%s::text[], %s::text[]) AS t(f, h) "
-                            "ON CONFLICT DO NOTHING", (cancha_id, fechas, horas))
-            else:
-                cur.execute("DELETE FROM pichangol_bloqueos b USING unnest(%s::text[], %s::text[]) AS t(f, h) "
-                            "WHERE b.cancha_id = %s AND b.fecha = t.f AND b.hora = t.h", (fechas, horas, cancha_id))
-            conn.commit()
-            return True
-    except Exception as ex:  # noqa: BLE001
-        print(f"[bloqueo-web] lote falló {cancha_id} ({len(pares)}): {ex}", flush=True)
-        return False
-
-
 @router.get("/anfitrion/disponibilidad", response_class=HTMLResponse)
 def pagina_disponibilidad(request: Request, cancha: str = "", fecha: str = "") -> HTMLResponse:
     ses, canchas, resp = _contexto(request, "/anfitrion/disponibilidad")
@@ -2325,7 +2385,8 @@ def pagina_cobros(request: Request, academia: str = "") -> HTMLResponse:
                               "del Plan Academia.", acciones=sel) + por_confirmar + apw.paywall(a))
         return _render("Cobros de academia", cuerpo, ses)
     sim = _moneda(a)
-    hoy = date.today().isoformat()
+    pais = _plan.pais_de(a)
+    hoy = horarios.ahora_local(pais).date().isoformat()
     mats = datos.matriculas_de_academias([a["id"]])
     recordados = _negocio(ses["email"])["recordados"]
     por_cobrar, vencido, cobrado, morosos = _morosos(mats, hoy)
@@ -2333,13 +2394,13 @@ def pagina_cobros(request: Request, academia: str = "") -> HTMLResponse:
     n_venc = sum(1 for t in morosos if t[2])
     fichas, filas = {}, ""
     for m, deuda, venc, pend in morosos:
-        tel = _tel_alumno(m)
+        wa = _wa_de(_tel_alumno(m), pais)
         app = bool((m.get("email") or "").strip())
         d = _dias_recordado(recordados, m["id"])
-        fichas[m["id"]] = {"nombre": m.get("nombre") or "Alumno", "app": app, "wa": ui.enlace_whatsapp(_msj_cobro(m, deuda, sim, False), _wa(tel)) if _wa(tel) else "",
+        fichas[m["id"]] = {"nombre": m.get("nombre") or "Alumno", "app": app, "wa": ui.enlace_whatsapp(_msj_cobro(m, deuda, sim, False), wa) if wa else "",
                            "cuotas": [{"id": c.get("id"), "concepto": c.get("concepto") or "Cuota", "monto": float(c.get("monto") or 0),
                                        "vence": str(c.get("vencimiento") or "")[:10], "auto": bool(c.get("autoDebito"))} for c in pend]}
-        canal = (va.pill("Tiene la app", "azul", "celular") if app else (va.pill("WhatsApp", "ok", "whatsapp") if _wa(tel) else va.pill("Sin contacto", "gris")))
+        canal = (va.pill("Tiene la app", "azul", "celular") if app else (va.pill("WhatsApp", "ok", "whatsapp") if wa else va.pill("Sin contacto", "gris")))
         rec = f"<small>Recordado hace {d} día{'s' if d != 1 else ''}</small>" if d is not None else ""
         filas += (f"<tr data-al='{e(m['id'])}'><td data-et='Alumno'><div class='vn-cli'>{avatar(m.get('nombre') or '?', m.get('fotoUrl') or '', 'vn-av')}"
                   f"<div><b>{e(m.get('nombre') or 'Alumno')}</b>"
@@ -2396,7 +2457,7 @@ def recordar_cobro(request: Request, body: dict = Body(default_factory=dict)) ->
     a, m, sim = _mat_de(ses["email"], str(body.get("academia_id") or ""), str(body.get("alumno_id") or ""))
     if a is None or m is None:
         return _err("Ese alumno no es de tu academia.", 404)
-    deuda, _v, _p = _deuda(m, date.today().isoformat())
+    deuda, _v, _p = _deuda(m, horarios.ahora_local(_plan.pais_de(a)).date().isoformat())
     if deuda <= 0:
         return _err("Este alumno ya está al día.", 409)
     canal = "whatsapp"
@@ -2451,14 +2512,14 @@ def recordar_todos(request: Request, body: dict = Body(default_factory=dict)) ->
     sim = _moneda(a)
     with _LOCK:
         recordados = dict(_negocio(ses["email"])["recordados"])
-    _p, _v, _c, morosos = _morosos(datos.matriculas_de_academias([a["id"]]), date.today().isoformat())
+    _p, _v, _c, morosos = _morosos(datos.matriculas_de_academias([a["id"]]), horarios.ahora_local(_plan.pais_de(a)).date().isoformat())
     pend = _por_recordar(morosos, recordados)
     por_app = [(m, deuda) for m, deuda, _venc, _pd in pend if (m.get("email") or "").strip()]
     wa, sin = [], []
     for m, deuda, _venc, _pd in pend:
         if (m.get("email") or "").strip():
             continue
-        tel = _wa(_tel_alumno(m))
+        tel = _wa_de(_tel_alumno(m), _plan.pais_de(a))
         if tel:
             wa.append({"id": m["id"], "nombre": m.get("nombre") or "Alumno", "wa": ui.enlace_whatsapp(_msj_cobro(m, deuda, sim, False), tel)})
         else:
@@ -2486,7 +2547,7 @@ def cobrar_cuota(request: Request, body: dict = Body(default_factory=dict)) -> J
     a, m, sim = _mat_de(ses["email"], str(body.get("academia_id") or ""), str(body.get("alumno_id") or ""))
     if a is None or m is None:
         return _err("Ese alumno no es de tu academia.", 404)
-    c = marcar_cuota_cobrada(a["id"], m["id"], str(body.get("cuota_id") or ""))
+    c = marcar_cuota_cobrada(a["id"], m["id"], str(body.get("cuota_id") or ""), pais=_plan.pais_de(a))
     if c is None:
         return _err("Esa cuota ya estaba pagada o no existe.", 409)
     if (m.get("email") or "").strip():
@@ -2670,7 +2731,7 @@ def agregar_cuota(request: Request, body: dict = Body(default_factory=dict)) -> 
             monto = 0.0
         if not 0 < monto <= 100000:
             return _err("Escribe un monto válido.")
-    ahora = datetime.now()
+    ahora = _ahora_sin_zona(_plan.pais_de(a))
     nuevas = agregar_cuotas_db(email, a["id"], str(body.get("alumno_id") or ""),
                                lambda data: cuotas_nuevas(a, data, tipo, plan, meses, monto, ahora))
     if nuevas is None:
@@ -2750,20 +2811,29 @@ document.addEventListener('click',async function(ev){var b=ev.target.closest('[d
 """
 
 JS_CLIENTES = r"""
-(function(){var q=document.getElementById('qCli');if(q)q.addEventListener('input',function(){var v=q.value.trim().toLowerCase(),n=0;document.querySelectorAll('#listaCli tr').forEach(function(c){var ok=!v||c.dataset.q.indexOf(v)>=0;c.hidden=!ok;if(ok)n++;});var z=document.getElementById('cliVacio');if(z)z.hidden=!!n;});
-document.addEventListener('click',function(ev){var b=ev.target.closest('[data-cli]');if(!b)return;var c=window.__cli[b.dataset.cli];if(!c)return;
+(function(){
+  // Búsqueda en el servidor (cubre a TODOS los clientes, no solo la página visible).
+  var q=document.getElementById('qCli'),f=document.getElementById('fCli'),t=null,turno=0;
+  function buscar(){var u='?'+new URLSearchParams(new FormData(f)).toString(),mio=++turno,res=document.getElementById('cliRes');res.setAttribute('aria-busy','true');
+    fetch(location.pathname+u,{headers:{'Accept':'text/html'}}).then(function(r){if(!r.ok)throw 0;return r.text();}).then(function(h){if(mio!==turno)return;
+      var d=new DOMParser().parseFromString(h,'text/html');['cliRes','cliSeg'].forEach(function(id){var n=d.getElementById(id),v=document.getElementById(id);if(!n||!v)throw 0;v.innerHTML=n.innerHTML;});
+      res.removeAttribute('aria-busy');history.replaceState(null,'',u);}).catch(function(){if(mio===turno)location.href=location.pathname+u;});}
+  if(q&&f)q.addEventListener('input',function(){clearTimeout(t);t=setTimeout(buscar,300);});
+document.addEventListener('click',async function(ev){var b=ev.target.closest('[data-cli]');if(!b)return;
+  pcgCargando('Abriendo la ficha…',{demora:300});var r=await ngPost('/anfitrion/clientes/ficha',{clave:b.dataset.cli,m:window.__cliM});pcgCargando(false);
+  if(!r)return;if(!r.ok){pcgAvisar({titulo:'No se pudo abrir la ficha',mensaje:r.error||'Reintenta.',icono:'alerta'});return;}var c=r.ficha;
   var av=c.foto?'<img class="ng-av" src="'+ngEsc(c.foto)+'" alt="" referrerpolicy="no-referrer">':'<span class="ng-av">'+ngEsc((c.nombre||'?').charAt(0).toUpperCase())+'</span>';
   var h='<div class="ng-ficha"><div class="fh">'+av+'<div><b>'+ngEsc(c.nombre)+'</b><small>'+ngEsc(c.contacto)+'</small></div></div><div class="dts">';
   c.datos.forEach(function(d){h+='<div><small>'+ngEsc(d[0])+'</small><b>'+ngEsc(d[1])+'</b></div>';});h+='</div><div class="acc">';
-  if(c.wa){h+='<a class="btn sec mini-b" target="_blank" rel="noopener" href="https://wa.me/'+c.wa+'">WhatsApp</a>';
-    if(c.debe>0){var msg='Hola '+c.nombre+' 👋 Te recordamos tu saldo pendiente de '+c.moneda+c.debe.toFixed(2)+' por tu reserva. ¡Gracias!';h+='<a class="btn mini-b" target="_blank" rel="noopener" href="https://wa.me/'+c.wa+'?text='+encodeURIComponent(msg)+'">Recordar cobro</a>';}}
+  if(c.wa)h+='<a class="btn sec mini-b" target="_blank" rel="noopener" href="'+ngEsc(c.wa)+'">WhatsApp</a>';
+  if(c.wa_cobro)h+='<a class="btn mini-b" target="_blank" rel="noopener" href="'+ngEsc(c.wa_cobro)+'">Recordar cobro</a>';
   h+='<a class="btn sec mini-b" href="/anfitrion/calendario">Reservar</a></div>';
-  if(c.debe>0)h+='<div class="ng-debe">Te debe '+ngEsc(c.moneda)+' '+c.debe.toFixed(2)+'</div>';
+  if(c.debe)h+='<div class="ng-debe">Te debe '+ngEsc(c.debe)+'</div>';
   h+='<label class="nota-l" for="ngNota">Notas privadas</label><textarea id="ngNota" maxlength="600" placeholder="Solo tú las ves. Ej: prefiere Cancha 2, juega martes, paga efectivo.">'+ngEsc(c.nota)+'</textarea>';
   h+='<div class="hist"><b>Historial de reservas</b>';c.historial.forEach(function(r){h+='<div><span>'+ngEsc(r[0])+' · '+ngEsc(r[1])+' · '+ngEsc(r[2])+'</span><span>'+ngEsc(r[3])+' · '+ngEsc(r[4])+'</span></div>';});
   if(!c.historial.length)h+='<div>Sin reservas registradas.</div>';h+='</div></div>';
-  pcgConfirmar({titulo:'Ficha del cliente',html:h,confirmar:'Guardar nota',cancelar:'Cerrar',icono:'👤'}).then(async function(ok){if(!ok)return;var t=(document.getElementById('ngNota')||{}).value||'';
-    var j=await ngPost('/anfitrion/clientes/nota',{clave:c.clave,texto:t});if(j&&j.ok){c.nota=t.trim();pcgToast('Nota guardada');}else if(j){pcgAvisar({titulo:'No se pudo',mensaje:j.error||'Reintenta.'});}});});})();
+  pcgConfirmar({titulo:'Ficha del cliente',html:h,confirmar:'Guardar nota',cancelar:'Cerrar',icono:'usuario'}).then(async function(ok){if(!ok)return;var t=(document.getElementById('ngNota')||{}).value||'';
+    var j=await ngPost('/anfitrion/clientes/nota',{clave:c.clave,texto:t});if(j&&j.ok)pcgToast('Nota guardada');else if(j)pcgAvisar({titulo:'No se pudo',mensaje:j.error||'Reintenta.'});});});})();
 """
 
 JS_BONOS = r"""

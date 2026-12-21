@@ -112,7 +112,7 @@ def test_logo_por_defecto_es_el_de_canchalibre():
 
 def test_portada_multipais_y_precio_pro_de_la_torre():
     from db.store import stores
-    _css, html, _js = marca.secciones()
+    _css, html = marca.secciones()
     assert "signo S/" not in html and "moneda de tu país" in html
     assert "precios se muestran en Soles (S/)" not in html and "dólares $ en Ecuador" in html
     assert "{{PRO_PRECIO}}" not in html
@@ -128,8 +128,8 @@ def test_portada_multipais_y_precio_pro_de_la_torre():
         else:
             stores.config["pro_precio_soles"] = viejo
     # secciones con las franjas del diseño y los 6 servicios (Culqi pide ≥ 5)
-    for c in ('id="servicio" class="banda-azul"', 'id="como" class="banda-azul"', 'class="banda-gris"',
-              'class="oscura legal-bloque"', 'class="card tienes-cancha"', 'class="legal-grid"'):
+    for c in ('id="servicio" class="franja"', 'id="como" class="franja"', 'id="contacto"',
+              'class="franja legal-bloque"', 'class="card tienes-cancha"', 'class="legal-grid"'):
         assert c in html, c
     assert html.count('class="prod"') == 6
 

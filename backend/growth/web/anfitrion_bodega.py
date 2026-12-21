@@ -166,69 +166,66 @@ def _dueno_json(request: Request) -> tuple[str | None, JSONResponse | None]:
 # ── Página ────────────────────────────────────────────────────────────────────
 
 CSS = r"""
-.bod{max-width:980px;margin:0 auto;padding-bottom:110px}
-.bod-top{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
-.bod-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0 16px}
-.bod-tabs .chip.sel{background:var(--noche);color:#fff;border-color:var(--noche)}
-.bimg{width:46px;height:46px;border-radius:12px;background:#F4F6F8;display:inline-flex;align-items:center;justify-content:center;font-size:24px;overflow:hidden;flex:none}
+.bimg{width:46px;height:46px;border-radius:12px;background:var(--anf-fondo);display:inline-flex;align-items:center;justify-content:center;font-size:24px;overflow:hidden;flex:none}
 .bimg img{width:100%;height:100%;object-fit:cover}
 .bgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(170px,100%),1fr));gap:10px;margin-top:12px}
-.bprod{position:relative;text-align:left;background:#fff;border:1px solid var(--trazo);border-radius:16px;padding:12px;cursor:pointer;font-family:inherit;color:inherit;display:flex;flex-direction:column;gap:6px;min-width:0;box-shadow:0 1px 3px rgba(15,27,45,.04)}
-.bprod:hover{border-color:#C9D3E0}.bprod.en{background:var(--tinte);border-color:var(--esmeralda);border-width:1.6px}
+.bprod{position:relative;text-align:left;background:#fff;border:1px solid var(--anf-borde);border-radius:16px;padding:12px;cursor:pointer;font-family:inherit;color:inherit;display:flex;flex-direction:column;gap:6px;min-width:0;box-shadow:0 1px 3px rgba(27,33,64,.04)}
+.bprod:hover{border-color:var(--borde-fuerte)}.bprod.en{background:var(--azul-tinte);border-color:var(--azul);border-width:1.6px}
 .bprod.agot{opacity:.55;cursor:not-allowed}
 .bprod .nm{font-weight:800;font-size:14px;line-height:1.2;overflow-wrap:anywhere}
-.bprod .pr{font-weight:900;font-size:16px}.bprod .st{font-size:12px;color:var(--tenue);font-weight:700}
-.bprod .st.bajo{color:var(--rojo,#C0392B)}
-.bprod .cant{position:absolute;top:8px;right:8px;background:var(--esmeralda);color:#fff;border-radius:999px;min-width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;font-weight:900;font-size:13px;padding:0 6px}
-.bbusca{width:100%;border:1px solid var(--trazo);border-radius:999px;padding:11px 16px;font:inherit;background:#fff}
+.bprod .pr{font-weight:900;font-size:16px}.bprod .st{font-size:12px;color:var(--anf-tenue);font-weight:700}
+.bprod .st.bajo{color:var(--bad-fg)}
+.bprod .cant{position:absolute;top:8px;right:8px;background:var(--azul);color:#fff;border-radius:999px;min-width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;font-weight:900;font-size:13px;padding:0 6px}
+.bbusca{width:100%;border:1px solid var(--anf-borde);border-radius:999px;padding:11px 16px;font:inherit;background:#fff}
+.bod-est{margin-bottom:12px}
 .bcats{display:flex;gap:8px;overflow-x:auto;padding:10px 0 2px;scrollbar-width:none}.bcats .chip{flex:none}
-.bticket{border:1.4px solid var(--esmeralda);border-radius:16px;padding:14px 16px;background:#fff;margin-top:12px}
-.bticket .ln{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid #F0F2F4}
+.bticket{border:1.4px solid var(--azul);border-radius:16px;padding:14px 16px;background:#fff;margin-top:12px}
+.bticket .ln{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--anf-linea)}
 .bticket .ln:last-of-type{border-bottom:0}
-.bticket .ln b{display:block;font-size:14px;overflow-wrap:anywhere}.bticket .ln small{color:var(--tenue);font-size:12px}
+.bticket .ln b{display:block;font-size:14px;overflow-wrap:anywhere}.bticket .ln small{color:var(--anf-tenue);font-size:12px}
 .bstep{display:inline-flex;align-items:center;gap:4px}
-.bstep button{width:30px;height:30px;border-radius:50%;border:1px solid var(--trazo);background:#fff;font-weight:900;cursor:pointer;font-family:inherit;font-size:15px;line-height:1}
+.bstep button{width:30px;height:30px;border-radius:50%;border:1px solid var(--anf-borde);background:#fff;font-weight:900;cursor:pointer;font-family:inherit;font-size:15px;line-height:1}
 .bstep span{min-width:24px;text-align:center;font-weight:900}
-.btot{display:flex;justify-content:space-between;align-items:center;margin-top:10px;padding-top:10px;border-top:1px solid var(--trazo)}
+.btot{display:flex;justify-content:space-between;align-items:center;margin-top:10px;padding-top:10px;border-top:1px solid var(--anf-borde)}
 .btot b{font-size:22px}
-.bbarra{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--trazo);padding:12px 16px calc(12px + env(safe-area-inset-bottom));z-index:40;display:none}
+.bbarra{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--anf-borde);padding:12px 16px calc(12px + env(safe-area-inset-bottom));z-index:40;display:none}
 .bbarra.on{display:block}.bbarra .btn{width:100%;max-width:560px;margin:0 auto;display:block}
-.bfila{display:flex;gap:12px;align-items:center;background:#fff;border:1px solid var(--trazo);border-radius:16px;padding:12px 14px;margin-bottom:8px;cursor:pointer;min-width:0}
-.bfila .tx{flex:1;min-width:0}.bfila .tx b{display:block;overflow-wrap:anywhere}.bfila .tx small{color:var(--tenue);font-size:12.5px}
-.bfila .stk{text-align:right;flex:none}.bfila .stk b{display:block;font-size:18px;color:var(--esmeralda)}.bfila .stk small{font-size:12px;color:var(--tenue);font-weight:700}
-.bfila .stk.bajo b,.bfila .stk.bajo small{color:var(--rojo,#C0392B)}
+.bfila{display:flex;gap:12px;align-items:center;background:#fff;border:1px solid var(--anf-borde);border-radius:16px;padding:12px 14px;margin-bottom:8px;cursor:pointer;min-width:0}
+.bfila .tx{flex:1;min-width:0}.bfila .tx b{display:block;overflow-wrap:anywhere}.bfila .tx small{color:var(--anf-tenue);font-size:12.5px}
+.bfila .stk{text-align:right;flex:none}.bfila .stk b{display:block;font-size:18px;color:var(--azul)}.bfila .stk small{font-size:12px;color:var(--anf-tenue);font-weight:700}
+.bfila .stk.bajo b,.bfila .stk.bajo small{color:var(--bad-fg)}
 .bfoto{position:relative;cursor:pointer;flex:none;border:0;background:none;padding:0}
-.bfoto .cam{position:absolute;right:-4px;bottom:-4px;width:18px;height:18px;border-radius:50%;background:var(--esmeralda);color:#fff;font-size:12px;display:flex;align-items:center;justify-content:center}
-.bsec{background:#fff;border:1px solid var(--trazo);border-radius:16px;padding:14px 16px;margin-bottom:12px}
+.bfoto .cam{position:absolute;right:-4px;bottom:-4px;width:18px;height:18px;border-radius:50%;background:var(--azul);color:#fff;font-size:12px;display:flex;align-items:center;justify-content:center}
+.bsec{background:#fff;border:1px solid var(--anf-borde);border-radius:16px;padding:14px 16px;margin-bottom:12px}
 .bsw{display:flex;align-items:center;gap:12px;justify-content:space-between}
-.bsw b{display:block}.bsw small{color:var(--tenue);font-size:12.5px}
-.sw{position:relative;width:48px;height:28px;flex:none;border-radius:999px;background:#D5DBE2;border:0;cursor:pointer;transition:background .15s}
+.bsw b{display:block}.bsw small{color:var(--anf-tenue);font-size:12.5px}
+.sw{position:relative;width:48px;height:28px;flex:none;border-radius:999px;background:var(--borde-fuerte);border:0;cursor:pointer;transition:background .15s}
 .sw::after{content:'';position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:left .15s}
-.sw.on{background:var(--esmeralda)}.sw.on::after{left:23px}
-.bped{background:#fff;border:1px solid var(--trazo);border-radius:16px;padding:14px;margin-bottom:10px}
-.bped.pend{border-color:#E8A93B;background:#FFFBF2}
+.sw.on{background:var(--azul)}.sw.on::after{left:23px}
+.bped{background:#fff;border:1px solid var(--anf-borde);border-radius:16px;padding:14px;margin-bottom:10px}
+.bped.pend{border-color:var(--warn-fg);background:var(--warn-bg)}
 .bped .t{display:flex;justify-content:space-between;gap:10px}.bped .t b{overflow-wrap:anywhere}
-.bped .sub2{color:var(--tenue);font-size:12.5px;margin-top:2px}
-.bped .pag{color:var(--esmeralda);font-weight:800;font-size:12.5px;margin-top:6px}
+.bped .sub2{color:var(--anf-tenue);font-size:12.5px;margin-top:2px}
+.bped .pag{color:var(--azul);font-weight:800;font-size:12.5px;margin-top:6px}
 .bped .acc{display:flex;gap:8px;margin-top:10px}.bped .acc .btn{flex:1}
-.bcta{background:var(--tinte);border:1px solid var(--esmeralda);border-radius:16px;padding:14px;margin-bottom:10px}
+.bcta{background:var(--azul-tinte);border:1px solid var(--azul);border-radius:16px;padding:14px;margin-bottom:10px}
 .bcta .t{display:flex;justify-content:space-between;gap:10px}
-.bcerr{display:flex;justify-content:space-between;gap:10px;background:#fff;border:1px solid var(--trazo);border-radius:12px;padding:10px 12px;margin-bottom:6px;font-size:13.5px}
+.bcerr{display:flex;justify-content:space-between;gap:10px;background:#fff;border:1px solid var(--anf-borde);border-radius:12px;padding:10px 12px;margin-bottom:6px;font-size:13.5px}
 .bcerr span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.brep h3{font-size:16px;margin:18px 0 6px}.brep li{margin:4px 0}.brep .bajo{color:var(--rojo,#C0392B)}
+.brep h3{font-size:16px;margin:18px 0 6px}.brep li{margin:4px 0}.brep .bajo{color:var(--bad-fg)}
 .bopc{display:flex;flex-direction:column;gap:8px}
-.bopc button{display:flex;align-items:center;gap:12px;text-align:left;width:100%;border:1px solid var(--trazo);background:#fff;border-radius:14px;padding:12px 14px;cursor:pointer;font:inherit;color:inherit}
-.bopc button:hover{border-color:var(--esmeralda);background:var(--tinte)}
-.bopc .ic{font-size:22px;width:30px;text-align:center;flex:none;display:inline-flex;align-items:center;justify-content:center;color:var(--azul,#3056ED)}.bopc b{display:block}.bopc small{color:var(--tenue);font-size:12px}
-.bopc .av{width:34px;height:34px;border-radius:50%;object-fit:cover;flex:none;background:var(--tinte);color:var(--teal);font-weight:800;display:inline-flex;align-items:center;justify-content:center}
+.bopc button{display:flex;align-items:center;gap:12px;text-align:left;width:100%;border:1px solid var(--anf-borde);background:#fff;border-radius:14px;padding:12px 14px;cursor:pointer;font:inherit;color:inherit}
+.bopc button:hover{border-color:var(--azul);background:var(--azul-tinte)}
+.bopc .ic{font-size:22px;width:30px;text-align:center;flex:none;display:inline-flex;align-items:center;justify-content:center;color:var(--azul)}.bopc b{display:block}.bopc small{color:var(--anf-tenue);font-size:12px}
+.bopc .av{width:34px;height:34px;border-radius:50%;object-fit:cover;flex:none;background:var(--azul-tinte);color:var(--azul-osc);font-weight:800;display:inline-flex;align-items:center;justify-content:center}
 .bform label.l{display:block;font-weight:800;margin:14px 0 6px}
-.bform input[type=text],.bform input[type=number]{width:100%;border:1px solid var(--trazo);border-radius:12px;padding:11px 12px;font:inherit}
+.bform input[type=text],.bform input[type=number]{width:100%;border:1px solid var(--anf-borde);border-radius:12px;padding:11px 12px;font:inherit}
 .bform .bsug{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.bform .bsug .chip{font-size:12px;padding:6px 10px}
 .bform .fila{display:flex;align-items:center;gap:8px;margin-top:10px}.bform .fila span.l{flex:1;font-weight:700}
 .bform .fila input{width:80px!important;text-align:center;font-weight:800}
-.bform .err{color:var(--rojo,#C0392B);font-size:13px;margin-top:8px;min-height:1em}
-.bform .pre{display:flex;align-items:center;border:1px solid var(--trazo);border-radius:12px;overflow:hidden}.bform .pre span{padding:0 10px;font-weight:800;color:var(--tenue)}.bform .pre input{border:0!important;border-radius:0!important}
-.bqr{text-align:center}.bqr img{width:200px;max-width:100%;border-radius:12px;border:1px solid var(--trazo)}
+.bform .err{color:var(--bad-fg);font-size:13px;margin-top:8px;min-height:1em}
+.bform .pre{display:flex;align-items:center;border:1px solid var(--anf-borde);border-radius:12px;overflow:hidden}.bform .pre span{padding:0 10px;font-weight:800;color:var(--anf-tenue)}.bform .pre input{border:0!important;border-radius:0!important}
+.bqr{text-align:center}.bqr img{width:200px;max-width:100%;border-radius:12px;border:1px solid var(--anf-borde)}
 .bticket .ln .sub3{display:flex;align-items:center;gap:12px}
 @media(max-width:560px){.bticket .ln{row-gap:4px}.bticket .ln .sub3{grid-column:1/-1;justify-content:space-between}}
 """
@@ -344,8 +341,15 @@ def _vista_reporte(prods: list[dict], ventas: list[dict], sim: str, iso: str) ->
     return "".join(out) + "</div>"
 
 
-def _vista_pedidos(pedidos: list[dict], cfg: dict) -> str:
-    orden = sorted(pedidos, key=lambda p: (0 if p["estado"] == "pendiente" else 1 if p["estado"] == "confirmado" else 2,
+# Filtro de la pestaña Pedidos: (clave, texto, estados que incluye).
+ESTADOS_PEDIDO = [("", "Todos", None), ("pendientes", "Pendientes", ("pendiente",)), ("confirmados", "Por entregar", ("confirmado",)),
+                  ("entregados", "Entregados", ("entregado",)), ("cerrados", "Rechazados o cancelados", ("rechazado", "cancelado", "expirado"))]
+
+
+def _vista_pedidos(pedidos: list[dict], cfg: dict, filtro: str = "") -> str:
+    por_estado = {k: [p for p in pedidos if est is None or p["estado"] in est] for k, _t, est in ESTADOS_PEDIDO}
+    filtro = filtro if filtro in por_estado else ""
+    orden = sorted(por_estado[filtro], key=lambda p: (0 if p["estado"] == "pendiente" else 1 if p["estado"] == "confirmado" else 2,
                                            -p["creado"].timestamp()))
     zonas = " · ".join(cfg["zonas"])
     out = [("<div class='bsec'><div class='bsw'><div><b>Acepto pedidos a la cancha</b>"
@@ -355,7 +359,13 @@ def _vista_pedidos(pedidos: list[dict], cfg: dict) -> str:
             f"<div style='display:flex;justify-content:space-between;gap:10px;align-items:center;margin-top:10px;flex-wrap:wrap'>"
             f"<small class='sub' style='margin:0'>{_ic('pin', 14)} Zonas: {e(zonas)}</small>"
             "<button type='button' class='btn sec' data-zonas style='padding:8px 14px'>" + _ic('pin') + " Zonas de entrega</button></div></div>")]
-    if not orden:
+    if pedidos:
+        out.append("<nav class='bcats bod-est' aria-label='Estado del pedido'>" + "".join(
+            f"<a class='chip{' sel' if k == filtro else ''}' href='{BASE}?tab=pedidos{('&amp;estado=' + k) if k else ''}'"
+            + (" aria-current='page'" if k == filtro else "") + f">{e(t)} · {len(por_estado[k])}</a>" for k, t, _e in ESTADOS_PEDIDO) + "</nav>")
+    if pedidos and not orden:
+        out.append(va.vacio("campana", "Ningún pedido en este estado", "Se muestran los pedidos de los últimos 2 días."))
+    elif not orden:
         out.append(va.vacio("campana", "Sin pedidos aún", "Activa el interruptor y tus clientes podrán pedir desde su cancha."))
     for p in orden:
         est = p["estado"]
@@ -365,7 +375,7 @@ def _vista_pedidos(pedidos: list[dict], cfg: dict) -> str:
             cab += f"<div class='pag'>{_ic('tarjeta')} PAGADO con saldo {MARCA} · solo entrégalo</div>"
         if est == "pendiente":
             acc = (f"<div class='acc'><button type='button' class='btn' data-resp='{e(p['id'])}' data-v='1'>Confirmar</button>"
-                   f"<button type='button' class='btn sec' data-resp='{e(p['id'])}' data-v='0' style='color:var(--rojo,#C0392B)'>Rechazar</button></div>")
+                   f"<button type='button' class='btn sec' data-resp='{e(p['id'])}' data-v='0' style='color:var(--bad-fg)'>Rechazar</button></div>")
         elif est == "confirmado":
             acc = (f"<div class='acc'><button type='button' class='btn' data-entregar='{e(p['id'])}' data-pagado='{1 if p['pagado'] else 0}' "
                    f"data-total='{p['total']:.2f}' data-mon='{e(p['moneda'])}' data-zona='{e(p['zona'])}' data-cli='{e(p['cliente'])}'>"
@@ -395,14 +405,14 @@ def _vista_cuentas(cuentas: list[dict], cfg: dict, sim: str) -> str:
     for c in abiertas:
         out.append(f"<div class='bcta'><div class='t'><b>{_ic('libro')} {e(c['cliente_nombre'] or c['cliente'])}</b><b>{e(_m(c['moneda'], c['total']))}</b></div>"
                    f"<div style='font-size:13px;margin-top:4px'>{e(bd.resumen(c['items']))}</div>"
-                   f"<div class='sub2' style='color:var(--tenue);font-size:12px;margin-top:2px'>Abierta {e(_hace(c['creado']))}</div>"
+                   f"<div class='sub2' style='color:var(--anf-tenue);font-size:12px;margin-top:2px'>Abierta {e(_hace(c['creado']))}</div>"
                    f"<button type='button' class='btn' style='width:100%;margin-top:10px' data-cerrar='{e(c['id'])}' "
                    f"data-total='{c['total']:.2f}' data-mon='{e(c['moneda'])}' data-nom='{e(c['cliente_nombre'])}'>{_ic('recibo')} Cobrar y cerrar cuenta</button></div>")
     if cerradas:
         out.append("<h3 style='font-size:15px;margin:18px 0 8px'>Cerradas (últimos 30 días)</h3>")
         for c in cerradas:
             val = "Cortesía" if c["medio_pago"] == "cortesia" else _m(c["moneda"], c["total"])
-            out.append(f"<div class='bcerr'><span>{e(c['cliente_nombre'])} · {e(bd.resumen(c['items']))}</span><b style='color:var(--tenue)'>{e(val)}</b></div>")
+            out.append(f"<div class='bcerr'><span>{e(c['cliente_nombre'])} · {e(bd.resumen(c['items']))}</span><b style='color:var(--anf-tenue)'>{e(val)}</b></div>")
     return "".join(out)
 
 
@@ -421,7 +431,7 @@ def _modal_carta(carta: str, base: str) -> str:
 
 
 @router.get(BASE, response_class=HTMLResponse)
-def pagina_bodega(request: Request, tab: str = "caja") -> HTMLResponse:
+def pagina_bodega(request: Request, tab: str = "caja", estado: str = "") -> HTMLResponse:
     ses, resp = _ses(request)
     if resp is not None:
         return resp
@@ -439,7 +449,7 @@ def pagina_bodega(request: Request, tab: str = "caja") -> HTMLResponse:
     pendientes = sum(1 for p in pedidos if p["estado"] == "pendiente" and not bd.expirado(p))
     abiertas = sum(1 for c in cuentas if c["estado"] == "abierta")
     if tab == "pedidos":
-        cuerpo_tab = _vista_pedidos(pedidos, cfg)
+        cuerpo_tab = _vista_pedidos(pedidos, cfg, estado)
     elif tab == "cuentas":
         cuerpo_tab = _vista_cuentas(cuentas, cfg, sim)
     elif not prods:
@@ -897,7 +907,7 @@ function pintarCaja(){
   if(!ids.length){t.innerHTML='';$('bBarra').classList.remove('on');return}
   var h="<div class='bticket'><div style='display:flex;justify-content:space-between;align-items:center'><b>Ticket · "+ids.length+" línea(s)</b><button type='button' class='btn sec' id='bVaciar' style='padding:6px 12px'>Vaciar</button></div>";
   ids.forEach(function(id){var p=prod(id);if(!p)return;h+="<div class='ln'><div><b>"+esc(p.nombre)+"</b><small>"+esc(fmt(p.moneda,p.precio))+" c/u</small></div><div class='sub3'><span class='bstep'><button type='button' data-menos='"+esc(id)+"' aria-label='Quitar uno'>−</button><span>"+ticket[id]+"</span><button type='button' data-mas='"+esc(id)+"' aria-label='Sumar uno'>+</button></span>"
-    +"<b style='min-width:78px;text-align:right'>"+esc(fmt(p.moneda,p.precio*ticket[id]))+"</b><button type='button' data-quitar='"+esc(id)+"' aria-label='Quitar' style='border:0;background:none;cursor:pointer;color:var(--tenue)'>"+B.ic.x+"</button></div></div>"});
+    +"<b style='min-width:78px;text-align:right'>"+esc(fmt(p.moneda,p.precio*ticket[id]))+"</b><button type='button' data-quitar='"+esc(id)+"' aria-label='Quitar' style='border:0;background:none;cursor:pointer;color:var(--anf-tenue)'>"+B.ic.x+"</button></div></div>"});
   h+="<div class='btot'><span class='sub' style='margin:0;font-weight:800'>TOTAL</span><b>"+esc(fmt(B.sim,total()))+"</b></div></div>";
   t.innerHTML=h;
   $('bCobrar').textContent='Cobrar '+fmt(B.sim,total())+' · '+items()+' ítem(s)';$('bBarra').classList.add('on');
@@ -928,7 +938,7 @@ async function elegirCliente(){pcgCargando('Buscando tus clientes…',{demora:25
   return new Promise(function(res){resolver=res;
     abrirModal('Abrir cuenta · ¿para quién?',"<section><input class='bbusca' id='bCliQ' aria-label='Buscar cliente por nombre' type='search' placeholder='Buscar por nombre…' autocomplete='off'><div class='bopc' id='bCliL' style='margin-top:10px'></div></section>");
     function pinta(f){f=(f||'').toLowerCase();var vis=lista.filter(function(c){return !f||c.nombre.toLowerCase().indexOf(f)>=0||c.email.indexOf(f)>=0});
-      $('bCliL').innerHTML=vis.length?vis.map(function(c,i){return "<button type='button' data-cli='"+esc(c.email)+"'>"+(c.foto?"<img class='av' src='"+esc(c.foto)+"' alt='' referrerpolicy='no-referrer'>":"<span class='av'>"+esc((c.nombre||'?').charAt(0).toUpperCase())+"</span>")+"<span><b>"+esc(c.nombre)+"</b>"+(c.hoy?"<small style='color:var(--esmeralda)'>Con reserva hoy · está en el local</small>":"")+"</span></button>"}).join(''):"<p class='sub' style='text-align:center'>Nadie coincide con esa búsqueda.</p>";
+      $('bCliL').innerHTML=vis.length?vis.map(function(c,i){return "<button type='button' data-cli='"+esc(c.email)+"'>"+(c.foto?"<img class='av' src='"+esc(c.foto)+"' alt='' referrerpolicy='no-referrer'>":"<span class='av'>"+esc((c.nombre||'?').charAt(0).toUpperCase())+"</span>")+"<span><b>"+esc(c.nombre)+"</b>"+(c.hoy?"<small style='color:var(--azul)'>Con reserva hoy · está en el local</small>":"")+"</span></button>"}).join(''):"<p class='sub' style='text-align:center'>Nadie coincide con esa búsqueda.</p>";
       $('bCliL').querySelectorAll('[data-cli]').forEach(function(b){b.onclick=function(){cerrarModal(b.dataset.cli)}})}
     pinta('');$('bCliQ').addEventListener('input',function(){pinta(this.value.trim())})})}
 
@@ -940,7 +950,7 @@ function editor(p){var nuevo=!p;p=p||{id:'',nombre:'',categoria:'Bebidas',precio
    +"<label class='l' for='bfPre'>Precio de venta</label><div class='pre'><span>"+esc(p.moneda||B.sim)+"</span><input type='number' id='bfPre' min='0' step='0.10' inputmode='decimal' value='"+(p.precio?Number(p.precio).toFixed(2):'')+"'></div>"
    +"<div class='fila'><span class='l'>Stock actual</span><span class='bstep'><button type='button' data-st='bfSt' data-d='-1' aria-label='Restar uno al stock'>−</button></span><input type='number' id='bfSt' aria-label='Stock actual' min='0' max='99999' value='"+(p.stock||0)+"'><span class='bstep'><button type='button' data-st='bfSt' data-d='1' aria-label='Sumar uno al stock'>+</button></span></div>"
    +"<div class='fila'><span class='l'>Avisarme cuando queden</span><span class='bstep'><button type='button' data-st='bfMin' data-d='-1' aria-label='Restar uno al aviso de stock'>−</button></span><input type='number' id='bfMin' aria-label='Avisarme cuando queden' min='0' max='99999' value='"+(p.stock_min==null?2:p.stock_min)+"'><span class='bstep'><button type='button' data-st='bfMin' data-d='1' aria-label='Sumar uno al aviso de stock'>+</button></span></div>"
-   +"<div class='err' id='bfErr'></div><div class='acciones' style='justify-content:space-between;margin-top:12px'>"+(nuevo?"<span></span>":"<button type='button' class='btn sec' id='bfDel' style='color:var(--rojo,#C0392B)'>Eliminar</button>")
+   +"<div class='err' id='bfErr'></div><div class='acciones' style='justify-content:space-between;margin-top:12px'>"+(nuevo?"<span></span>":"<button type='button' class='btn sec' id='bfDel' style='color:var(--bad-fg)'>Eliminar</button>")
    +"<span style='display:flex;gap:8px'><button type='button' class='btn sec' data-cerrar-modal>Cancelar</button><button type='button' class='btn' id='bfOk'>Guardar</button></span></div></section>";
   resolver=null;abrirModal(nuevo?'Nuevo producto':'Editar producto',h);
   var cu=$('bModalCuerpo');

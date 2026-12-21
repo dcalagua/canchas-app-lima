@@ -239,4 +239,4 @@ def pagina_perfil(request: Request) -> HTMLResponse:
         f"   .then(function(ok){{ if(ok) window.open({ui.json_js(PLAY_URL)}, '_blank', 'noopener'); }});\n"
         "}); });\n"
         "})();</script>")
-    return ui.shell("Perfil", cuerpo, sesion=ses, titulo_tab=f"Perfil · {MARCA}")
+    return ui.shell("Perfil", cuerpo, sesion=ses, titulo_tab=f"Perfil · {MARCA}", ancho=True)
