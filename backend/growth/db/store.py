@@ -518,6 +518,7 @@ class Venta:
     entregado_en: datetime | None = None
     recibido_en: datetime | None = None
     auto_liberado: bool = False  # se liberó por vencimiento del plazo, no por el comprador
+    moneda: str = ""  # ISO; vacío en las órdenes anteriores a este campo
 
 
 @dataclass
@@ -1722,7 +1723,7 @@ def _venta_from(d: dict) -> Venta:
         creado_en=_dt(d["creado_en"]), estado=d.get("estado", "pagado"),
         entregado_en=_dt(d.get("entregado_en")),
         recibido_en=_dt(d.get("recibido_en")),
-        auto_liberado=bool(d.get("auto_liberado", False)))
+        auto_liberado=bool(d.get("auto_liberado", False)), moneda=d.get("moneda", ""))
 
 
 def _pago_from(d: dict) -> PagoRegistro:

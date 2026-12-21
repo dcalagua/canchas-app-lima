@@ -20,7 +20,7 @@ import time
 
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Header, HTTPException, Request
+from fastapi import APIRouter, Header, HTTPException, Query, Request
 from fastapi.responses import FileResponse, HTMLResponse
 from pydantic import BaseModel
 
@@ -371,7 +371,25 @@ def sesion(x_admin_token: str | None = Header(default=None)) -> dict:
 def listar(estado: str | None = None,
            x_admin_token: str | None = Header(default=None)) -> list[dict]:
     _check(x_admin_token)
-    return reclamos.listar(estado)
+    from paises import pais_de_coordenadas
+    filas = reclamos.listar(estado)
+    for f in filas:  # país de la cancha: prefijo de WhatsApp y filtro de la torre
+        f["pais"] = pais_de_coordenadas(f.get("lat"), f.get("lng"))
+    return filas
+
+
+@router.get("/admin/api/consulta/{que}")
+def get_consulta(que: str, q: str = Query("", max_length=80), estado: str = Query("", max_length=20),
+                 pagina: int = Query(1, ge=1), x_admin_token: str | None = Header(default=None)) -> dict:
+    """SOLO LECTURA: canchas o reservas de la base compartida, por páginas."""
+    _check(x_admin_token)
+    from propiedad import consultas
+    buscar = {"canchas": consultas.canchas, "reservas": consultas.reservas}.get(que)
+    if buscar is None:
+        raise HTTPException(status_code=404, detail="consulta_desconocida")
+    if not pg.habilitado:
+        raise HTTPException(status_code=503, detail="sin_base_de_datos")
+    return buscar(q, estado, pagina)
 
 
 @router.post("/admin/api/reclamo/{reclamo_id}/decidir")
@@ -1600,6 +1618,20 @@ class ResolverDisputaRequest(BaseModel):
     accion: str  # 'liberar' (dar razón al vendedor) | 'reembolsar' (al comprador)
 
 
+def _moneda_venta(v) -> str:
+    """ISO de la moneda de una orden. Las anteriores a `Venta.moneda` la toman de
+    su pago, que nació en la misma llamada (mismo vendedor, monto e instante)."""
+    from pagos.router import moneda_iso
+    if v.moneda:
+        return moneda_iso(v.moneda)
+    monto = int(round(v.monto_soles * 100))
+    p = next((p for p in stores.pagos
+              if p.tipo == "venta_producto" and p.monto_centimos == monto
+              and (p.dueno_id or "").strip().lower() == v.vendedor_email
+              and abs((p.creado_en - v.creado_en).total_seconds()) < 5), None)
+    return moneda_iso(p.moneda if p else "")
+
+
 @router.get("/admin/api/ventas/disputas")
 def listar_disputas(x_admin_token: str | None = Header(default=None)) -> dict:
     """Órdenes del marketplace EN DISPUTA, para que el operador resuelva."""
@@ -1610,7 +1642,8 @@ def listar_disputas(x_admin_token: str | None = Header(default=None)) -> dict:
     for v in stores.ventas:
         if v.estado != "disputado":
             continue
-        neto = round(v.monto_soles - comision_centimos(v.monto_soles) / 100.0, 2)
+        moneda = _moneda_venta(v)
+        neto = round(v.monto_soles - comision_centimos(v.monto_soles, moneda) / 100.0, 2)
         out.append({
             "id": v.id,
             "producto_nombre": v.producto_nombre,
@@ -1620,6 +1653,7 @@ def listar_disputas(x_admin_token: str | None = Header(default=None)) -> dict:
             "vendedor_nombre": v.vendedor_nombre,
             "monto_soles": v.monto_soles,
             "neto_soles": neto,
+            "moneda": moneda,
             "creado_en": v.creado_en.isoformat(),
         })
     out.sort(key=lambda d: d["creado_en"], reverse=True)
@@ -1842,6 +1876,15 @@ def set_pro_precio_admin(
                         "bo": _pro_precio_pais("bo")}}
 
 
+def _pagos_por_moneda(pagos) -> dict:
+    """{ISO: [pagos]}: la torre muestra cada moneda por separado, nunca sumadas."""
+    from pagos.router import moneda_iso
+    out: dict[str, list] = {}
+    for p in pagos:
+        out.setdefault(moneda_iso(p.moneda), []).append(p)
+    return out
+
+
 @router.get("/admin/api/circuito")
 def get_circuito_admin(x_admin_token: str | None = Header(default=None)) -> dict:
     """Ingresos del CIRCUITO para Pichangol: membresías Pro (todo el monto es
@@ -1861,6 +1904,15 @@ def get_circuito_admin(x_admin_token: str | None = Header(default=None)) -> dict
             torneo_bruto += p.monto_centimos
             torneo_comision += p.comision_centimos
     ingreso = pro_total + torneo_comision
+    por_moneda = {}
+    for iso, xs in _pagos_por_moneda(p for p in stores.pagos if p.estado == "aprobado"
+                                     and p.tipo in ("suscripcion_pro", "inscripcion_torneo_ingreso")).items():
+        pro = sum(p.monto_centimos for p in xs if p.tipo == "suscripcion_pro")
+        tor = [p for p in xs if p.tipo == "inscripcion_torneo_ingreso"]
+        com = sum(p.comision_centimos for p in tor)
+        por_moneda[iso] = {"pro_soles": pro / 100.0, "torneos_comision_soles": com / 100.0,
+                           "torneos_bruto_soles": sum(p.monto_centimos for p in tor) / 100.0,
+                           "ingreso_soles": (pro + com) / 100.0}
 
     # Salud del circuito (datos que vive el growth): directorio de jugadores
     # disponibles + actividad de retos + líderes por retos ganados.
@@ -1907,6 +1959,7 @@ def get_circuito_admin(x_admin_token: str | None = Header(default=None)) -> dict
                     "bruto_soles": torneo_bruto / 100.0,
                     "comision_soles": torneo_comision / 100.0},
         "ingreso_circuito_soles": round(ingreso / 100.0, 2),
+        "por_moneda": por_moneda,
         "directorio": {"total": len(stores.jugadores_circuito),
                        "por_deporte": por_deporte},
         "retos": {"total": len(stores.retos), "pendientes": retos_pend,
@@ -1982,22 +2035,30 @@ def get_margenes_admin(x_admin_token: str | None = Header(default=None)) -> dict
     comisiones de reserva se debitan del saldo (que el dueño recargó por tarjeta),
     por eso las recargas entran en la base de costo del banco."""
     _check(x_admin_token)
-    mat = [p for p in stores.pagos if p.tipo == "matricula_online"]
-    res = [p for p in stores.pagos if p.tipo == "comision_reserva"]
-    rec = [p for p in stores.pagos if p.tipo == "recarga"]
-    srv = [p for p in stores.pagos if p.tipo == "suscripcion"]
-    mat_bruto = sum(p.monto_centimos for p in mat)
-    comision_mat = sum(p.comision_centimos for p in mat)
-    comision_res = sum(p.monto_centimos for p in res)  # la comisión ES el monto
-    rec_bruto = sum(p.monto_centimos for p in rec)
-    # Servicios (landing/redes/marketing): la academia le paga a PCG por tarjeta;
-    # el monto COMPLETO es ingreso de Pichangol (no hay neto que devolver).
-    ingresos_srv = sum(p.monto_centimos for p in srv)
-    bruto_procesado = mat_bruto + rec_bruto + ingresos_srv  # todo lo cobrado a tarjeta
-    ingresos = comision_mat + comision_res + ingresos_srv    # ingreso bruto de PCG
+    tipos = ("matricula_online", "comision_reserva", "recarga", "suscripcion")
+    pagos = [p for p in stores.pagos if p.tipo in tipos]
+    n = {t: sum(1 for p in pagos if p.tipo == t) for t in tipos}
     banco_pct = _banco_pct()
-    costo_banco = int(round(bruto_procesado * banco_pct / 100.0))
-    margen = ingresos - costo_banco
+
+    def _desglose(xs: list) -> dict:
+        def total(tipo: str, campo: str = "monto_centimos") -> int:
+            return sum(getattr(p, campo) for p in xs if p.tipo == tipo)
+        com_mat = total("matricula_online", "comision_centimos")
+        com_res = total("comision_reserva")  # la comisión ES el monto
+        # Servicios (landing/redes/marketing): el monto COMPLETO es ingreso.
+        servicios = total("suscripcion")
+        bruto = total("matricula_online") + total("recarga") + servicios  # todo lo cobrado a tarjeta
+        ingresos = com_mat + com_res + servicios
+        costo = int(round(bruto * banco_pct / 100.0))
+        return {
+            "comision_matricula_soles": com_mat / 100.0,
+            "comision_reserva_soles": com_res / 100.0,
+            "ingresos_servicios_soles": servicios / 100.0,
+            "ingresos_pcg_soles": ingresos / 100.0,
+            "bruto_procesado_soles": bruto / 100.0,
+            "costo_banco_soles": costo / 100.0,
+            "margen_pcg_soles": (ingresos - costo) / 100.0,
+        }
 
     # Tarifa de comisión cuando sale del SALDO (billetera): configurable; vacía
     # = usa la estándar. `stores.config` directo (cfg() devuelve "0" si falta,
@@ -2015,17 +2076,12 @@ def get_margenes_admin(x_admin_token: str | None = Header(default=None)) -> dict
         "comision_std_min_soles": config.COMISION_MIN_SOLES,
         "comision_saldo_pct": saldo_pct,
         "comision_saldo_min_soles": saldo_min,
-        "cobros_matricula": len(mat),
-        "cobros_reserva": len(res),
-        "cobros_servicios": len(srv),
-        "comision_matricula_soles": comision_mat / 100.0,
-        "comision_reserva_soles": comision_res / 100.0,
-        "ingresos_servicios_soles": ingresos_srv / 100.0,
-        "ingresos_pcg_soles": ingresos / 100.0,
+        "cobros_matricula": n["matricula_online"],
+        "cobros_reserva": n["comision_reserva"],
+        "cobros_servicios": n["suscripcion"],
         "banco_pct": banco_pct,
-        "bruto_procesado_soles": bruto_procesado / 100.0,
-        "costo_banco_soles": costo_banco / 100.0,
-        "margen_pcg_soles": margen / 100.0,
+        **_desglose(pagos),
+        "por_moneda": {iso: _desglose(xs) for iso, xs in _pagos_por_moneda(pagos).items()},
     }
 
 
@@ -2350,8 +2406,10 @@ _HTML = ((r"""<!DOCTYPE html>
   .md-txt small{color:var(--muted);font-size:11.5px;font-weight:600}
   .md-detail{flex:1;min-width:0}
   .md-detail .card{margin:0}
+  .md-detail .card+.card{margin-top:14px}
   @media(max-width:900px){
     .md{flex-direction:column}
+    .md-detail{width:100%}
     .md-list{width:100%;position:static;flex-direction:row;overflow-x:auto;
       padding-bottom:4px;-webkit-overflow-scrolling:touch}
     .md-item{width:auto;white-space:nowrap;flex-shrink:0}
@@ -2418,7 +2476,7 @@ _HTML = ((r"""<!DOCTYPE html>
   .chip-est.e-rech{background:#FEF0ED;color:#C13515}
   .chip-est.e-otro{background:#F6F8FC;color:#5A6278}
   /* --- Layout SaaS (estilo signNow): sidebar CLARO fijo + topbar limpia --- */
-  .shell{display:flex;min-height:100vh;background:#fff}
+  .shell{display:flex;min-height:100vh}
   .side{width:254px;flex-shrink:0;position:sticky;top:0;height:100vh;overflow-y:auto;
     background:#F6F8FC;border-right:1px solid var(--border);
     display:flex;flex-direction:column;padding:16px 12px}
@@ -2439,7 +2497,7 @@ _HTML = ((r"""<!DOCTYPE html>
      solo íconos y gana espacio; la elección se recuerda en este navegador. */
   .side{transition:width .18s ease}
   .tb-menu{font-size:17px;padding:6px 11px;line-height:1}
-  @media(min-width:901px){
+  @media(min-width:821px){
     .shell.side-mini .side{width:68px;padding:16px 8px}
     .shell.side-mini .side-brand{justify-content:center;padding:4px 0 14px}
     .shell.side-mini .side-brand > div:not(.pin),.shell.side-mini .side-cred,.shell.side-mini .topnav-tab .tx{display:none}
@@ -2448,7 +2506,7 @@ _HTML = ((r"""<!DOCTYPE html>
     .shell.side-mini .topnav-tab{position:relative}
     .shell.side-mini .topnav-tab .badge{position:absolute;top:2px;right:4px;margin:0}
   }
-  @media(max-width:900px){#btnSide{display:none!important}}
+  @media(max-width:820px){#btnSide{display:none!important}}
   .main{flex:1;min-width:0}
   .page-h{font-family:var(--serif);font-size:29px;font-weight:700;letter-spacing:-.01em;
     color:var(--ink);margin:0 0 18px;line-height:1.15}
@@ -2462,11 +2520,6 @@ _HTML = ((r"""<!DOCTYPE html>
   /* Encabezados de tabla estilo handoff: versalitas gris, espaciado de letra. */
   .main th{text-transform:uppercase;letter-spacing:.06em;font-size:10.5px;
     color:var(--muted);font-weight:800}
-  /* Menú lateral agrupado por temas (rótulo de grupo). */
-  .nav-group{font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.13em;
-    color:rgba(255,255,255,.42);padding:15px 12px 6px;user-select:none}
-  .nav-group:first-child{padding-top:4px}
-  .side.collapsed .nav-group{display:none}
   /* ===== Ítems del menú lateral (estilo signNow: pill gris al activo) =====
      Conservan la clase histórica .topnav-tab para no tocar el JS. */
   .topnav-tab{display:flex;align-items:center;gap:11px;background:transparent;border:0;
@@ -2496,7 +2549,7 @@ _HTML = ((r"""<!DOCTYPE html>
   .content:has(#redesPanel[style*="block"]){max-width:none}
   .content:has(#modeloPanel[style*="block"]){max-width:none}
   #redesPanel .rd-grid{display:grid;grid-template-columns:minmax(min(380px,100%),520px) minmax(0,1fr);gap:22px;margin-top:10px}
-  @media(max-width:1100px){#redesPanel .rd-grid{grid-template-columns:1fr}}
+  @media(max-width:1100px){#redesPanel .rd-grid{grid-template-columns:minmax(0,1fr)}}
   /* Preloader del pane de Facebook (pedido del director: "agrega un preload siempre"). */
   @keyframes rdgira{to{transform:rotate(360deg)}}
   .rd-spin{display:inline-block;width:18px;height:18px;border:3px solid rgba(0,0,0,.12);border-top-color:var(--green);border-radius:50%;animation:rdgira .8s linear infinite;vertical-align:-4px}
@@ -2553,11 +2606,6 @@ _HTML = ((r"""<!DOCTYPE html>
     .topnav-tab{white-space:nowrap;width:auto;padding:9px 12px;font-size:13.5px}
     .topnav-tab .badge{margin-left:2px}
     .side-cred{display:none}
-    .side-toggle{display:none}
-    .side.collapsed{width:auto;padding:12px 14px;align-items:center}
-    .side.collapsed .sb-txt,.side.collapsed .side-btn .lbl{display:inline}
-    .side.collapsed .nav-i{font-size:13.5px;padding:9px 12px;gap:11px}
-    .side.collapsed .nav-i .ico{font-size:16px}
   }
   .tabs{display:flex;gap:8px;overflow:auto;padding:4px 0 14px}
   .tab{white-space:nowrap;border:1px solid var(--border);background:#fff;color:var(--text);
@@ -2587,7 +2635,7 @@ _HTML = ((r"""<!DOCTYPE html>
   .wa{display:inline-flex;align-items:center;gap:7px;margin-top:10px;text-decoration:none;
     background:#EAF7EF;border:1px solid #EAF7EF;border-radius:10px;padding:8px 12px;
     color:#16804A;font-weight:800;font-size:13px}
-  .actions{display:flex;gap:10px;margin-top:14px}
+  .actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
   .actions button{flex:1;border-radius:16px;padding:11px;font-family:inherit;
     font-weight:800;font-size:14px;cursor:pointer;border:1px solid var(--border)}
   .btn-ap{background:var(--bosque);color:var(--lima);border-color:var(--bosque)}
@@ -2628,7 +2676,7 @@ _HTML = ((r"""<!DOCTYPE html>
   .empty{text-align:center;color:var(--muted);padding:50px 10px;grid-column:1/-1}
   .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);
     background:var(--bosque);color:#fff;padding:12px 18px;border-radius:12px;
-    font-weight:700;font-size:14px;z-index:20;box-shadow:0 6px 20px rgba(0,0,0,.2)}
+    font-weight:700;font-size:14px;z-index:10001;width:max-content;max-width:calc(100vw - 32px);box-shadow:0 6px 20px rgba(0,0,0,.2)}
   /* login (split estilo eChange: lado de marca verde + formulario blanco) */
   .gate{position:fixed;inset:0;background:#F6F8FC;display:flex;align-items:center;
     justify-content:center;padding:24px;z-index:30}
@@ -2726,6 +2774,7 @@ _HTML = ((r"""<!DOCTYPE html>
   /* Tarjetas, tablas y listas laterales */
   .card{border:1px solid #E5E9F5;border-radius:18px;padding:22px 24px;box-shadow:none}
   .card h3{font-size:18px;font-weight:800;letter-spacing:-.015em}
+  .card .top h3{min-width:0;overflow-wrap:anywhere}
   .card h3 .ti,.mn-h .ti,.mn-top h2 .ti{color:#3056ED;margin-right:4px}
   .main table{border-collapse:collapse}
   .main th{color:#5A6278;letter-spacing:.05em;font-weight:700}
@@ -2776,9 +2825,107 @@ _HTML = ((r"""<!DOCTYPE html>
   .gate .campo .ic,.gate .campo .ojo{display:inline-flex;font-size:18px;color:#5A6278}
   .gate .form button.cta{background:#3056ED}
   .gate .form button.cta:hover{background:#2442C4;filter:none}
-  @media(min-width:901px){ .shell.side-mini .side-brand{align-items:center} }
+  @media(min-width:821px){ .shell.side-mini .side-brand{align-items:center} }
   @media(max-width:900px){ .md-list{width:100%} }
   @media(max-width:820px){ .side{width:auto;border-right:0;border-bottom:1px solid #E5E9F5;padding:12px 12px 6px} .content{padding:20px 16px 60px} }
+  /* ── Resumen: 4 + 4 cifras, pendientes y actividad ── */
+  .kpi-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .kpi-ops{margin-top:16px}
+  .kpi.urge{border-color:#9A4F08}
+  .kpi.urge .ki{background:#FFF4E5!important;color:#9A4F08}
+  .kpi .kv span,.liq-total span{display:block}
+  .kpi .kv:has(span+span){font-size:20px;line-height:1.25}
+  .kpi .kl{line-height:1.35}
+  .res-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:16px;align-items:start}
+  .res-cols h2{margin:0 0 8px;font-size:17px;font-weight:800;letter-spacing:-.015em;color:var(--ink)}
+  .res-fila{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--border);color:var(--text);text-decoration:none;font-size:14px}
+  .res-fila:hover{color:#2442C4}
+  .res-fila .ti{color:#3056ED;font-size:18px}
+  .res-fila span{flex:1;min-width:0;overflow-wrap:anywhere}
+  .res-fila small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+  .res-fila i{font-style:normal;font-weight:700;font-size:13px;color:#2442C4}
+  .res-vacio{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:14px;padding:12px 0;border-top:1px solid var(--border)}
+  /* ── Listas: buscador, filtros, páginas ── */
+  .lst-barra{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 14px}
+  .lst-q{flex:1 1 260px;min-width:0;display:flex;align-items:center;gap:8px;background:#fff;border:1px solid #CFD7EC;border-radius:12px;padding:0 12px;color:var(--muted)}
+  .lst-q:focus-within{border-color:#3056ED;box-shadow:0 0 0 1px #3056ED}
+  .lst-q input{flex:1;min-width:0;border:0;outline:0!important;background:none;padding:11px 0;font:inherit;font-size:14px;color:var(--text)}
+  .lst-barra select{max-width:100%;border:1px solid #CFD7EC;border-radius:12px;background:#fff;color:var(--text);font:inherit;font-size:14px;padding:10px 12px}
+  .lst-n{color:var(--muted);font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
+  .lst-pie{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:12px;margin-top:14px;color:var(--muted);font-size:13px;font-weight:600}
+  .lst-pie:empty{display:none}
+  .lst-pag{outline:0}
+  .btn-ap:disabled,.btn-sec:disabled{opacity:.5;cursor:default}
+  .tabla{overflow-x:auto;margin-top:10px}
+  .tabla table{width:100%;font-size:13.5px}
+  .tabla th{text-align:left;padding:8px 10px;white-space:nowrap}
+  .tabla td{padding:10px;border-top:1px solid var(--border);vertical-align:top;overflow-wrap:break-word}
+  .tabla td small{display:block;color:var(--muted);margin-top:2px}
+  .tabla .num{white-space:nowrap}
+  .tabla th.num,.tabla td.num:not(:first-child){text-align:right}
+  .tabla .fuerte td{font-weight:800;color:var(--ink)}
+  /* ── Rubros en bloques; sin resultados, el vacío ocupa todo el ancho ── */
+  .md>aside:not(.md-list){width:260px;flex-shrink:0;position:sticky;top:76px}
+  .md>aside>.md-list{width:100%;position:static}
+  .md-tit{margin:14px 4px 2px;font-size:12px;font-weight:700;color:var(--muted)}
+  .md-tit:first-child{margin-top:0}
+  .md.sin-detalle{display:block}
+  .md.sin-detalle>aside{width:100%;position:static}
+  .md.sin-detalle #lista:empty{display:none}
+  .tab{font-family:inherit}
+  /* ── Modales ── */
+  .tm-velo{position:fixed;inset:0;z-index:9999;background:rgba(27,33,64,.45);display:flex;align-items:center;justify-content:center;padding:16px}
+  .tm-caja{background:#fff;border-radius:20px;width:100%;max-width:440px;max-height:calc(100dvh - 32px);overflow:auto;padding:22px 24px;box-shadow:0 18px 50px rgba(27,33,64,.25)}
+  .tm-caja h2{margin:0;font-size:18px;font-weight:800;letter-spacing:-.015em;color:var(--ink);overflow-wrap:anywhere}
+  .tm-msg{color:var(--muted);font-size:14px;line-height:1.5;margin-top:6px;overflow-wrap:anywhere}
+  .tm-campo{display:block;margin-top:14px;font-size:13px;font-weight:700;color:var(--text)}
+  .tm-campo input,.tm-campo textarea{display:block;width:100%;margin-top:6px;padding:11px 12px;border:1px solid #CFD7EC;border-radius:12px;font:inherit;font-size:15px;font-weight:400;color:var(--text);resize:vertical}
+  .tm-campo small{display:block;font-weight:400;color:var(--muted);margin-top:4px}
+  .tm-err{display:block;color:var(--rojo);min-height:18px;margin-top:4px;font-size:12.5px}
+  .tm-pre{margin:12px 0 0;padding:12px 14px;background:#F6F8FC;border:1px solid var(--border);border-radius:12px;font:600 14px/1.7 var(--mono);white-space:pre-wrap;user-select:all}
+  .tm-pie{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px;margin-top:20px}
+  .tm-no,.tm-si{border:0;border-radius:12px;padding:11px 18px;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+  .tm-no{background:transparent;color:var(--text)}
+  .tm-no:hover{background:#F6F8FC}
+  .tm-si{background:#3056ED;color:#fff}
+  .tm-si:hover{background:#2442C4}
+  .tm-si.peligro{background:#C13515}
+  .tm-si.peligro:hover{background:#A32C11}
+  .mp-chip{padding:8px 14px;border-radius:999px;font:inherit;font-size:13.5px;font-weight:700;cursor:pointer;border:1px solid #CFD7EC;background:#fff;color:var(--text)}
+  .mp-chip.on{background:#E3E8FF;border-color:#3056ED;color:#2442C4}
+  .liq-head{gap:14px;flex-wrap:wrap}
+  .liq-tag{vertical-align:2px}
+  @media(max-width:1100px){.kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  @media(max-width:900px){
+    .res-cols{grid-template-columns:minmax(0,1fr)}
+    .md>aside:not(.md-list){width:100%;position:static}
+    .md-tit{display:none}
+    .md-list{gap:8px;padding:2px 2px 6px;scrollbar-width:none}
+    .md-list::-webkit-scrollbar{display:none}
+  }
+  /* Tiras que se deslizan: el borde se desvanece hacia donde queda contenido. */
+  @media(max-width:820px){.nav{gap:4px;padding:0 0 6px;scrollbar-width:none}.nav::-webkit-scrollbar{display:none}}
+  .mas-der{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 44px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 44px),transparent)}
+  .mas-izq{-webkit-mask-image:linear-gradient(270deg,#000 calc(100% - 44px),transparent);mask-image:linear-gradient(270deg,#000 calc(100% - 44px),transparent)}
+  .mas-izq.mas-der{-webkit-mask-image:linear-gradient(90deg,transparent,#000 44px,#000 calc(100% - 44px),transparent);mask-image:linear-gradient(90deg,transparent,#000 44px,#000 calc(100% - 44px),transparent)}
+  @media(max-width:640px){
+    .kpi-grid{gap:10px}
+    .kpi-ops{margin-top:10px}
+    .kpi{padding:14px}
+    .kpi .ki{width:30px;height:30px;font-size:16px;margin-bottom:8px}
+    .kpi .kv{font-size:24px;margin-top:4px}
+    .kpi .kv:has(span+span){font-size:16px}
+    .kpi .kl{font-size:12.5px}
+    .page-h{font-size:25px}
+    .page-head{margin-bottom:16px}
+    .liq-row{flex-direction:column;align-items:stretch;gap:8px}
+    .liq-det{white-space:normal}
+    .liq-der{flex-wrap:wrap;gap:8px 14px;text-align:left;white-space:normal}
+    .liq-grupo-tot{justify-content:flex-start}
+    .liq-mini{white-space:normal}
+    .lst-barra select{flex:1 1 140px;min-width:0}
+    .tm-pie button{flex:1}
+  }
 </style>
 </head>
 <body>
@@ -2887,6 +3034,7 @@ _HTML = ((r"""<!DOCTYPE html>
       <button class="topnav-tab" data-sec="liquidaciones" onclick="mostrarSeccion('liquidaciones')" title="Liquidaciones"><span class="ico">⟦i:billete⟧</span> <span class="tx">Liquidaciones</span></button>
       <button class="topnav-tab" data-sec="disputas" onclick="mostrarSeccion('disputas')" title="Disputas"><span class="ico">⟦i:balanza⟧</span> <span class="tx">Disputas</span></button>
       <button class="topnav-tab" data-sec="identidad" onclick="mostrarSeccion('identidad')" title="Identidad"><span class="ico">⟦i:identidad⟧</span> <span class="tx">Identidad</span></button>
+      <button class="topnav-tab" data-sec="consultas" onclick="mostrarSeccion('consultas')" title="Consultas"><span class="ico">⟦i:lupa⟧</span> <span class="tx">Consultas</span></button>
       <button class="topnav-tab" data-sec="comunicacion" onclick="mostrarSeccion('comunicacion')" title="Comunicación"><span class="ico">⟦i:chat⟧</span> <span class="tx">Comunicación</span></button>
       <button class="topnav-tab" data-sec="pruebas" onclick="mostrarSeccion('pruebas')" title="Pruebas"><span class="ico">⟦i:matraz⟧</span> <span class="tx">Pruebas</span></button>
     </nav>
@@ -2897,7 +3045,7 @@ _HTML = ((r"""<!DOCTYPE html>
     <button class="tb-btn tb-menu" id="btnSide" onclick="alternarSide()" title="Ocultar / mostrar el menú" aria-label="Ocultar o mostrar el menú">⟦i:menu⟧</button>
     <div class="tb-title" id="tbTitle">Resumen</div>
     <div class="sp"></div>
-    <button class="tb-btn" onclick="cargar();cargarLiquidaciones()" title="Actualizar">⟦i:refrescar⟧ <span class="lbl">Actualizar</span></button>
+    <button class="tb-btn" onclick="actualizarTodo()" title="Actualizar">⟦i:refrescar⟧ <span class="lbl">Actualizar</span></button>
     <button class="tb-btn" onclick="salir()" title="Cerrar sesión">⟦i:salir⟧ <span class="lbl">Salir</span></button>
     <div class="avatar" id="avatarOp" title="Operador">P</div>
   </header>
@@ -2906,10 +3054,12 @@ _HTML = ((r"""<!DOCTYPE html>
       <div class="page-head">
         <div class="page-eyebrow">Hoy</div>
         <h1 class="page-h">Resumen de la operación</h1>
-        <p class="page-sub">El pulso del marketplace de un vistazo. Toca una
-          tarjeta para ir directo a esa sección.</p>
+        <p class="page-sub">El pulso del marketplace y lo que espera por ti. Cada
+          cifra lleva a su sección.</p>
       </div>
       <div class="kpi-grid" id="kpis"></div>
+      <div class="kpi-grid kpi-ops" id="kpis2"></div>
+      <div class="res-cols"><div class="card" id="pendientes"></div><div class="card" id="actividad"></div></div>
     </section>
     <section id="page-reclamos" class="page" style="display:none">
       <div class="page-head">
@@ -2919,9 +3069,10 @@ _HTML = ((r"""<!DOCTYPE html>
           tarjeta muestra desde dónde se envió la solicitud y su estado.</p>
       </div>
       <div class="tabs" id="tabs"></div>
+      <div class="lst-barra" id="reclamosBarra"></div>
       <!-- Maestro–detalle: solicitudes a la izquierda, expediente a la derecha. -->
-      <div class="md">
-        <aside class="md-list" id="lista"></aside>
+      <div class="md" id="reclamosMd">
+        <aside><div class="md-list" id="lista"></div><div class="lst-pie" id="reclamosPie"></div></aside>
         <div class="md-detail" id="reclamoDetalle"></div>
       </div>
     </section>
@@ -2938,68 +3089,72 @@ _HTML = ((r"""<!DOCTYPE html>
       <div class="page-head">
         <div class="page-eyebrow">Finanzas</div>
         <h1 class="page-h">Cobros, comisiones y márgenes</h1>
-        <p class="page-sub">Comisión de la plataforma, márgenes por banco, marketing,
-          circuito, ranking y suscripción Pro.</p>
+        <p class="page-sub">Cuánto gana la plataforma, qué planes vende, qué promociones
+          ofrece y las colas de atención al cliente.</p>
       </div>
-      <!-- Maestro–detalle (estilo signNow): lista de rubros a la izquierda,
+      <!-- Maestro–detalle: lista de rubros a la izquierda,
            detalle del rubro seleccionado a la derecha. -->
       <div class="md">
         <aside class="md-list">
-          <button class="md-item on" data-pane="comision" onclick="mostrarPane(this,'comision')">
+          <h2 class="md-tit">Comisiones y márgenes</h2>
+          <button type="button" class="md-item on" data-sub="comision" data-pane="comision">
             <span class="md-ico">⟦i:maletin⟧</span>
-            <span class="md-txt"><b>Comisión</b><small>De la plataforma, por cobro</small></span>
+            <span class="md-txt"><b>Comisión</b><small>Por cobro digital y país</small></span>
           </button>
-          <button class="md-item" data-pane="margenes" onclick="mostrarPane(this,'margenes')">
+          <button type="button" class="md-item" data-sub="margenes" data-pane="margenes">
             <span class="md-ico">⟦i:banco⟧</span>
-            <span class="md-txt"><b>Márgenes</b><small>Por banco / pasarela</small></span>
+            <span class="md-txt"><b>Márgenes</b><small>Ingresos menos pasarela</small></span>
           </button>
-          <button class="md-item" data-pane="marketing" onclick="mostrarPane(this,'marketing')">
+          <button type="button" class="md-item" data-sub="modelo" data-pane="modeloPanel">
+            <span class="md-ico">⟦i:balanza⟧</span>
+            <span class="md-txt"><b>Modelo de negocio</b><small>Quién paga la pasarela en reservas</small></span>
+          </button>
+          <button type="button" class="md-item" data-sub="tarifas" data-pane="tarifasPanel">
+            <span class="md-ico">⟦i:tarjeta⟧</span>
+            <span class="md-txt"><b>Tarifas de pasarela</b><small>Lo que cobra cada pasarela</small></span>
+          </button>
+          <button type="button" class="md-item" data-sub="cargo-servicio" data-pane="cargoPanel">
+            <span class="md-ico">⟦i:recibo⟧</span>
+            <span class="md-txt"><b>Cargo por servicio</b><small>Lo que paga el cliente aparte</small></span>
+          </button>
+          <h2 class="md-tit">Planes y suscripciones</h2>
+          <button type="button" class="md-item" data-sub="pro" data-pane="proPanel">
+            <span class="md-ico">⟦i:estrella⟧</span>
+            <span class="md-txt"><b>⟦MARCA⟧ Pro</b><small>Membresía mensual</small></span>
+          </button>
+          <button type="button" class="md-item" data-sub="plan-academia" data-pane="planAcadPanel">
+            <span class="md-ico">⟦i:academias⟧</span>
+            <span class="md-txt"><b>Plan Academia</b><small>Suscripción y pago directo</small></span>
+          </button>
+          <button type="button" class="md-item" data-sub="marketing" data-pane="marketing">
             <span class="md-ico">⟦i:megafono⟧</span>
             <span class="md-txt"><b>Marketing</b><small>Servicios y precios</small></span>
           </button>
-          <button class="md-item" data-pane="circuitoPanel" onclick="mostrarPane(this,'circuitoPanel')">
+          <button type="button" class="md-item" data-sub="circuito" data-pane="circuitoPanel">
             <span class="md-ico">⟦i:tenis⟧</span>
             <span class="md-txt"><b>Circuito</b><small>Retos y torneos</small></span>
           </button>
-          <button class="md-item" data-pane="rankingPanel" onclick="mostrarPane(this,'rankingPanel')">
+          <h2 class="md-tit">Promociones y recargas</h2>
+          <button type="button" class="md-item" data-sub="promociones" data-pane="promosPanel">
+            <span class="md-ico">⟦i:regalo⟧</span>
+            <span class="md-txt"><b>Promociones</b><small>Bono de recarga y cupones</small></span>
+          </button>
+          <button type="button" class="md-item" data-sub="recargas" data-pane="recargasQr">
+            <span class="md-ico">⟦i:celular⟧</span>
+            <span class="md-txt"><b>Recargas QR</b><small>Aprobar o rechazar</small></span>
+          </button>
+          <button type="button" class="md-item" data-sub="ranking" data-pane="rankingPanel">
             <span class="md-ico">⟦i:trofeo⟧</span>
             <span class="md-txt"><b>Ranking</b><small>Incentivos a jugadores</small></span>
           </button>
-          <button class="md-item" data-pane="proPanel" onclick="mostrarPane(this,'proPanel')">
-            <span class="md-ico">⟦i:estrella⟧</span>
-            <span class="md-txt"><b>⟦MARCA⟧ Pro</b><small>Suscripción mensual</small></span>
-          </button>
-          <button class="md-item" data-pane="recargasQr" onclick="mostrarPane(this,'recargasQr');cargarRecargasQr()">
-            <span class="md-ico">⟦i:celular⟧</span>
-            <span class="md-txt"><b>Recargas QR</b><small>Yape directo · aprobar/rechazar</small></span>
-          </button>
-          <button class="md-item" data-pane="promosPanel" onclick="mostrarPane(this,'promosPanel');cargarPromos()">
-            <span class="md-ico">⟦i:regalo⟧</span>
-            <span class="md-txt"><b>Promociones</b><small>Bono de recarga · cupones</small></span>
-          </button>
-          <button class="md-item" data-pane="planAcadPanel" onclick="mostrarPane(this,'planAcadPanel');cargarPlanAcademia()">
-            <span class="md-ico">⟦i:academias⟧</span>
-            <span class="md-txt"><b>Plan Academia</b><small>Suscripción mensual de las academias · prueba gratis · pago directo de los alumnos</small></span>
-          </button>
-          <button class="md-item" data-pane="modeloPanel" onclick="mostrarPane(this,'modeloPanel');cargarModeloNegocio()">
-            <span class="md-ico">⟦i:maletin⟧</span>
-            <span class="md-txt"><b>Modelo de negocio · reservas</b><small>Modelo 1 (actual) o 2 (reparto de pasarela) · tú pones las comisiones</small></span>
-          </button>
-          <button class="md-item" data-pane="tarifasPanel" onclick="mostrarPane(this,'tarifasPanel');cargarTarifas()">
-            <span class="md-ico">⟦i:tarjeta⟧</span>
-            <span class="md-txt"><b>Tarifas de pasarela</b><small>Lo que cobra Culqi / PayPhone / Libélula · margen real</small></span>
-          </button>
-          <button class="md-item" data-pane="cargoPanel" onclick="mostrarPane(this,'cargoPanel');cargarCargoServicio()">
-            <span class="md-ico">⟦i:recibo⟧</span>
-            <span class="md-txt"><b>Cargo por servicio</b><small>Lo que paga el cliente además del precio · desglose ⓘ · encendido por línea</small></span>
-          </button>
-          <button class="md-item" data-pane="reclamacionesPanel" onclick="mostrarPane(this,'reclamacionesPanel');cargarReclamaciones()">
+          <h2 class="md-tit">Atención al cliente</h2>
+          <button type="button" class="md-item" data-sub="libro" data-pane="reclamacionesPanel">
             <span class="md-ico">⟦i:libro⟧</span>
-            <span class="md-txt"><b>Libro de Reclamaciones</b><small>INDECOPI · responder en 15 días hábiles</small></span>
+            <span class="md-txt"><b>Libro de Reclamaciones</b><small>Responder en 15 días hábiles</small></span>
           </button>
-          <button class="md-item" data-pane="cancelacionesPanel" onclick="mostrarPane(this,'cancelacionesPanel');cargarCancelacionesWeb()">
+          <button type="button" class="md-item" data-sub="cancelaciones" data-pane="cancelacionesPanel">
             <span class="md-ico">⟦i:deshacer⟧</span>
-            <span class="md-txt"><b>Cancelaciones web</b><small>Reembolsos Culqi · devoluciones a mano · deudas de dueños</small></span>
+            <span class="md-txt"><b>Cancelaciones web</b><small>Devoluciones y deudas</small></span>
           </button>
         </aside>
         <div class="md-detail">
@@ -3047,23 +3202,23 @@ _HTML = ((r"""<!DOCTYPE html>
       </div>
       <div class="md">
         <aside class="md-list">
-          <button class="md-item on" onclick="mostrarPane(this,'modo')">
+          <button type="button" class="md-item on" data-sub="modo" data-pane="modo">
             <span class="md-ico">⟦i:escudo⟧</span>
             <span class="md-txt"><b>Modo de aprobación</b><small>Marcha blanca / nuevo flujo</small></span>
           </button>
-          <button class="md-item" onclick="mostrarPane(this,'ubic')">
+          <button type="button" class="md-item" data-sub="ubicacion" data-pane="ubic">
             <span class="md-ico">⟦i:pin⟧</span>
             <span class="md-txt"><b>Ubicación al reclamar</b><small>Anti-fraude por GPS</small></span>
           </button>
-          <button class="md-item" onclick="mostrarPane(this,'fotosRec')">
+          <button type="button" class="md-item" data-sub="fotos-reclamo" data-pane="fotosRec">
             <span class="md-ico">⟦i:camara⟧</span>
             <span class="md-txt"><b>Fotos propias al reclamar</b><small>Mínimo para aprobar</small></span>
           </button>
-          <button class="md-item" onclick="mostrarPane(this,'fotosLoc');cargarFotosLocales()">
+          <button type="button" class="md-item" data-sub="fotos-locales" data-pane="fotosLoc">
             <span class="md-ico">⟦i:imagen⟧</span>
             <span class="md-txt"><b>Fotos de los locales</b><small>Migrar de Google a fotos propias</small></span>
           </button>
-          <button class="md-item" onclick="mostrarPane(this,'pichangaModo')">
+          <button type="button" class="md-item" data-sub="pichangas" data-pane="pichangaModo">
             <span class="md-ico">⟦i:futbol⟧</span>
             <span class="md-txt"><b>Pichangas</b><small>Partidos abiertos</small></span>
           </button>
@@ -3077,6 +3232,29 @@ _HTML = ((r"""<!DOCTYPE html>
         </div>
       </div>
     </section>
+    <section id="page-consultas" class="page" style="display:none">
+      <div class="page-head">
+        <div class="page-eyebrow">Soporte</div>
+        <h1 class="page-h">Canchas y reservas</h1>
+        <p class="page-sub">Busca una cancha o una reserva de la base real. Aquí no se cambia nada.</p>
+      </div>
+      <div class="md">
+        <aside class="md-list">
+          <button type="button" class="md-item on" data-sub="canchas" data-pane="canchasPanel">
+            <span class="md-ico">⟦i:cancha⟧</span>
+            <span class="md-txt"><b>Canchas</b><small>Locales, dueños y estado</small></span>
+          </button>
+          <button type="button" class="md-item" data-sub="reservas" data-pane="reservasPanel">
+            <span class="md-ico">⟦i:calendario⟧</span>
+            <span class="md-txt"><b>Reservas</b><small>Fecha, jugador y pago</small></span>
+          </button>
+        </aside>
+        <div class="md-detail">
+          <div class="md-pane" id="canchasPanel"></div>
+          <div class="md-pane" id="reservasPanel" style="display:none"></div>
+        </div>
+      </div>
+    </section>
     <section id="page-comunicacion" class="page" style="display:none">
       <div class="page-head">
         <div class="page-eyebrow">Sistema</div>
@@ -3087,23 +3265,23 @@ _HTML = ((r"""<!DOCTYPE html>
       </div>
       <div class="md">
         <aside class="md-list">
-          <button class="md-item on" onclick="mostrarPane(this,'canal')">
+          <button type="button" class="md-item on" data-sub="avisos" data-pane="canal">
             <span class="md-ico">⟦i:megafono⟧</span>
             <span class="md-txt"><b>Canal de avisos</b><small>Mensajes que ve el APK</small></span>
           </button>
-          <button class="md-item" onclick="mostrarPane(this,'empresaPanel');cargarEmpresa()">
+          <button type="button" class="md-item" data-sub="empresa" data-pane="empresaPanel">
             <span class="md-ico">⟦i:edificio⟧</span>
             <span class="md-txt"><b>Datos de la empresa</b><small>Razón social · RUC · dirección · WhatsApp por país · correo · horario</small></span>
           </button>
-          <button class="md-item" onclick="mostrarPane(this,'correosPanel');cargarCorreos()">
+          <button type="button" class="md-item" data-sub="correos" data-pane="correosPanel">
             <span class="md-ico">⟦i:correo⟧</span>
             <span class="md-txt"><b>Correos de pago</b><small>Recibo al que paga y aviso al dueño/academia/boleador · estado de envíos</small></span>
           </button>
-          <button class="md-item" onclick="mostrarPane(this,'serviciosPanel');cargarServicios()">
+          <button type="button" class="md-item" data-sub="servicios" data-pane="serviciosPanel">
             <span class="md-ico">⟦i:todas⟧</span>
             <span class="md-txt"><b>Servicios extra</b><small>Catálogo global de add-ons (piscina, árbitro, entrada general…) · sugerencias de dueños</small></span>
           </button>
-          <button class="md-item" onclick="mostrarPane(this,'redesPanel');cargarRedes()">
+          <button type="button" class="md-item" data-sub="facebook" data-pane="redesPanel">
             <span class="md-ico">⟦i:megafono⟧</span>
             <span class="md-txt"><b>Publicar en Facebook</b><small>Piezas con fotos reales de las canchas · publicación directa en la página de ⟦MARCA⟧</small></span>
           </button>
@@ -3135,12 +3313,178 @@ _HTML = ((r"""<!DOCTYPE html>
 </div>
 
 <script>
+// ── Utilidades comunes de la torre ─────────────────────────────────────────
+// `esc`: único escape de HTML (texto y atributos). `jsa`: argumento de texto para un
+// manejador en línea, `onclick="f(${jsa(x)})"`; ahí `esc` solo no basta, porque el
+// navegador decodifica el atributo antes de interpretar el JavaScript.
+const ESC_HTML = {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'};
+function esc(s){ return (s==null?'':String(s)).replace(/[&<>"']/g, c=>ESC_HTML[c]); }
+function jsa(s){ return esc(JSON.stringify(s==null?'':String(s))); }
+// Solo http(s): una dirección que escribió un usuario nunca puede ser `javascript:`.
+function urlSegura(u){
+  try{ const x = new URL(String(u||''), location.origin); return /^https?:$/.test(x.protocol) ? x.href : ''; }
+  catch(e){ return ''; }
+}
+// Dinero: cada monto en SU moneda; dos monedas nunca se suman.
+const MONEDAS = {PEN:{s:'S/', pais:'Perú'}, USD:{s:'$', pais:'Ecuador'}, BOB:{s:'Bs', pais:'Bolivia'}};
+const PAISES = {PE:'Perú', EC:'Ecuador', BO:'Bolivia'};
+const docDe = pais => ({EC:'Cédula', BO:'CI'}[pais] || 'DNI');
+function monedaIso(m){
+  const k = String(m||'').trim().toUpperCase().replace(/[.]$/,'');
+  return MONEDAS[k] ? k : ({'S/':'PEN', '$':'USD', 'BS':'BOB'}[k] || 'PEN');
+}
+function dinero(n, m){ return MONEDAS[monedaIso(m)].s+' '+(Math.round((Number(n)||0)*100)/100).toFixed(2); }
+// {PEN: suma, USD: suma…} de `valor(x)` según `moneda(x)`, en el orden de MONEDAS.
+function sumaPorMoneda(items, valor, moneda){
+  const t = {};
+  for(const iso of Object.keys(MONEDAS)){
+    const de = items.filter(x=>monedaIso(moneda(x))===iso);
+    if(de.length) t[iso] = de.reduce((a,x)=>a+(Number(valor(x))||0), 0);
+  }
+  return t;
+}
+function dineros(t){ const ks = Object.keys(t||{}); return ks.length ? ks.map(k=>dinero(t[k],k)).join(' · ') : dinero(0,'PEN'); }
+// Fechas en el español del navegador (es-PE, es-EC, es-BO…); si no está en español, español neutro.
+const IDIOMA = /^es\b/i.test(navigator.language||'') ? navigator.language : 'es';
+function fmtFecha(iso){
+  if(!iso) return '—';
+  const d = new Date(iso);
+  return isNaN(d) ? String(iso) : d.toLocaleString(IDIOMA,{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',hour12:true});
+}
+// Aviso breve: dura según lo que haya que leer.
+function toast(msg){
+  document.querySelectorAll('.toast').forEach(t=>t.remove());
+  const d = document.createElement('div'); d.className='toast'; d.setAttribute('role','status'); d.textContent = msg;
+  document.body.appendChild(d); setTimeout(()=>d.remove(), Math.min(9000, Math.max(2600, String(msg).length*70)));
+}
+
+// ── Modales (nunca los diálogos del navegador) ─────────────────────────────
+// `abrirModal` pone el velo, atrapa el foco, cierra con Esc / clic fuera y devuelve el
+// foco a donde estaba. `alCerrar` corre solo si se cerró sin decidir.
+let modalN = 0;
+function abrirModal(html, alCerrar, ancho){
+  const antes = document.activeElement, id = 'tm'+(++modalN);
+  const ov = document.createElement('div'); ov.className = 'tm-velo';
+  ov.innerHTML = `<div class="tm-caja" role="dialog" aria-modal="true" aria-labelledby="${id}"${ancho?` style="max-width:${ancho}px"`:''}>${html.replace('<h2>', `<h2 id="${id}">`)}</div>`;
+  const cerrar = () => { ov.remove(); if(antes && antes.isConnected) antes.focus(); };
+  const soltar = () => { cerrar(); if(alCerrar) alCerrar(); };
+  ov.addEventListener('mousedown', e=>{ if(e.target===ov) soltar(); });
+  ov.addEventListener('keydown', e=>{
+    if(e.key==='Escape'){ e.stopPropagation(); soltar(); return; }
+    if(e.key!=='Tab') return;
+    const f = [...ov.querySelectorAll('button,input,select,textarea,a[href]')].filter(x=>!x.disabled && x.offsetParent);
+    if(!f.length) return;
+    const ult = f[f.length-1];
+    if(e.shiftKey && document.activeElement===f[0]){ e.preventDefault(); ult.focus(); }
+    else if(!e.shiftKey && document.activeElement===ult){ e.preventDefault(); f[0].focus(); }
+  });
+  document.body.appendChild(ov);
+  const foco = ov.querySelector('[data-foco]') || ov.querySelector('button,input'); if(foco) foco.focus();
+  return {ov, cerrar, soltar};
+}
+// Pregunta. Sin `op.campo` resuelve true/false; con campo, el texto escrito o null si se
+// canceló. op: {peligro, campo:{etiqueta, tipo, valor, ayuda, opcional}}.
+function modalConfirmar(titulo, mensaje, textoOk, op){
+  op = op||{};
+  const c = op.campo, no = c ? null : false;
+  return new Promise(res=>{
+    const campo = !c ? '' : `<label class="tm-campo">${esc(c.etiqueta)}
+        ${c.tipo==='textarea' ? `<textarea rows="3" data-foco>${esc(c.valor||'')}</textarea>`
+          : `<input type="${esc(c.tipo||'text')}" value="${esc(c.valor||'')}" autocomplete="off" data-foco${c.numerico?' inputmode="numeric"':''}>`}
+        ${c.ayuda?`<small>${esc(c.ayuda)}</small>`:''}<span class="tm-err" role="alert"></span></label>`;
+    const m = abrirModal(`<h2>${esc(titulo)}</h2><div class="tm-msg">${esc(mensaje||'')}</div>${campo}
+      <div class="tm-pie"><button type="button" class="tm-no">Cancelar</button>
+        <button type="button" class="tm-si${op.peligro?' peligro':''}"${c||op.peligro?'':' data-foco'}>${esc(textoOk||'Confirmar')}</button></div>`, ()=>res(no));
+    const inp = c && m.ov.querySelector('.tm-campo input,.tm-campo textarea');
+    const ok = () => {
+      const v = c ? inp.value.trim() : true;
+      if(c && !v && !c.opcional){ m.ov.querySelector('.tm-err').textContent = 'Completa este dato.'; inp.focus(); return; }
+      m.cerrar(); res(v);
+    };
+    m.ov.querySelector('.tm-no').onclick = m.soltar;
+    m.ov.querySelector('.tm-si').onclick = ok;
+    if(c && c.tipo!=='textarea') inp.addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); ok(); } });
+  });
+}
+// Aviso que hay que leer (un solo botón); `detalle` sale en monoespaciado para copiarlo.
+function modalAviso(titulo, mensaje, detalle){
+  return new Promise(res=>{
+    const m = abrirModal(`<h2>${esc(titulo)}</h2><div class="tm-msg">${esc(mensaje||'')}</div>${detalle?`<pre class="tm-pre">${esc(detalle)}</pre>`:''}
+      <div class="tm-pie"><button type="button" class="tm-si" data-foco>Entendido</button></div>`, ()=>res());
+    m.ov.querySelector('.tm-si').onclick = ()=>{ m.cerrar(); res(); };
+  });
+}
+
+// ── Listas con buscador, filtros y páginas (en el navegador) ───────────────
+// La barra se pinta una sola vez por carga: al escribir solo se repinta el cuerpo, así no
+// se pierde el foco. Lo escrito en los campos de cada fila (con id) se conserva.
+// cfg: {cont, items, texto(x), filtros:[{id, etiqueta, opciones:[[valor, texto]], pasa(x, valor)}],
+//       buscar, porPagina, unidad:[uno, varios], pintar(pagina, filtrados), vacio, barra, cuerpo, pie}
+const LISTAS = {};
+const sinTildes = s => String(s==null?'':s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+function guardaCampos(L){ L.cfg.cuerpo.querySelectorAll('input[id],select[id],textarea[id]').forEach(e=>{ L.est.borr[e.id] = e.value; }); }
+function listaTorre(id, cfg){
+  if(LISTAS[id]) guardaCampos(LISTAS[id]);
+  const est = (LISTAS[id]||{}).est || {q:'', f:{}, pag:1, borr:{}};
+  const L = LISTAS[id] = {cfg, est};
+  if(cfg.cont){
+    cfg.cont.innerHTML = `<div class="lst-barra" id="lst_b_${id}"></div><div id="lst_c_${id}"></div><div class="lst-pie" id="lst_p_${id}"></div>`;
+    cfg.barra = document.getElementById('lst_b_'+id); cfg.cuerpo = document.getElementById('lst_c_'+id); cfg.pie = document.getElementById('lst_p_'+id);
+  }
+  // Los índices de texto se arman una vez por carga: buscar no recorre los objetos en cada tecla.
+  L.idx = new Map(cfg.items.map(x=>[x, sinTildes(cfg.texto(x))]));
+  const hay = cfg.items.length > 0;
+  cfg.barra.style.display = hay ? '' : 'none';
+  cfg.barra.innerHTML = !hay ? '' : `<label class="lst-q">⟦i:lupa⟧<input type="search" id="lst_q_${id}" value="${esc(est.q)}" placeholder="${esc(cfg.buscar||'Buscar')}" aria-label="${esc(cfg.buscar||'Buscar')}" oninput="listaPon('${id}','q',this.value)"></label>`
+    + (cfg.filtros||[]).filter(f=>f.opciones.length>1).map(f=>`<select aria-label="${esc(f.etiqueta)}" onchange="listaPon('${id}',${jsa(f.id)},this.value)">
+        <option value="">${esc(f.etiqueta)}</option>${f.opciones.map(([v,t])=>`<option value="${esc(v)}"${est.f[f.id]===v?' selected':''}>${esc(t)}</option>`).join('')}</select>`).join('')
+    + `<span class="lst-n" id="lst_n_${id}" role="status"></span>`;
+  // Un filtro recordado cuya opción ya no existe no puede dejar la lista vacía sin explicación.
+  for(const f of cfg.filtros||[]) if(est.f[f.id] && !(f.opciones.length>1 && f.opciones.some(o=>o[0]===est.f[f.id]))) delete est.f[f.id];
+  listaPinta(id);
+}
+function listaPon(id, k, v){
+  const est = LISTAS[id].est; est.pag = 1;
+  if(k==='q') est.q = v; else if(v) est.f[k] = v; else delete est.f[k];
+  listaPinta(id);
+}
+function listaPagina(id, n){
+  LISTAS[id].est.pag = n; listaPinta(id);
+  const b = LISTAS[id].cfg.barra; b.scrollIntoView({block:'nearest'});
+  const p = LISTAS[id].cfg.pie.querySelector('.lst-pag'); if(p) p.focus();
+}
+function listaLimpia(id){ LISTAS[id].est.q=''; LISTAS[id].est.f={}; LISTAS[id].est.pag=1; listaTorre(id, LISTAS[id].cfg); const q=document.getElementById('lst_q_'+id); if(q) q.focus(); }
+function listaPinta(id){
+  const {cfg, est, idx} = LISTAS[id];
+  const pal = sinTildes(est.q).split(/\s+/).filter(Boolean);
+  const vis = cfg.items.filter(x=>pal.every(p=>idx.get(x).includes(p)) && (cfg.filtros||[]).every(f=>!est.f[f.id] || f.pasa(x, est.f[f.id])));
+  const por = cfg.porPagina||20, pags = Math.max(1, Math.ceil(vis.length/por));
+  est.pag = Math.min(Math.max(1, est.pag), pags);
+  const u = cfg.unidad||['resultado','resultados'], ini = (est.pag-1)*por;
+  guardaCampos(LISTAS[id]);
+  if(vis.length || !cfg.items.length) cfg.cuerpo.innerHTML = vis.length ? cfg.pintar(vis.slice(ini, ini+por), vis) : (cfg.vacio||'');
+  else cfg.cuerpo.innerHTML = `<div class="empty">Nada coincide con tu búsqueda.<br><button type="button" class="btn-sec" style="margin-top:12px" onclick="listaLimpia('${id}')">Limpiar búsqueda y filtros</button></div>`;
+  cfg.cuerpo.querySelectorAll('input[id],select[id],textarea[id]').forEach(e=>{ if(est.borr[e.id]!=null) e.value = est.borr[e.id]; });
+  if(cfg.alPintar) cfg.alPintar(vis);
+  const n = document.getElementById('lst_n_'+id);
+  if(n) n.textContent = (vis.length===cfg.items.length ? '' : vis.length+' de ')+cfg.items.length+' '+(cfg.items.length===1?u[0]:u[1]);
+  cfg.pie.innerHTML = pags<2 ? '' : `<button type="button" class="btn-sec" ${est.pag===1?'disabled':''} onclick="listaPagina('${id}',${est.pag-1})">Anterior</button>
+    <span class="lst-pag" tabindex="-1">Página ${est.pag} de ${pags}</span>
+    <button type="button" class="btn-sec" ${est.pag===pags?'disabled':''} onclick="listaPagina('${id}',${est.pag+1})">Siguiente</button>`;
+}
+// Opciones de un filtro con solo los valores que existen en los datos.
+function opcionesDe(items, valor, nombres){
+  const hay = new Set(items.map(valor)); return Object.entries(nombres).filter(([k])=>hay.has(k));
+}
+const nombreMoneda = Object.fromEntries(Object.entries(MONEDAS).map(([k,m])=>[k, m.pais+' · '+m.s]));
+
 const FILTROS = [
   ['pendiente_triage','Por aprobar'],
   ['activada','Activadas'],
   ['rechazada','Rechazadas'],
   ['','Todas'],
 ];
+const SLUG_FILTRO = {pendiente_triage:'por-aprobar', activada:'activadas', rechazada:'rechazadas', '':'todas'};
 let filtro = 'pendiente_triage';
 let cache = [];
 let modoGlobal = 'marcha_blanca';
@@ -3276,16 +3620,6 @@ function salir(){
   localStorage.removeItem('pichangol_admin_usr');
   location.reload();
 }
-// Colapsa / expande la barra lateral y recuerda la preferencia.
-function toggleSide(){
-  const s = document.getElementById('side');
-  s.classList.toggle('collapsed');
-  try{ localStorage.setItem('pg_side_collapsed', s.classList.contains('collapsed')?'1':'0'); }catch(e){}
-}
-function restaurarSide(){
-  try{ if(localStorage.getItem('pg_side_collapsed')==='1')
-    document.getElementById('side').classList.add('collapsed'); }catch(e){}
-}
 function mostrarApp(){
   document.getElementById('gate').style.display='none';
   document.getElementById('app').style.display='block';
@@ -3293,9 +3627,10 @@ function mostrarApp(){
   const usr = localStorage.getItem('pichangol_admin_usr') || '';
   const av = document.getElementById('avatarOp');
   if(av){ av.textContent = (usr[0]||'P').toUpperCase(); av.title = usr || 'Operador'; }
-  renderTabs();
   renderResumen();
+  aplicarRuta();
   cargarDisputas();
+  cargarPendientes();
   cargarModo();
   cargarCanal();
   cargarPichangaModo();
@@ -3360,32 +3695,12 @@ function renderMantenimiento(){
         Primero revisa qué encontró; recién ahí borra.
       </div>
       <div class="actions" style="flex-wrap:wrap;gap:8px">
-        <button class="btn-ap" onclick="revisarStorage()">\U0001F50D Revisar archivos huérfanos</button>
+        <button class="btn-ap" onclick="revisarStorage()">⟦i:lupa⟧ Revisar archivos huérfanos</button>
         <button class="btn-rc" onclick="limpiarStorage()">⟦i:papelera⟧ Borrar huérfanos</button>
       </div>
       <div id="stg_res" class="row" style="margin-top:8px;color:var(--muted)"></div>
       <div id="mant_res" class="row" style="margin-top:10px;color:var(--muted)"></div>
     </div>`;
-}
-function modalConfirmar(titulo, mensaje, textoOk){
-  return new Promise(res=>{
-    const ov = document.createElement('div');
-    ov.style.cssText = 'position:fixed;inset:0;background:rgba(10,20,15,.45);'+
-      'display:flex;align-items:center;justify-content:center;z-index:9999';
-    ov.innerHTML = `
-      <div style="background:#fff;border-radius:18px;max-width:420px;width:92%;padding:20px 22px;box-shadow:0 18px 50px rgba(0,0,0,.25)">
-        <div style="font-weight:800;font-size:16px">${titulo}</div>
-        <div style="color:var(--muted);font-size:13px;margin-top:6px;line-height:1.45">${mensaje}</div>
-        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:18px">
-          <button id="mc_no" style="padding:9px 16px;border-radius:999px;border:none;background:transparent;font-weight:700;cursor:pointer">Cancelar</button>
-          <button id="mc_si" class="btn-rc" style="padding:9px 18px;border-radius:999px;cursor:pointer;font-weight:800">${textoOk}</button>
-        </div>
-      </div>`;
-    ov.querySelector('#mc_no').onclick=()=>{ ov.remove(); res(false); };
-    ov.onclick=e=>{ if(e.target===ov){ ov.remove(); res(false); } };
-    ov.querySelector('#mc_si').onclick=()=>{ ov.remove(); res(true); };
-    document.body.appendChild(ov);
-  });
 }
 function pintarStorage(j){
   const el = document.getElementById('stg_res');
@@ -3397,16 +3712,16 @@ function pintarStorage(j){
   const stg = rx.proyecto_storage || '(no reconocido)';
   const mismo = rx.proyecto_bd && rx.proyecto_storage && rx.proyecto_bd === rx.proyecto_storage;
   const veTodo = rx.ve_todo === true ? 'sí' : (rx.ve_todo === false ? 'NO' : '(no se pudo leer)');
-  let cabecera = `<div style="margin-bottom:6px">Base de datos: <code>${bd}</code> · ` +
-    `Storage: <code>${stg}</code> ` +
+  let cabecera = `<div style="margin-bottom:6px">Base de datos: <code>${esc(bd)}</code> · ` +
+    `Storage: <code>${esc(stg)}</code> ` +
     (mismo ? '✓ mismo proyecto'
            : '<b style="color:#C13515">⟦i:alerta⟧ NO es el mismo proyecto: se comparan archivos de uno contra filas de otro</b>') +
-    `<br/>Usuario BD: <code>${rx.usuario_bd||'?'}</code> · ve todas las filas: ` +
+    `<br/>Usuario BD: <code>${esc(rx.usuario_bd||'?')}</code> · ve todas las filas: ` +
     (rx.ve_todo === true ? '<b>sí</b>'
       : `<b style="color:#C13515">${veTodo}</b> (si no las ve todas, un 0 no significa "limpio")`) +
     `<br/>Barrido automático: ` +
     (rx.barrido_auto
-      ? `<b style="color:#16804A">activado</b> (cada ${rx.barrido_horas||24} h)`
+      ? `<b style="color:#16804A">activado</b> (cada ${Number(rx.barrido_horas)||24} h)`
       : `<b>apagado</b> — sólo se limpia cuando pulsas el botón`) +
     `</div>`;
   // OJO: aquí va `+=`, no `=`. Con asignación estas ramas BORRABAN el
@@ -3414,7 +3729,7 @@ function pintarStorage(j){
   // interpretar el conteo (y por eso nunca llegó a verse en pantalla).
   if(rx.objetos_vistos === -1){
     cabecera += `<b style="color:#C13515">⟦i:alerta⟧ No se puede leer storage.objects</b>` +
-      `<br/>${rx.error_storage||''}<br/>Sin esto el barrido no ve nada (0 no significa "limpio").<br/>`;
+      `<br/>${esc(rx.error_storage||'')}<br/>Sin esto el barrido no ve nada (0 no significa "limpio").<br/>`;
   } else if(rx.objetos_vistos === 0){
     // Cero archivos NO siempre es un problema: en un ambiente recién montado
     // el Storage está legítimamente vacío. Sólo se alarma cuando además hay
@@ -3427,23 +3742,23 @@ function pintarStorage(j){
         `<br/>Revisa que DATABASE_URL apunte al mismo proyecto que el Storage.<br/>`;
   } else if(rx.objetos_vistos !== undefined){
     const porB = rx.objetos_por_bucket||{};
-    const det = Object.keys(porB).map(b=>`${b}: ${porB[b]}`).join(' · ');
-    cabecera += `Archivos vistos: <b>${rx.objetos_vistos}</b> (${det})<br/>`;
+    const det = Object.keys(porB).map(b=>`${esc(b)}: ${Number(porB[b])||0}`).join(' · ');
+    cabecera += `Archivos vistos: <b>${Number(rx.objetos_vistos)||0}</b> (${det})<br/>`;
   }
   const fam = j.familias||{};
   const lineas = Object.keys(fam).map(k=>{
     const f = fam[k];
-    if(f.error) return `• ${k}: no se pudo leer (${f.error})`;
-    if(f.omitida) return `• ${k}: <span style="color:#9A4F08">omitida</span> — ${f.omitida}`;
-    return `• ${k}: ${f.n}` + (f.n && f.ejemplos&&f.ejemplos.length ? ` (ej. ${f.ejemplos[0]})` : '');
+    if(f.error) return `• ${esc(k)}: no se pudo leer (${esc(f.error)})`;
+    if(f.omitida) return `• ${esc(k)}: <span style="color:#9A4F08">omitida</span> — ${esc(f.omitida)}`;
+    return `• ${esc(k)}: ${Number(f.n)||0}` + (f.n && f.ejemplos&&f.ejemplos.length ? ` (ej. ${esc(f.ejemplos[0])})` : '');
   });
   let desc = '';
   if((rx.desconocidos||[]).length){
     desc = `<br/><br/><b>No reconocidos (NO se borran):</b> ${rx.desconocidos.length}` +
-      `<br/>${rx.desconocidos.slice(0,5).map(x=>'· '+x).join('<br/>')}` +
+      `<br/>${rx.desconocidos.slice(0,5).map(x=>'· '+esc(x)).join('<br/>')}` +
       `<br/><i>Archivos que no corresponden a ninguna cancha ni a una carpeta conocida del sistema. Se listan para que los revises a mano.</i>`;
   }
-  el.innerHTML = cabecera + `<b>Huérfanos detectados: ${j.total||0}</b><br/>` + lineas.join('<br/>') + desc;
+  el.innerHTML = cabecera + `<b>Huérfanos detectados: ${Number(j.total)||0}</b><br/>` + lineas.join('<br/>') + desc;
 }
 async function revisarStorage(){
   const el = document.getElementById('stg_res');
@@ -3457,7 +3772,7 @@ async function revisarStorage(){
 async function limpiarStorage(){
   const ok = await modalConfirmar('¿Borrar los archivos huérfanos?',
     'Se eliminan del Storage los archivos cuyo dueño ya no existe. Las constancias de recargas y el arte compartido quedan intactos. Esto no se puede deshacer.',
-    'Sí, borrar');
+    'Sí, borrar', {peligro:true});
   if(!ok) return;
   const el = document.getElementById('stg_res');
   el.textContent = 'Borrando… (puede tomar un minuto)';
@@ -3473,8 +3788,10 @@ async function limpiarStorage(){
   }catch(e){ el.textContent='No se pudo borrar.'; }
 }
 async function resetTotal(){
-  if(!confirm('VIRGEN TOTAL\\n\\nBorra ABSOLUTAMENTE TODO del servidor, INCLUIDOS los reclamos de propiedad (las canchas dejan de estar reclamadas) y la config. Esto NO se puede deshacer.')) return;
-  if(!confirm('Última confirmación: se borrará TODO el estado del servidor. ¿Continuar?')) return;
+  if(!await modalConfirmar('¿Borrar todo el servidor?', 'Se borra absolutamente todo, incluidos los reclamos de propiedad (las canchas dejan de estar reclamadas) y la configuración. No se puede deshacer.', 'Continuar', {peligro:true})) return;
+  const clave = await modalConfirmar('Última confirmación', 'Se borrará todo el estado del servidor.', 'Borrar todo', {peligro:true, campo:{etiqueta:'Escribe BORRAR para confirmar'}});
+  if(clave===null) return;
+  if(clave.toUpperCase()!=='BORRAR'){ toast('No se borró nada: la palabra no coincide.'); return; }
   try{
     const r = await fetch('/admin/api/reset-total',{method:'POST',headers:headers()});
     if(r.status===401){ salir(); return; }
@@ -3488,8 +3805,8 @@ async function resetTotal(){
   }catch(e){ document.getElementById('mant_res').textContent='No se pudo.'; }
 }
 async function resetVirgen(){
-  if(!confirm('¿DEJAR EL SERVIDOR EN VIRGEN?\\n\\nBorra pagos, saldos, suscripciones, tarjetas guardadas y vistas. CONSERVA las canchas reclamadas y la config. Esto NO se puede deshacer.')) return;
-  if(!confirm('Confirma otra vez: se pondrán TODOS los saldos en 0 y se borrará todo el historial de transacciones.')) return;
+  if(!await modalConfirmar('¿Dejar el servidor en virgen?', 'Borra pagos, saldos, suscripciones, tarjetas guardadas y vistas. Conserva las canchas reclamadas y la configuración. No se puede deshacer.', 'Continuar', {peligro:true})) return;
+  if(!await modalConfirmar('Última confirmación', 'Todos los saldos quedan en 0 y se borra el historial de transacciones.', 'Dejar en virgen', {peligro:true})) return;
   try{
     const r = await fetch('/admin/api/reset-virgen',{method:'POST',headers:headers()});
     if(r.status===401){ salir(); return; }
@@ -3504,7 +3821,7 @@ async function resetVirgen(){
   }catch(e){ document.getElementById('mant_res').textContent='No se pudo.'; }
 }
 async function borrarCobrosMatricula(){
-  if(!confirm('¿Borrar los cobros de matrícula del reporte? (pruebas). No toca saldos ni liquidaciones.')) return;
+  if(!await modalConfirmar('¿Borrar los cobros de matrícula?', 'Solo salen del reporte (pruebas). No toca saldos ni liquidaciones.', 'Borrar cobros', {peligro:true})) return;
   try{
     const r = await fetch('/admin/api/borrar-cobros-matricula',{method:'POST',headers:headers()});
     if(r.status===401){ salir(); return; }
@@ -3514,7 +3831,7 @@ async function borrarCobrosMatricula(){
   }catch(e){ document.getElementById('mant_res').textContent='No se pudo.'; }
 }
 async function reiniciarPagos(){
-  if(!confirm('¿Reiniciar TODO el libro de pagos? (pruebas). Borra matrículas, reservas, recargas, servicios y liquidaciones del reporte. No toca saldos.')) return;
+  if(!await modalConfirmar('¿Reiniciar todo el libro de pagos?', 'Borra matrículas, reservas, recargas, servicios y liquidaciones del reporte (pruebas). No toca saldos.', 'Reiniciar', {peligro:true})) return;
   try{
     const r = await fetch('/admin/api/reiniciar-pagos',{method:'POST',headers:headers()});
     if(r.status===401){ salir(); return; }
@@ -3525,7 +3842,7 @@ async function reiniciarPagos(){
   }catch(e){ document.getElementById('mant_res').textContent='No se pudo.'; }
 }
 async function borrarSuscripcionesAlumno(){
-  if(!confirm('¿Borrar TODAS las suscripciones mes a mes de alumnos? (pruebas)')) return;
+  if(!await modalConfirmar('¿Borrar las suscripciones de alumnos?', 'Se borran todos los débitos mes a mes (pruebas).', 'Borrar', {peligro:true})) return;
   try{
     const r = await fetch('/admin/api/borrar-suscripciones-alumno',{method:'POST',headers:headers()});
     if(r.status===401){ salir(); return; }
@@ -3660,30 +3977,34 @@ async function cargarMargenes(){
   if(!r.ok) return;
   renderMargenes(await r.json());
 }
+// Una columna por moneda con movimiento: los países nunca se suman entre sí.
+function tablaMonedas(porMoneda, filas){
+  const isos = Object.keys(MONEDAS).filter(k=>porMoneda[k]);
+  if(!isos.length) return '<div class="row" style="margin:10px 0">Aún no hay cobros registrados.</div>';
+  return `<div class="tabla"><table><thead><tr><th></th>${isos.map(k=>`<th class="num">${nombreMoneda[k]}</th>`).join('')}</tr></thead>
+    <tbody>${filas.map(([t,k,fuerte])=>`<tr${fuerte?' class="fuerte"':''}><td>${t}</td>${isos.map(i=>`<td class="num">${dinero(porMoneda[i][k], i)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+}
 function renderMargenes(m){
-  const s = v => 'S/ ' + (Number(v)||0).toFixed(2);
-  const fila = (t,v,extra='') => `<div class="row" style="display:flex;justify-content:space-between;${extra}"><span>${t}</span><span>${v}</span></div>`;
   document.getElementById('margenes').innerHTML =
     `<div class="card"><div class="top"><h3>Márgenes ⟦MARCA⟧ (comisiones)</h3></div>
       <div class="row">Tus INGRESOS (comisiones de matrículas y reservas + servicios)
-        menos el COSTO real del banco/pasarela (Culqi) sobre todo lo cobrado por
+        menos el COSTO del banco/pasarela sobre todo lo cobrado por
         tarjeta (matrículas + recargas de saldo + servicios). Ajusta la tasa del
         banco con tu tarifa real.</div>
-      ${fila('Comisión de matrículas · '+m.cobros_matricula, '<b>'+s(m.comision_matricula_soles)+'</b>')}
-      ${fila('Comisión de reservas · '+m.cobros_reserva, '<b>'+s(m.comision_reserva_soles)+'</b>')}
-      ${fila('Ingresos por servicios · '+(m.cobros_servicios||0), '<b>'+s(m.ingresos_servicios_soles)+'</b>')}
-      ${fila('= Ingresos ⟦MARCA⟧ (total)', '<b>'+s(m.ingresos_pcg_soles)+'</b>', 'color:#1B2140')}
-      <hr style="border:none;border-top:1px solid var(--border);margin:8px 0">
-      ${fila('Bruto procesado por tarjeta (matrículas + recargas + servicios)', s(m.bruto_procesado_soles), 'color:var(--muted)')}
+      ${tablaMonedas(m.por_moneda||{}, [
+        ['Comisión de matrículas · '+m.cobros_matricula, 'comision_matricula_soles'],
+        ['Comisión de reservas · '+m.cobros_reserva, 'comision_reserva_soles'],
+        ['Ingresos por servicios · '+(m.cobros_servicios||0), 'ingresos_servicios_soles'],
+        ['Ingresos ⟦MARCA⟧', 'ingresos_pcg_soles', true],
+        ['Procesado por tarjeta', 'bruto_procesado_soles'],
+        ['Costo de la pasarela (estimado)', 'costo_banco_soles'],
+        ['Margen neto ⟦MARCA⟧', 'margen_pcg_soles', true]])}
       <div style="display:flex;align-items:center;gap:8px;margin:8px 0">
-        <span style="flex:1;font-weight:600;font-size:13px">− Costo pasarela/banco (Culqi)</span>
-        <input id="banco_pct" value="${m.banco_pct}" inputmode="decimal" style="width:80px;padding:9px 10px;
+        <span style="flex:1;font-weight:600;font-size:13px">Tasa del banco/pasarela</span>
+        <input id="banco_pct" aria-label="Tasa del banco o pasarela" value="${m.banco_pct}" inputmode="decimal" style="width:80px;padding:9px 10px;
           border:1px solid var(--border);border-radius:10px;font-family:inherit;font-size:14px;text-align:right">
         <span style="color:var(--muted);font-size:13px;min-width:16px">%</span>
       </div>
-      ${fila('Costo banco estimado', '− '+s(m.costo_banco_soles), 'color:var(--muted)')}
-      <hr style="border:none;border-top:1px solid var(--border);margin:8px 0">
-      ${fila('Margen neto ⟦MARCA⟧', s(m.margen_pcg_soles), 'font-weight:800;color:#1B2140')}
       <div class="actions"><button class="btn-ap" onclick="guardarBanco()">Guardar tasa banco</button></div>
     </div>
     <div class="card"><div class="top"><h3>Comisión cobrada del saldo (billetera)</h3></div>
@@ -3743,7 +4064,6 @@ async function cargarCircuito(){
     const r = await fetch('/admin/api/circuito',{headers:headers()});
     if(r.status===401){ salir(); return; }
     const j = await r.json();
-    const s = v => 'S/ ' + (Number(v)||0).toFixed(2);
     const fila = (t,v,extra='') => `<div class="row" style="display:flex;justify-content:space-between;${extra}"><span>${t}</span><span>${v}</span></div>`;
     const dir = j.directorio || {total:0, por_deporte:{}};
     const ret = j.retos || {total:0, pendientes:0, aceptados:0, jugados:0};
@@ -3760,11 +4080,11 @@ async function cargarCircuito(){
       `<div class="card"><div class="top"><h3>⟦i:trofeo⟧ Ingresos del circuito</h3></div>
         <div class="row">Lo que genera la capa de comunidad: membresías Pro (todo el
           monto es ingreso ⟦MARCA⟧) + comisión de inscripciones a torneos.</div>
-        ${fila('Membresías Pro · '+(j.pro.cobros||0), '<b>'+s(j.pro.total_soles)+'</b>')}
-        ${fila('Comisión de torneos · '+(j.torneos.inscripciones||0), '<b>'+s(j.torneos.comision_soles)+'</b>', 'color:var(--muted)')}
-        ${fila('(volumen bruto de torneos)', s(j.torneos.bruto_soles), 'color:var(--muted);font-size:12px')}
-        <hr style="border:none;border-top:1px solid var(--border);margin:8px 0">
-        ${fila('= Ingreso del circuito', '<b>'+s(j.ingreso_circuito_soles)+'</b>', 'font-weight:800;color:#1B2140')}
+        ${tablaMonedas(j.por_moneda||{}, [
+          ['Membresías Pro · '+(j.pro.cobros||0), 'pro_soles'],
+          ['Comisión de torneos · '+(j.torneos.inscripciones||0), 'torneos_comision_soles'],
+          ['Volumen bruto de torneos', 'torneos_bruto_soles'],
+          ['Ingreso del circuito', 'ingreso_soles', true]])}
       </div>
       <div class="card"><div class="top"><h3>⟦i:rayo⟧ Salud del circuito</h3></div>
         <div class="row">Actividad de la comunidad (retos + jugadores disponibles).
@@ -3809,7 +4129,7 @@ async function cargarRanking(){
     const j = await r.json();
     const deportes = j.deportes || [];
     let fresco = '—';
-    try{ if(j.actualizado) fresco = new Date(j.actualizado).toLocaleString(); }catch(e){}
+    try{ if(j.actualizado) fresco = fmtFecha(j.actualizado); }catch(e){}
     let cuerpo;
     if(!deportes.length){
       cuerpo = `<div class="row" style="color:var(--muted)">Aún no llega el ranking.
@@ -3864,9 +4184,9 @@ async function cargarPro(){
         ? '<span style="background:#FFF4E5;color:#9A4F08;font-weight:800;font-size:11px;padding:2px 8px;border-radius:999px">⟦i:regalo⟧ cortesía</span>'
         : '<span style="color:var(--muted);font-size:12px">pagada</span>';
       let hasta = '—';
-      try{ if(m.hasta) hasta = new Date(m.hasta).toLocaleDateString(); }catch(e){}
+      try{ if(m.hasta) hasta = new Date(m.hasta).toLocaleDateString(IDIOMA); }catch(e){}
       const acc = m.cortesia && m.activa
-        ? `<button class="btn-rc" style="padding:3px 10px;font-size:11.5px" onclick="revocarCortesia('${esc(m.email)}')">Revocar</button>`
+        ? `<button class="btn-rc" style="padding:3px 10px;font-size:11.5px" onclick="revocarCortesia(${jsa(m.email)})">Revocar</button>`
         : '';
       return `<tr><td style="padding:4px 6px">${esc(m.email)}</td>`+
              `<td style="padding:4px 6px">${esc(m.pais||'PE')}</td>`+
@@ -3986,7 +4306,7 @@ async function guardarProPrecio(iso){
   else toast('No se pudo guardar');
 }
 async function renovarPro(){
-  if(!confirm('¿Renovar ahora las membresías Pro vencidas? Cobra de la billetera de cada jugador.')) return;
+  if(!await modalConfirmar('¿Renovar las membresías Pro vencidas?', 'Se cobra ahora de la billetera de cada jugador.', 'Renovar y cobrar')) return;
   const r = await fetch('/pagos/pro/renovar-vencidas',{method:'POST',headers:headers()});
   if(r.status===401){ salir(); return; }
   const j = await r.json();
@@ -4028,7 +4348,7 @@ async function darRegaloSaldo(){
   else toast('No se pudo regalar: '+(j.error||'error'));
 }
 async function revocarCortesia(email){
-  if(!confirm(`¿Revocar el Pro de cortesía de ${email}? Pierde el acceso Pro al instante.`)) return;
+  if(!await modalConfirmar('¿Revocar el Pro de cortesía?', email+' pierde el acceso Pro al instante.', 'Revocar', {peligro:true})) return;
   const r = await fetch('/pagos/pro/cortesia',{method:'POST',headers:headers(),
     body:JSON.stringify({email, dias:0})});
   if(r.status===401){ salir(); return; }
@@ -4082,11 +4402,11 @@ function renderEmpresa(d, v){
       </div>
       <div class="row" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border)">
         <b>Así se ve hoy:</b><br>
-        ${v.razon_social||''} · ${v.doc_etiqueta||'RUC'} ${v.ruc||''}<br>
-        ${v.direccion||''}<br>
-        WhatsApp: ${(v.whatsapps||[]).length ? v.whatsapps.map(w=>`${tiPais(w.bandera)}<a href="${w.url}" target="_blank" rel="noopener">${w.bonito}</a> ${w.pais}`).join(' · ') : '<span style="color:var(--rojo)">ninguno configurado</span>'}<br>
-        <a href="mailto:${v.correo||''}">${v.correo||'—'}</a> · ${v.horario||''}<br>
-        <span style="color:var(--muted)">Privacidad / eliminar cuenta: ${v.correo_privacidad||v.correo||'—'}</span>
+        ${esc(v.razon_social)} · ${esc(v.doc_etiqueta||'RUC')} ${esc(v.ruc)}<br>
+        ${esc(v.direccion)}<br>
+        WhatsApp: ${(v.whatsapps||[]).length ? v.whatsapps.map(w=>`${tiPais(w.bandera)}<a href="${esc(urlSegura(w.url))}" target="_blank" rel="noopener">${esc(w.bonito)}</a> ${esc(w.pais)}`).join(' · ') : '<span style="color:var(--rojo)">ninguno configurado</span>'}<br>
+        <a href="mailto:${esc(v.correo)}">${esc(v.correo||'—')}</a> · ${esc(v.horario)}<br>
+        <span style="color:var(--muted)">Privacidad / eliminar cuenta: ${esc(v.correo_privacidad||v.correo||'—')}</span>
       </div></div>`;
 }
 async function cargarCorreos(){
@@ -4098,12 +4418,13 @@ async function cargarCorreos(){
     if(r.status===401){ salir(); return; }
     const j = await r.json();
     const est = {enviado:'enviado', pendiente:'pendiente', fallo:'falló', sin_proveedor:'sin proveedor', vencido:'vencido'};
-    const cuenta = Object.entries(j.cuenta||{}).map(([k,v])=>`<span class="chip">${esc(est[k]||k)} · ${v}</span>`).join(' ');
-    const filas = (j.ultimos||[]).map(m=>`<tr>
-        <td style="white-space:nowrap">${esc((m.creado||'').slice(0,16).replace('T',' '))}</td>
-        <td>${esc(m.para||'')}<br><small style="color:var(--muted)">${esc(m.rol==='dueno'?'recibe':(m.rol==='cliente'?'pagó':m.rol||''))} · ${esc(m.tipo||'')}</small></td>
-        <td>${esc(m.asunto||'')}${m.error?`<br><small style="color:var(--rojo)">${esc(m.error)}</small>`:''}</td>
-        <td style="white-space:nowrap">${esc(est[m.estado]||m.estado||'')}${['fallo','sin_proveedor','vencido'].includes(m.estado)?` <button class="btn-sec" onclick="reintentarCorreo('${esc(m.id)}')">Reintentar</button>`:''}</td></tr>`).join('');
+    const cuenta = Object.entries(j.cuenta||{}).map(([k,v])=>`<span class="liq-tag">${esc(est[k]||k)} · ${Number(v)}</span>`).join(' ');
+    colaCorreos(j);
+    const fila = m=>`<tr>
+        <td>${fmtFecha(m.creado)}</td>
+        <td>${esc(m.para||'')}<small>${esc(m.rol==='dueno'?'recibe':(m.rol==='cliente'?'pagó':m.rol||''))} · ${esc(m.tipo||'')}</small></td>
+        <td>${esc(m.asunto||'')}${m.error?`<small style="color:var(--rojo)">${esc(m.error)}</small>`:''}</td>
+        <td>${esc(est[m.estado]||m.estado||'')}${['fallo','sin_proveedor'].includes(m.estado)?` <button class="btn-sec" onclick="reintentarCorreo(${jsa(m.id)})">Reintentar</button>`:''}</td></tr>`;
     box.innerHTML = `<div class="card"><div class="top"><h3>Correos de pago</h3></div>
       <div class="row">Cada pago (reserva, matrícula y cuotas, marketplace y bonos, recarga, Pro, bodega, torneo, boleador)
         manda un <b>recibo</b> a quien pagó y un <b>aviso</b> a quien recibe (dueño de la cancha, academia, vendedor,
@@ -4117,9 +4438,13 @@ async function cargarCorreos(){
         <button class="btn-ap" onclick="probarCorreo()">Enviar correo de prueba</button>
         <button class="btn-sec" onclick="cargarCorreos()">Actualizar</button>
       </div>
-      <div style="overflow-x:auto;margin-top:12px"><table class="tbl" style="width:100%;font-size:13px">
-        <thead><tr><th>Fecha (UTC)</th><th>Para</th><th>Asunto</th><th>Estado</th></tr></thead><tbody>${filas||'<tr><td colspan="4">—</td></tr>'}</tbody></table></div>
+      <div id="correosLista" style="margin-top:14px"></div>
     </div>`;
+    const ultimos = j.ultimos||[];
+    listaTorre('correos', {cont:document.getElementById('correosLista'), items:ultimos, unidad:['correo','correos'], porPagina:20, buscar:'Buscar por destinatario o asunto',
+      texto:m=>[m.para, m.asunto, m.tipo, m.error].join(' '),
+      filtros:[{id:'estado', etiqueta:'Todos los estados', opciones:opcionesDe(ultimos, m=>m.estado, est), pasa:(m,v)=>m.estado===v}],
+      vacio:'', pintar:pag=>`<div class="tabla"><table><thead><tr><th>Fecha</th><th>Para</th><th>Asunto</th><th>Estado</th></tr></thead><tbody>${pag.map(fila).join('')}</tbody></table></div>`});
   }catch(e){ box.innerHTML='<div class="card">Error de red.</div>'; }
 }
 async function probarCorreo(){
@@ -4188,7 +4513,7 @@ async function subirLogoMarca(inp){
   }catch(e){ msg.textContent='Error de red.'; }
 }
 async function quitarLogoMarca(){
-  if(!confirm('¿Volver al logo original?')) return;
+  if(!await modalConfirmar('¿Volver al logo original?', 'Se quita el logo que subiste en la web, los correos y el app.', 'Volver al original', {peligro:true})) return;
   const r = await fetch('/admin/api/marca/logo/quitar',{method:'POST',headers:headers()});
   if(r.ok){ toast('Volviste al logo original'); cargarLogoMarca(); } else toast('No se pudo');
 }
@@ -4199,7 +4524,7 @@ async function guardarEmpresa(){
   if(r.status===401){ salir(); return; }
   const j = await r.json().catch(()=>({}));
   if(r.ok && j.ok){ renderEmpresa(j.datos||{}, j.vista||{}); toast('Datos de la empresa guardados'); }
-  else alert(j.detail || 'No se pudo guardar');
+  else toast(j.detail || 'No se pudo guardar');
 }
 // ── Servicios extra: catálogo global + sugerencias de dueños ──
 let servCat = {servicios:[], tipos:{}, ambitos:{}, sugerencias:[]};
@@ -4225,16 +4550,16 @@ function renderServicios(){
       <td>${selAmb(s.ambito,'sa_'+s.clave)}</td>
       <td><input id="sn_${s.clave}" value="${esc(s.nombre)}" style="width:100%;min-width:160px;padding:8px 10px;border:1px solid var(--border);border-radius:10px;font-family:inherit;font-size:13.5px"></td>
       <td style="white-space:nowrap">
-        <button class="btn-sec" title="Guardar cambios" onclick="guardarServicio('${esc(s.clave)}')">⟦i:guardar⟧</button>
-        <button class="btn-sec" title="${s.activo?'Ocultar a dueños nuevos':'Volver a ofrecer'}" onclick="activarServicio('${esc(s.clave)}',${s.activo?'false':'true'})">${s.activo?'⟦i:pausa⟧':'⟦i:play⟧'}</button>
+        <button class="btn-sec" title="Guardar cambios" onclick="guardarServicio(${jsa(s.clave)})">⟦i:guardar⟧</button>
+        <button class="btn-sec" title="${s.activo?'Ocultar a dueños nuevos':'Volver a ofrecer'}" onclick="activarServicio(${jsa(s.clave)},${s.activo?'false':'true'})">${s.activo?'⟦i:pausa⟧':'⟦i:play⟧'}</button>
       </td>
     </tr>`).join('');
   const pend = (servCat.sugerencias||[]).filter(x=>x.estado==='pendiente');
   const sug = pend.length ? pend.map(x=>`
     <div class="row" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;border:1px solid #9A4F08;background:#FFF4E5;border-radius:12px;padding:10px 12px;margin-top:8px">
-      <div style="flex:1;min-width:220px"><b>${esc(x.texto)}</b><br><small style="color:var(--muted)">${esc(x.email)}${x.local?' · '+esc(x.local):''} · ${new Date((x.creado_en||0)*1000).toLocaleString('es-PE')}</small></div>
-      <button class="btn-ap" onclick="usarSugerencia('${esc(x.id)}','${esc(x.texto).replace(/'/g,'&#39;')}')">⟦i:mas⟧ Agregar al catálogo</button>
-      <button class="btn-sec" onclick="atenderSugerencia('${esc(x.id)}','descartada')">Descartar</button>
+      <div style="flex:1;min-width:220px"><b>${esc(x.texto)}</b><br><small style="color:var(--muted)">${esc(x.email)}${x.local?' · '+esc(x.local):''} · ${new Date((x.creado_en||0)*1000).toLocaleString(IDIOMA)}</small></div>
+      <button class="btn-ap" onclick="usarSugerencia(${jsa(x.id)},${jsa(x.texto)})">⟦i:mas⟧ Agregar al catálogo</button>
+      <button class="btn-sec" onclick="atenderSugerencia(${jsa(x.id)},'descartada')">Descartar</button>
     </div>`).join('') : '<div class="row" style="color:var(--muted)">Sin sugerencias pendientes.</div>';
   document.getElementById('serviciosPanel').innerHTML =
     `<div class="card"><div class="top"><h3>Servicios extra (catálogo global)</h3></div>
@@ -4248,7 +4573,7 @@ function renderServicios(){
         <thead><tr style="text-align:left;color:var(--muted);font-size:12px"><th></th><th>Servicio</th><th>Cobro</th><th>Ámbito</th><th>Nombre visible</th><th></th></tr></thead>
         <tbody>${filas}</tbody></table></div>
       <div class="row" style="margin-top:16px;padding-top:12px;border-top:1px solid var(--border)"><b>⟦i:mas⟧ Nuevo servicio</b>
-        <div style="display:grid;grid-template-columns:70px 1fr 1fr 1fr 1fr auto;gap:8px;margin-top:8px;align-items:center">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:8px;margin-top:8px;align-items:center">
           <input id="ns_emoji" placeholder="🏊" maxlength="4" ${inp}>
           <input id="ns_nombre" placeholder="Nombre visible (ej. Piscina)" ${inp}>
           <input id="ns_clave" placeholder="clave (ej. piscina)" ${inp}>
@@ -4263,7 +4588,7 @@ async function postServicio(body){
   if(r.status===401){ salir(); return false; }
   const j = await r.json().catch(()=>({}));
   if(r.ok && j.ok){ servCat = j; renderServicios(); toast('Catálogo guardado'); return true; }
-  alert(j.detail || 'No se pudo guardar'); return false;
+  toast(j.detail || 'No se pudo guardar'); return false;
 }
 function guardarServicio(clave){
   const s = (servCat.servicios||[]).find(x=>x.clave===clave); if(!s) return;
@@ -4278,12 +4603,12 @@ function nuevoServicio(){
 async function activarServicio(clave, activo){
   const r = await fetch('/admin/api/servicios-extra/'+encodeURIComponent(clave)+'/activo',{method:'POST',headers:headers(),body:JSON.stringify({activo})});
   if(r.status===401){ salir(); return; }
-  const j = await r.json().catch(()=>({})); if(r.ok && j.ok){ servCat = j; renderServicios(); } else alert(j.detail||'No se pudo');
+  const j = await r.json().catch(()=>({})); if(r.ok && j.ok){ servCat = j; renderServicios(); } else toast(j.detail||'No se pudo');
 }
 async function atenderSugerencia(id, estado){
   const r = await fetch('/admin/api/servicios-extra/sugerencias/'+encodeURIComponent(id),{method:'POST',headers:headers(),body:JSON.stringify({estado})});
   if(r.status===401){ salir(); return; }
-  const j = await r.json().catch(()=>({})); if(r.ok && j.ok){ servCat = j; renderServicios(); } else alert(j.detail||'No se pudo');
+  const j = await r.json().catch(()=>({})); if(r.ok && j.ok){ servCat = j; renderServicios(); } else toast(j.detail||'No se pudo');
 }
 function usarSugerencia(id, texto){
   document.getElementById('ns_nombre').value = texto; document.getElementById('ns_clave').value = '';
@@ -4310,8 +4635,8 @@ let redesUI = {tab:'publicar', paso:1, tipo:'foto', fuente:'biblioteca', fuenteV
 try{ Object.assign(redesUI, JSON.parse(localStorage.getItem('pichangol_redes_ui')||'{}'), {paso:1}); }catch(e){}
 function rdUI(k, v){ redesUI[k]=v; try{ localStorage.setItem('pichangol_redes_ui', JSON.stringify({tab:redesUI.tab, tipo:redesUI.tipo, fuente:redesUI.fuente, fuenteVideo:redesUI.fuenteVideo})); }catch(e){} renderRedes(); }
 function rdPaso(n){ redesUI.paso = n; renderRedes(); const el=document.querySelector('.rd-paso[data-paso="'+n+'"]'); if(el && el.getBoundingClientRect().top < 0) el.scrollIntoView({block:'start', behavior:'smooth'}); }
-function rdTipo(t){
-  if(t==='foto' && redesSel.video){ if(!confirm('¿Cambiar a fotos? Se descarta el video elegido.')) return; quitarVideoRedes(); }
+async function rdTipo(t){
+  if(t==='foto' && redesSel.video){ if(!await modalConfirmar('¿Cambiar a fotos?', 'Se descarta el video elegido.', 'Cambiar a fotos')) return; quitarVideoRedes(); }
   rdUI('tipo', t);
 }
 function bibMsg(h){ document.querySelectorAll('.rd-bib-msg').forEach(m=>{ m.innerHTML = h; }); }
@@ -4331,7 +4656,7 @@ function renderRedes(){
       ? `<div style="margin-top:6px;padding:8px 10px;border-radius:10px;background:#FEF0ED;color:var(--rojo);font-weight:600">⟦i:alerta⟧ ${esc(fb.advertencia)} <small>(ver "Cómo conectar la página", paso 2)</small></div>`
       : fb.advertencia ? `<div style="margin-top:6px;padding:8px 10px;border-radius:10px;background:#FFF4E5;color:#9A4F08">⟦i:info⟧ ${esc(fb.advertencia)}</div>`
       : fb.token_tipo==='pagina' ? `<small style="color:var(--muted);margin-left:8px">token de página ✓${(fb.faltan||[]).length?' · sin '+esc(fb.faltan.join(', ')):''}</small>` : '');
-  const vence = fb.vence ? `vence el ${new Date(fb.vence*1000).toLocaleDateString('es-PE',{day:'2-digit',month:'short',year:'numeric'})}` : (fb.nombre ? 'no vence' : '');
+  const vence = fb.vence ? `vence el ${new Date(fb.vence*1000).toLocaleDateString(IDIOMA,{day:'2-digit',month:'short',year:'numeric'})}` : (fb.nombre ? 'no vence' : '');
   const origen = fb.origen==='torre' ? 'token guardado en la torre' : fb.origen==='railway' ? 'token de Railway' : '';
   const tokenCaja = `<details style="margin-top:8px" ${fb.configurado && !fb.nombre ? 'open' : ''}><summary style="cursor:pointer;font-weight:700;font-size:12.5px">⟦i:llave⟧ Token de Facebook ${fb.nombre?`<small style="color:var(--muted);font-weight:400">· ${esc(origen)}${vence?' · '+vence:''}</small>`:''}</summary>
       <div style="margin-top:6px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:#F6F8FC">
@@ -4355,7 +4680,7 @@ function renderRedes(){
   // ── PASO 1 · Contenido ───────────────────────────────────────────────────
   const locales = (redes.locales||[]).map(l=>`<option value="${esc(l.canchas[0].id)}"${redesSel.cancha===l.canchas[0].id?' selected':''}>${esc(l.local)}${l.zona?' · '+esc(l.zona):''} (${l.fotos.length} fotos)</option>`).join('');
   const loc = (redes.locales||[]).find(l=>l.canchas.some(c=>c.id===redesSel.cancha));
-  const fotosLocal = loc ? loc.fotos.map(u=>`<label style="position:relative;cursor:pointer"><img src="${esc(u)}" style="width:118px;height:118px;object-fit:cover;border-radius:12px;border:3px solid ${redesSel.fotos.includes(u)?'var(--green)':'transparent'};display:block"><input type="checkbox" ${redesSel.fotos.includes(u)?'checked':''} onchange="toggleFotoRedes('${esc(u)}',this.checked)" style="position:absolute;top:8px;left:8px;width:18px;height:18px"></label>`).join('') : '<small style="color:var(--muted)">Elige un local arriba. Si este ambiente no tiene locales con fotos, usa Google Fotos o tu computadora.</small>';
+  const fotosLocal = loc ? loc.fotos.map(u=>`<label style="position:relative;cursor:pointer"><img src="${esc(u)}" style="width:118px;height:118px;object-fit:cover;border-radius:12px;border:3px solid ${redesSel.fotos.includes(u)?'var(--green)':'transparent'};display:block"><input type="checkbox" ${redesSel.fotos.includes(u)?'checked':''} onchange="toggleFotoRedes(${jsa(u)},this.checked)" style="position:absolute;top:8px;left:8px;width:18px;height:18px"></label>`).join('') : '<small style="color:var(--muted)">Elige un local arriba. Si este ambiente no tiene locales con fotos, usa Google Fotos o tu computadora.</small>';
   const fuenteBtn = (k, txt) => `<button type="button" class="rd-sub${redesUI.fuente===k?' on':''}" onclick="rdUI('fuente','${k}')">${txt}</button>`;
   const fuenteFoto = redesUI.fuente==='local'
     ? `<select id="rd_local" ${inp} onchange="cambiarLocalRedes(this.value)"><option value="">— elige un local —</option>${locales}</select>
@@ -4366,7 +4691,7 @@ function renderRedes(){
        <small style="display:block;margin-top:6px;color:var(--muted)">Se comprimen en tu navegador (1600 px) y entran directo al collage. No se guardan en la biblioteca.</small>`
     : `<div id="rd_biblioteca"></div>`;
   const elegidas = redesSel.fotos.length ? `<div style="margin-top:12px;padding:10px 12px;border-radius:12px;background:#F3F5FF"><small style="font-weight:700">Elegidas para esta publicación · ${redesSel.fotos.length}/${redes.max_fotos||4}</small>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">${redesSel.fotos.map(u=>`<span style="position:relative;display:inline-block"><img src="${esc(u)}" style="width:72px;height:72px;object-fit:cover;border-radius:10px;display:block"><button type="button" title="Quitar" onclick="toggleFotoRedes('${esc(u)}',false)" style="position:absolute;top:-6px;right:-6px;width:22px;height:22px;border-radius:50%;border:0;background:#1B2140;color:#fff;font-weight:700;cursor:pointer;line-height:1">✕</button></span>`).join('')}</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">${redesSel.fotos.map(u=>`<span style="position:relative;display:inline-block"><img src="${esc(u)}" style="width:72px;height:72px;object-fit:cover;border-radius:10px;display:block"><button type="button" title="Quitar" onclick="toggleFotoRedes(${jsa(u)},false)" style="position:absolute;top:-6px;right:-6px;width:22px;height:22px;border-radius:50%;border:0;background:#1B2140;color:#fff;font-weight:700;cursor:pointer;line-height:1">✕</button></span>`).join('')}</div>
       <small style="color:var(--muted)">1 foto = imagen completa · 2 a 4 = collage. La primera es la principal.</small>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px;padding-top:8px;border-top:1px solid #E5E9F5"><button type="button" class="btn-sec" onclick="fotosAVideo()" ${fvOcupado?'disabled':''}>${fvOcupado?'<span class="rd-spin chico"></span> Armando el video…':'⟦i:video⟧ Convertir estas fotos en un video con movimiento'}</button>
         <select id="rd_fv_formato" style="padding:6px 10px;border:1px solid var(--border);border-radius:10px;font-family:inherit;font-size:12.5px"><option value="vertical">Vertical 9:16 · Reels</option><option value="cuadrado">Cuadrado 1:1</option></select>
@@ -4453,7 +4778,7 @@ function renderRedes(){
 
   // ── Historial ────────────────────────────────────────────────────────────
   const histN = (redes.historial||[]).length;
-  const hist = (redes.historial||[]).map(h=>`<div class="row" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;border-bottom:1px solid var(--border);padding:8px 0"><span>${h.ok?'⟦i:check⟧':'⟦i:alerta⟧'}</span><div style="flex:1;min-width:200px">${h.tipo==='video'?'⟦i:video⟧ ':'⟦i:imagen⟧ '}<b>${esc(h.titulo||h.video_nombre||'(sin título)')}</b> <small style="color:var(--muted)">· ${h.fuente==='agente'?'⟦i:robot⟧ agente'+(h.audiencia?' · '+esc(h.audiencia):''):esc(h.plantilla||'')} · ${h.tipo==='video'?('video '+esc(h.video_nombre||'')+' · '+Math.round((h.video_bytes||0)/1048576)+' MB'+(h.pulido?' · ⟦i:destello⟧ pulido'+(h.musica?' · ⟦i:musica⟧':'')+(h.subtitulos?' · '+h.subtitulos+' subtítulos':''):'')):(h.fotos+' foto(s)')} · ${new Date((h.creado_en||0)*1000).toLocaleString('es-PE')}</small>${h.error?`<br><small style="color:var(--rojo)">${esc(h.error)}</small>`:''}</div>${h.url?`<a class="btn-sec" href="${esc(h.url)}" target="_blank" rel="noopener">Ver en Facebook ↗</a>`:''}</div>`).join('') || '<div class="row" style="color:var(--muted)">Todavía no hay publicaciones.</div>';
+  const hist = (redes.historial||[]).map(h=>`<div class="row" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;border-bottom:1px solid var(--border);padding:8px 0"><span>${h.ok?'⟦i:check⟧':'⟦i:alerta⟧'}</span><div style="flex:1;min-width:200px">${h.tipo==='video'?'⟦i:video⟧ ':'⟦i:imagen⟧ '}<b>${esc(h.titulo||h.video_nombre||'(sin título)')}</b> <small style="color:var(--muted)">· ${h.fuente==='agente'?'⟦i:robot⟧ agente'+(h.audiencia?' · '+esc(h.audiencia):''):esc(h.plantilla||'')} · ${h.tipo==='video'?('video '+esc(h.video_nombre||'')+' · '+Math.round((h.video_bytes||0)/1048576)+' MB'+(h.pulido?' · ⟦i:destello⟧ pulido'+(h.musica?' · ⟦i:musica⟧':'')+(h.subtitulos?' · '+h.subtitulos+' subtítulos':''):'')):(h.fotos+' foto(s)')} · ${new Date((h.creado_en||0)*1000).toLocaleString(IDIOMA)}</small>${h.error?`<br><small style="color:var(--rojo)">${esc(h.error)}</small>`:''}</div>${h.url?`<a class="btn-sec" href="${esc(h.url)}" target="_blank" rel="noopener">Ver en Facebook ↗</a>`:''}</div>`).join('') || '<div class="row" style="color:var(--muted)">Todavía no hay publicaciones.</div>';
 
   // ── Pestañas ─────────────────────────────────────────────────────────────
   const tabBtn = (k, txt) => `<button type="button" class="${redesUI.tab===k?'on':''}" onclick="rdUI('tab','${k}')">${txt}</button>`;
@@ -4506,7 +4831,7 @@ function cambiarLocalRedes(id){
 }
 function toggleFotoRedes(u, on){
   const i = redesSel.fotos.indexOf(u);
-  if(on && i<0){ if(redesSel.fotos.length >= (redes.max_fotos||4)){ alert('Máximo '+(redes.max_fotos||4)+' fotos.'); renderRedes(); return; } redesSel.fotos.push(u); }
+  if(on && i<0){ if(redesSel.fotos.length >= (redes.max_fotos||4)){ toast('Máximo '+(redes.max_fotos||4)+' fotos.'); renderRedes(); return; } redesSel.fotos.push(u); }
   if(!on && i>=0) redesSel.fotos.splice(i,1);
   if(!redesSel.fotos.length){ redesSel.img = ''; redesSel.ext = ''; }
   const g = id => (document.getElementById(id)||{}).value || '';
@@ -4523,10 +4848,10 @@ function quitarSubidaRedes(i){
 function subirFotosRedes(inp){
   const files = Array.from(inp.files||[]); inp.value='';
   const max = redes.max_fotos||4, libres = max - redesSel.fotos.length;
-  if(libres <= 0){ alert('Ya tienes '+max+' fotos elegidas. Quita alguna para subir otra.'); return; }
-  if(files.length > libres) alert('Solo entran '+libres+' foto(s) más (máximo '+max+' por publicación). Se toman las primeras.');
+  if(libres <= 0){ toast('Ya tienes '+max+' fotos elegidas. Quita alguna para subir otra.'); return; }
+  if(files.length > libres) toast('Solo entran '+libres+' foto(s) más (máximo '+max+' por publicación). Se toman las primeras.');
   const msgUp = document.getElementById('rd_msg'); if(msgUp) msgUp.innerHTML = '<span class="rd-spin chico"></span> Preparando '+Math.min(files.length, libres)+' foto(s)…';
-  files.slice(0, libres).forEach(f=>{ const img = new Image(), url = URL.createObjectURL(f); img.onload = ()=>{ const M=1600,k=Math.min(1,M/Math.max(img.width,img.height)); const cv=document.createElement('canvas'); cv.width=Math.round(img.width*k); cv.height=Math.round(img.height*k); cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height); URL.revokeObjectURL(url); toggleFotoRedes(cv.toDataURL('image/jpeg',0.86), true); }; img.onerror = ()=>{ URL.revokeObjectURL(url); alert('No se pudo leer "'+f.name+'".'); }; img.src=url; });
+  files.slice(0, libres).forEach(f=>{ const img = new Image(), url = URL.createObjectURL(f); img.onload = ()=>{ const M=1600,k=Math.min(1,M/Math.max(img.width,img.height)); const cv=document.createElement('canvas'); cv.width=Math.round(img.width*k); cv.height=Math.round(img.height*k); cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height); URL.revokeObjectURL(url); toggleFotoRedes(cv.toDataURL('image/jpeg',0.86), true); }; img.onerror = ()=>{ URL.revokeObjectURL(url); toast('No se pudo leer "'+f.name+'".'); }; img.src=url; });
 }
 async function guardarTokenRedes(){
   const inp = document.getElementById('rd_token'), msg = document.getElementById('rd_token_msg'), btn = document.getElementById('rd_token_btn');
@@ -4536,13 +4861,13 @@ async function guardarTokenRedes(){
     const r = await fetch('/admin/api/redes/pichangol/token',{method:'POST',headers:headers(),body:JSON.stringify({token:tok})});
     const j = await r.json().catch(()=>({}));
     if(r.status===401){ salir(); return; }
-    if(r.ok && j.ok){ inp.value=''; toast('Token guardado'); redes.facebook = j.facebook || redes.facebook; renderRedes(); const m2=document.getElementById('rd_token_msg'); if(m2) m2.innerHTML = `<span style="color:var(--green);font-weight:700">✓ Listo.</span> Era un token de ${j.tipo==='pagina'?'página':'usuario'}${j.derivado?' → se obtuvo el de la página':''}${j.extendido?' (extendido a 60 días antes)':''}; ${j.vence?'vence el '+new Date(j.vence*1000).toLocaleDateString('es-PE'):'no vence'}.`; }
+    if(r.ok && j.ok){ inp.value=''; toast('Token guardado'); redes.facebook = j.facebook || redes.facebook; renderRedes(); const m2=document.getElementById('rd_token_msg'); if(m2) m2.innerHTML = `<span style="color:var(--green);font-weight:700">✓ Listo.</span> Era un token de ${j.tipo==='pagina'?'página':'usuario'}${j.derivado?' → se obtuvo el de la página':''}${j.extendido?' (extendido a 60 días antes)':''}; ${j.vence?'vence el '+new Date(j.vence*1000).toLocaleDateString(IDIOMA):'no vence'}.`; }
     else msg.innerHTML = `<span style="color:var(--rojo)">${esc(j.detail||'No se pudo guardar')}</span>`;
   }catch(e){ msg.innerHTML = '<span style="color:var(--rojo)">Error de red.</span>'; }
   btn.disabled = false;
 }
 async function olvidarTokenRedes(){
-  if(!confirm('¿Olvidar el token guardado en la torre? Volverá a usarse solo el de Railway.')) return;
+  if(!await modalConfirmar('¿Olvidar el token guardado?', 'Volverá a usarse solo el del servidor (Railway).', 'Olvidar', {peligro:true})) return;
   const r = await fetch('/admin/api/redes/pichangol/token/olvidar',{method:'POST',headers:headers()});
   const j = await r.json().catch(()=>({})); if(j.facebook) redes.facebook = j.facebook; renderRedes();
 }
@@ -4611,10 +4936,10 @@ function renderBiblioteca(){
   if(!bib){ [bF,bV,bC].forEach(b=>{ if(b) b.innerHTML = cargando; }); return; }
   const items = bib.items || [], fotos = items.filter(x=>x.tipo!=='video'), videos = items.filter(x=>x.tipo==='video');
   const enUso = new Set(redesSel.fotos);
-  const quitar = it => `<button type="button" title="Quitar de la biblioteca" onclick="bibQuitar('${it.id}')" style="position:absolute;top:6px;right:6px;width:22px;height:22px;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff;font-weight:700;cursor:pointer;line-height:1">✕</button>`;
-  const tFoto = (it, conQuitar) => `<div style="position:relative;width:118px"><label style="cursor:pointer;display:block"><img src="${esc(it.url)}" loading="lazy" style="width:118px;height:118px;object-fit:cover;border-radius:12px;border:3px solid ${enUso.has(it.url)?'var(--green)':'transparent'};display:block"><input type="checkbox" ${enUso.has(it.url)?'checked':''} onchange="toggleFotoRedes('${esc(it.url)}',this.checked)" style="position:absolute;top:8px;left:8px;width:18px;height:18px"></label><small style="display:block;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${it.usos?it.usos+' uso(s)':'sin usar'}</small>${conQuitar?quitar(it):''}</div>`;
+  const quitar = it => `<button type="button" title="Quitar de la biblioteca" onclick="bibQuitar(${jsa(it.id)})" style="position:absolute;top:6px;right:6px;width:22px;height:22px;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff;font-weight:700;cursor:pointer;line-height:1">✕</button>`;
+  const tFoto = (it, conQuitar) => `<div style="position:relative;width:118px"><label style="cursor:pointer;display:block"><img src="${esc(it.url)}" loading="lazy" style="width:118px;height:118px;object-fit:cover;border-radius:12px;border:3px solid ${enUso.has(it.url)?'var(--green)':'transparent'};display:block"><input type="checkbox" ${enUso.has(it.url)?'checked':''} onchange="toggleFotoRedes(${jsa(it.url)},this.checked)" style="position:absolute;top:8px;left:8px;width:18px;height:18px"></label><small style="display:block;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${it.usos?it.usos+' uso(s)':'sin usar'}</small>${conQuitar?quitar(it):''}</div>`;
   const tVideo = (it, conQuitar) => `<div style="position:relative;width:118px"><div style="width:118px;height:118px;border-radius:12px;background:#1B2140;display:flex;align-items:center;justify-content:center;color:#fff;font-size:28px">⟦i:play⟧</div><small style="display:block;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${esc(it.nombre||'video')}">${esc(it.nombre||'video')}${it.usos?' · '+it.usos+' uso(s)':''}</small>
-        ${conQuitar?quitar(it):`<button type="button" class="btn-ap" style="width:100%;margin-top:3px;padding:6px;font-size:12px" onclick="bibUsarVideo('${it.id}')" ${bibOcupado?'disabled':''}>${bibOcupado==='video:'+it.id?'<span class="rd-spin blanco"></span>':'Usar este video'}</button>`}</div>`;
+        ${conQuitar?quitar(it):`<button type="button" class="btn-ap" style="width:100%;margin-top:3px;padding:6px;font-size:12px" onclick="bibUsarVideo(${jsa(it.id)})" ${bibOcupado?'disabled':''}>${bibOcupado==='video:'+it.id?'<span class="rd-spin blanco"></span>':'Usar este video'}</button>`}</div>`;
   const elegir = `<button type="button" class="btn-sec" onclick="bibElegir()" ${bibOcupado?'disabled':''}>${bibOcupado==='elegir'?'<span class="rd-spin blanco"></span> Esperando tu selección en Google Fotos…':'⟦i:camara⟧ Elegir en Google Fotos'}</button>${bibOcupado==='elegir'?' <button type="button" class="btn-sec" onclick="bibCancelarEspera()">Cancelar</button>':''}`;
   const sinConexion = !bib.credenciales
     ? `<small style="color:#9A4F08">Para conectar Google Fotos faltan <code>GOOGLE_WEB_CLIENT_SECRET</code> (secreto del mismo cliente OAuth "Aplicación web" del login) en Railway y, en Google Cloud, habilitar la <b>Google Photos Picker API</b> y registrar la URI de redirección <code>${esc(bib.redirect_uri||'(PUBLIC_BASE_URL)/admin/api/redes/biblioteca/google/callback')}</code>.</small>`
@@ -4634,20 +4959,20 @@ function renderBiblioteca(){
 async function bibConectar(){
   try{ const r = await fetch('/admin/api/redes/biblioteca/google/autorizar',{headers:headers()}); const j = await r.json().catch(()=>({}));
     if(r.ok && j.ok){ window.open(j.url, '_blank', 'noopener'); const m=({set innerHTML(h){ bibMsg(h); }}); if(m) m.innerHTML='<span class="rd-spin chico"></span> Autoriza en la pestaña de Google y vuelve aquí; la biblioteca se actualiza sola.'; let n=0; const t=setInterval(async()=>{ await cargarBiblioteca(); n++; if((bib&&bib.conectado)||n>60) clearInterval(t); }, 3000); }
-    else alert(j.detail||'No se pudo iniciar la conexión'); }catch(e){ alert('Error de red'); }
+    else toast(j.detail||'No se pudo iniciar la conexión'); }catch(e){ toast('Error de red'); }
 }
 async function bibDesconectar(){
-  if(!confirm('¿Desconectar Google Fotos? Lo ya importado se queda en la biblioteca.')) return;
+  if(!await modalConfirmar('¿Desconectar Google Fotos?', 'Lo ya importado se queda en la biblioteca.', 'Desconectar', {peligro:true})) return;
   await fetch('/admin/api/redes/biblioteca/google/desconectar',{method:'POST',headers:headers()}); cargarBiblioteca();
 }
 async function bibElegir(){
   bibOcupado='elegir'; renderBiblioteca();
   try{ const r = await fetch('/admin/api/redes/biblioteca/google/sesion',{method:'POST',headers:headers()}); const j = await r.json().catch(()=>({}));
-    if(!(r.ok && j.ok)){ alert(j.detail||'No se pudo abrir el selector'); bibOcupado=''; renderBiblioteca(); return; }
+    if(!(r.ok && j.ok)){ toast(j.detail||'No se pudo abrir el selector'); bibOcupado=''; renderBiblioteca(); return; }
     bibSesion = j.id; window.open(j.pickerUri, '_blank', 'noopener');
     const m=({set innerHTML(h){ bibMsg(h); }}); if(m) m.innerHTML='<span class="rd-spin chico"></span> Elige las fotos y videos en la pestaña de Google Fotos y pulsa "Listo" allá. Cuando termines, se importan solos.';
     bibTimer = setTimeout(bibSondear, Math.max(2000, j.poll_ms||3000));
-  }catch(e){ alert('Error de red'); bibOcupado=''; renderBiblioteca(); }
+  }catch(e){ toast('Error de red'); bibOcupado=''; renderBiblioteca(); }
 }
 async function bibSondear(){
   if(!bibSesion) return;
@@ -4661,7 +4986,7 @@ async function bibSondear(){
 }
 function bibCancelarEspera(){ clearTimeout(bibTimer); bibSesion=null; bibOcupado=''; renderBiblioteca(); }
 async function bibQuitar(id){
-  if(!confirm('¿Quitar este archivo de la biblioteca? Se borra también de Storage.')) return;
+  if(!await modalConfirmar('¿Quitar este archivo?', 'Sale de la biblioteca y se borra también del almacenamiento.', 'Quitar', {peligro:true})) return;
   const r = await fetch('/admin/api/redes/biblioteca/'+id+'/quitar',{method:'POST',headers:headers()}); if(r.ok){ const it=(bib.items||[]).find(x=>x.id===id); if(it && it.url){ const i=redesSel.fotos.indexOf(it.url); if(i>=0) redesSel.fotos.splice(i,1); } await cargarBiblioteca(); renderRedes(); }
 }
 async function bibUsarVideo(id){
@@ -4671,7 +4996,7 @@ async function bibUsarVideo(id){
       if(redesSel.video && redesSel.video.url && redesSel.video.url.startsWith('blob:')) URL.revokeObjectURL(redesSel.video.url);
       redesSel.video = {nombre:j.nombre, bytes:j.bytes, url:j.url, estado:'listo', pct:100, id:j.video_id, dur:0, pulido:null};
       redesUI.tipo='video'; redesUI.paso=2; toast('Video listo: elige la música y púlelo'); renderRedes(); botonesRedes(false);
-    } else alert(j.detail||'No se pudo traer el video'); }catch(e){ alert('Error de red'); }
+    } else toast(j.detail||'No se pudo traer el video'); }catch(e){ toast('Error de red'); }
   bibOcupado=''; renderBiblioteca();
 }
 // ── Mi música: pistas propias desde una carpeta de Google Drive (Spotify no da audio y Facebook silencia música comercial) ──
@@ -4684,25 +5009,25 @@ function musMsg(h){ const m=document.getElementById('rd_mus_msg'); if(m) m.inner
 function musInicioSugerido(id){ const t = (mus&&mus.items||[]).find(x=>x.id===id); return t ? (Number(t.inicio_sugerido)||0) : 0; }
 function pulDesdeReproductor(){
   const a = document.querySelector('.rd-paso[data-paso="2"] audio'); const pl = redesSel.video && redesSel.video.pulido; if(!pl) return;
-  if(!a){ alert('Elige una pista concreta (no "cualquiera") para usar el reproductor.'); return; }
+  if(!a){ toast('Elige una pista concreta (no "cualquiera") para usar el reproductor.'); return; }
   pl.opciones.musica_desde = Math.round((a.currentTime||0)*2)/2; renderRedes(); toast('La pista arrancará en el segundo '+pl.opciones.musica_desde);
 }
 let fvOcupado = false;
 async function fotosAVideo(){
-  if(!redesSel.fotos.length){ alert('Elige al menos una foto.'); return; }
+  if(!redesSel.fotos.length){ toast('Elige al menos una foto.'); return; }
   const formato = (document.getElementById('rd_fv_formato')||{}).value||'vertical', segundos = Number((document.getElementById('rd_fv_seg')||{}).value||2.8);
   fvOcupado = true; renderRedes();
   try{
     const r = await fetch('/admin/api/redes/pichangol/video/desde-fotos',{method:'POST',headers:headers(),body:JSON.stringify({fotos:redesSel.fotos, formato, segundos})});
     const j = await r.json().catch(()=>({}));
     if(r.status===401){ salir(); return; }
-    if(!(r.ok && j.ok)){ fvOcupado=false; renderRedes(); alert(j.detail||'No se pudo armar el video'); return; }
+    if(!(r.ok && j.ok)){ fvOcupado=false; renderRedes(); toast(j.detail||'No se pudo armar el video'); return; }
     const ra = await fetch('/admin/api/redes/pichangol/video/'+encodeURIComponent(j.video_id)+'/archivo?cual=original',{headers:headers()});
     const url = ra.ok ? URL.createObjectURL(await ra.blob()) : '';
     if(redesSel.video && redesSel.video.url && redesSel.video.url.startsWith('blob:')) URL.revokeObjectURL(redesSel.video.url);
     redesSel.video = {nombre:j.nombre, bytes:j.bytes, url, estado:'listo', pct:100, id:j.video_id, dur:j.duracion, pulido:null};
     redesUI.tipo='video'; redesUI.paso=2; fvOcupado=false; toast('Video armado: '+j.duracion+' s · elige la música y púlelo'); renderRedes(); botonesRedes(false);
-  }catch(e){ fvOcupado=false; renderRedes(); alert('Error de red'); }
+  }catch(e){ fvOcupado=false; renderRedes(); toast('Error de red'); }
 }
 function musOpciones(sel){
   // Pistas agrupadas por subcarpeta de Drive (= género) + "cualquiera de ese género" (la torre rota la menos usada).
@@ -4731,10 +5056,10 @@ function renderMusica(){
         <span style="color:var(--muted);font-size:12.5px">o</span>
         <input id="rd_mus_q" placeholder="buscar carpeta por nombre" style="min-width:180px;padding:8px 10px;border:1px solid var(--border);border-radius:10px;font-family:inherit;font-size:13px" onkeydown="if(event.key==='Enter') musBuscar()">
         <button type="button" class="btn-sec" onclick="musBuscar()" ${musOcupado?'disabled':''}>⟦i:lupa⟧ Buscar</button></div>
-      ${musCarpetas?`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${musCarpetas.length?musCarpetas.map(f=>`<button type="button" class="rd-sub${c.id===f.id?' on':''}" onclick="musCarpeta('${f.id}')">⟦i:carpeta⟧ ${esc(f.nombre)}</button>`).join(''):'<small style="color:var(--muted)">No se encontraron carpetas con ese nombre.</small>'}</div>`:''}
+      ${musCarpetas?`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${musCarpetas.length?musCarpetas.map(f=>`<button type="button" class="rd-sub${c.id===f.id?' on':''}" onclick="musCarpeta(${jsa(f.id)})">⟦i:carpeta⟧ ${esc(f.nombre)}</button>`).join(''):'<small style="color:var(--muted)">No se encontraron carpetas con ese nombre.</small>'}</div>`:''}
       <small style="display:block;margin-top:6px;color:var(--muted)">Sube ahí MP3, M4A, WAV, OGG, AAC o FLAC con derechos de uso (hasta ${mus.max_mb||30} MB cada uno) y pulsa Sincronizar. Se leen también las SUBCARPETAS (Cumbia, Rock…) y quedan como género para elegir. La torre copia las pistas a Storage; lo que borres de la carpeta desaparece al sincronizar.</small></div>`;
-  const sync = !(mus.conectado && c.id) ? '' : `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px"><button type="button" class="btn-ap" onclick="musSincronizar()" ${musOcupado?'disabled':''}>${musOcupado==='sync'?'<span class="rd-spin blanco"></span> Sincronizando…':'⟦i:refrescar⟧ Sincronizar con Drive'}</button><small style="color:var(--muted)">${mus.sync_en?'última sincronización '+new Date(mus.sync_en*1000).toLocaleString('es-PE'):'aún no se ha sincronizado'} · ${items.length} pista(s)</small></div>`;
-  const fila = t => `<div style="display:flex;gap:10px;align-items:center;padding:8px 10px;border-bottom:1px solid #E5E9F5"><audio controls preload="none" src="${esc(t.url)}" style="height:30px;width:230px"></audio><div style="flex:1;min-width:160px"><b style="font-size:13px">${esc(t.nombre)}</b><br><small style="color:var(--muted)">${mb(t.bytes||0)} · ${t.usos?t.usos+' uso(s)':'sin usar'}</small></div><button type="button" class="btn-sec" title="Quitar de Mi música (no toca tu Drive)" onclick="musQuitar('${t.id}')">✕</button></div>`;
+  const sync = !(mus.conectado && c.id) ? '' : `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px"><button type="button" class="btn-ap" onclick="musSincronizar()" ${musOcupado?'disabled':''}>${musOcupado==='sync'?'<span class="rd-spin blanco"></span> Sincronizando…':'⟦i:refrescar⟧ Sincronizar con Drive'}</button><small style="color:var(--muted)">${mus.sync_en?'última sincronización '+new Date(mus.sync_en*1000).toLocaleString(IDIOMA):'aún no se ha sincronizado'} · ${items.length} pista(s)</small></div>`;
+  const fila = t => `<div style="display:flex;gap:10px;align-items:center;padding:8px 10px;border-bottom:1px solid #E5E9F5"><audio controls preload="none" src="${esc(t.url)}" style="height:30px;width:230px"></audio><div style="flex:1;min-width:160px"><b style="font-size:13px">${esc(t.nombre)}</b><br><small style="color:var(--muted)">${mb(t.bytes||0)} · ${t.usos?t.usos+' uso(s)':'sin usar'}</small></div><button type="button" class="btn-sec" title="Quitar de Mi música (no toca tu Drive)" onclick="musQuitar(${jsa(t.id)})">✕</button></div>`;
   const grupos = {}; items.forEach(t=>{ const k=t.carpeta||''; (grupos[k]=grupos[k]||[]).push(t); });
   const lista = items.length ? `<div style="margin-top:8px;border:1px solid var(--border);border-radius:12px;overflow:hidden">${Object.keys(grupos).sort((a,b)=>a.localeCompare(b)).map(k=>`<div style="padding:6px 10px;background:#F6F8FC;font-size:12.5px;font-weight:700;border-bottom:1px solid #E5E9F5">⟦i:carpeta⟧ ${k?esc(k):'(raíz de la carpeta)'} <small style="color:var(--muted);font-weight:400">· ${grupos[k].length} pista(s)</small></div>${grupos[k].map(fila).join('')}`).join('')}</div>` : (mus.conectado && c.id ? '<small style="display:block;margin-top:8px;color:var(--muted)">Todavía no hay pistas: sube audios a la carpeta (o a sus subcarpetas) y sincroniza.</small>' : '');
   box.innerHTML = `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${cab}</div><div id="rd_mus_msg" style="margin-top:6px;font-size:12.5px"></div>${carpeta}${sync}${lista}
@@ -4743,7 +5068,7 @@ function renderMusica(){
 async function musConectar(){
   try{ const r = await fetch('/admin/api/redes/musica/google/autorizar',{headers:headers()}); const j = await r.json().catch(()=>({}));
     if(r.ok && j.ok){ window.open(j.url, '_blank', 'noopener'); musMsg('<span class="rd-spin chico"></span> Autoriza Google Drive en la pestaña de Google y vuelve aquí.'); let n=0; const t=setInterval(async()=>{ await cargarMusica(); await cargarBiblioteca(); n++; if((mus&&mus.conectado)||n>60) clearInterval(t); }, 3000); }
-    else alert(j.detail||'No se pudo iniciar la conexión'); }catch(e){ alert('Error de red'); }
+    else toast(j.detail||'No se pudo iniciar la conexión'); }catch(e){ toast('Error de red'); }
 }
 async function musBuscar(){
   const q = (document.getElementById('rd_mus_q')||{}).value||''; musOcupado='buscar'; renderMusica();
@@ -4767,7 +5092,7 @@ async function musSincronizar(){
   }catch(e){ musOcupado=''; renderMusica(); musMsg('<span style="color:var(--rojo)">Error de red.</span>'); }
 }
 async function musQuitar(id){
-  if(!confirm('¿Quitar esta pista de Mi música? Tu archivo en Drive no se toca (si sigue en la carpeta, volverá al sincronizar).')) return;
+  if(!await modalConfirmar('¿Quitar esta pista?', 'Tu archivo en Drive no se toca (si sigue en la carpeta, volverá al sincronizar).', 'Quitar', {peligro:true})) return;
   const r = await fetch('/admin/api/redes/musica/'+id+'/quitar',{method:'POST',headers:headers()}); const j = await r.json().catch(()=>({}));
   if(r.ok && j.ok){ mus.items = j.items; mus.pistas = j.items.length; if(redesSel.video&&redesSel.video.pulido&&redesSel.video.pulido.opciones.musica_pista===id) redesSel.video.pulido.opciones.musica_pista=''; renderRedes(); }
 }
@@ -4792,20 +5117,20 @@ function renderAgente(){
       <td style="padding:4px 6px"><select data-plan-aud="${i}" ${inp} onchange="renderAgentePlan()">${Object.entries(agente.audiencias||{}).map(([k,v])=>`<option value="${k}"${f.audiencia===k?' selected':''}>${esc(v)}</option>`).join('')}</select></td>
       <td style="padding:4px 6px"><select data-plan-enf="${i}" ${inp} ${esD?'disabled':''}>${esD?'<option value="duenos" selected>Para dueños de cancha</option>':(agente.enfoques_jugadores||[]).map(k=>`<option value="${k}"${f.enfoque===k?' selected':''}>${esc(ENFOQUE_NOMBRE[k]||k)}</option>`).join('')}</select></td></tr>`; }).join('');
   const bor = (agente.borradores||[]).map(b=>{ const ab = agAbierto===b.id; return `<div style="border:1px solid var(--border);border-radius:12px;padding:10px 12px;margin-top:8px;background:#fff">
-      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b>${b.video_id?'⟦i:video⟧ ':''}${esc(b.titulo||'(sin título)')}</b><small style="color:var(--muted)">${esc(b.fecha||'')} · ${esc((agente.audiencias||{})[b.audiencia]||b.audiencia||'')} · ${esc(ENFOQUE_NOMBRE[b.enfoque]||b.enfoque||'')}${b.local?' · '+esc(b.local):''}${b.video_id?' · video con música ('+esc(b.video_nombre||'')+')':''}${b.fuente==='ia'?' · ⟦i:destello⟧ IA':''}</small>${b.motivo?`<small style="color:var(--rojo)">${esc(b.motivo)}</small>`:''}<span style="flex:1"></span><button type="button" class="btn-sec" onclick="agAbierto=${ab?'null':`'${b.id}'`};renderAgente();${ab?'':`agVerImagen('${b.id}')`}">${ab?'Cerrar':'⟦i:ojo⟧ Ver pieza'}</button></div>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b>${b.video_id?'⟦i:video⟧ ':''}${esc(b.titulo||'(sin título)')}</b><small style="color:var(--muted)">${esc(b.fecha||'')} · ${esc((agente.audiencias||{})[b.audiencia]||b.audiencia||'')} · ${esc(ENFOQUE_NOMBRE[b.enfoque]||b.enfoque||'')}${b.local?' · '+esc(b.local):''}${b.video_id?' · video con música ('+esc(b.video_nombre||'')+')':''}${b.fuente==='ia'?' · ⟦i:destello⟧ IA':''}</small>${b.motivo?`<small style="color:var(--rojo)">${esc(b.motivo)}</small>`:''}<span style="flex:1"></span><button type="button" class="btn-sec" onclick="agAbierto=${ab?'null':`${jsa(b.id)}`};renderAgente();${ab?'':`agVerImagen(${jsa(b.id)})`}">${ab?'Cerrar':'⟦i:ojo⟧ Ver pieza'}</button></div>
       ${ab?`<div class="rd-grid" style="margin-top:8px"><div>
           <label style="font-size:12.5px;font-weight:700">Título en la imagen<input id="ag_t_${b.id}" value="${esc(b.titulo||'')}" ${inp} style="display:block;width:100%;margin-top:4px;padding:8px 10px;border:1px solid var(--border);border-radius:10px;font-family:inherit"></label>
           <label style="display:block;margin-top:6px;font-size:12.5px;font-weight:700">Subtítulo<input id="ag_s_${b.id}" value="${esc(b.subtitulo||'')}" style="display:block;width:100%;margin-top:4px;padding:8px 10px;border:1px solid var(--border);border-radius:10px;font-family:inherit"></label>
           <label style="display:block;margin-top:6px;font-size:12.5px;font-weight:700">Texto de la publicación<textarea id="ag_x_${b.id}" rows="7" style="display:block;width:100%;margin-top:4px;padding:8px 10px;border:1px solid var(--border);border-radius:10px;font-family:inherit;font-size:13px">${esc(b.texto||'')}</textarea></label>
           <div class="actions" style="margin-top:8px;flex-wrap:wrap">
-            <button type="button" class="btn-sec" onclick="agEditar('${b.id}')" ${agOcupado?'disabled':''}>⟦i:guardar⟧ Guardar cambios</button>
-            <button type="button" class="btn-sec" onclick="agAccion('${b.id}','regenerar')" ${agOcupado?'disabled':''}>⟦i:refrescar⟧ Otra versión</button>
-            <button type="button" class="btn-sec" onclick="agAccion('${b.id}','descartar')" ${agOcupado?'disabled':''}>⟦i:papelera⟧ Descartar</button>
-            <button type="button" class="btn-ap" onclick="agAccion('${b.id}','aprobar')" ${agOcupado||!agente.credenciales?'disabled':''}>${agOcupado==='aprobar:'+b.id?'<span class="rd-spin blanco"></span> Publicando…':'⟦i:check⟧ Aprobar y publicar'}</button>
+            <button type="button" class="btn-sec" onclick="agEditar(${jsa(b.id)})" ${agOcupado?'disabled':''}>⟦i:guardar⟧ Guardar cambios</button>
+            <button type="button" class="btn-sec" onclick="agAccion(${jsa(b.id)},'regenerar')" ${agOcupado?'disabled':''}>⟦i:refrescar⟧ Otra versión</button>
+            <button type="button" class="btn-sec" onclick="agAccion(${jsa(b.id)},'descartar')" ${agOcupado?'disabled':''}>⟦i:papelera⟧ Descartar</button>
+            <button type="button" class="btn-ap" onclick="agAccion(${jsa(b.id)},'aprobar')" ${agOcupado||!agente.credenciales?'disabled':''}>${agOcupado==='aprobar:'+b.id?'<span class="rd-spin blanco"></span> Publicando…':'⟦i:check⟧ Aprobar y publicar'}</button>
           </div></div>
           <div id="ag_img_${b.id}" style="border:1px dashed var(--border);border-radius:12px;min-height:240px;display:flex;align-items:center;justify-content:center;background:#F6F8FC;overflow:hidden">${agImg[b.id]?`<img src="${agImg[b.id]}" style="max-width:100%;max-height:60vh;display:block">`:'<span class="rd-spin"></span>'}</div></div>`:''}
     </div>`; }).join('') || '<small style="color:var(--muted)">No hay borradores pendientes.</small>';
-  const log = (agente.corridas||[]).map(k=>`<div style="display:flex;gap:8px;align-items:center;padding:4px 0;border-bottom:1px solid #E5E9F5;font-size:12.5px"><span>${k.resultado==='publicado'?'⟦i:check⟧':k.resultado==='borrador'?'⟦i:lapiz⟧':'⟦i:alerta⟧'}</span><span style="color:var(--muted);min-width:120px">${new Date((k.en||0)*1000).toLocaleString('es-PE',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})}</span><span style="flex:1">${esc(k.resultado)}${k.audiencia?' · '+esc((agente.audiencias||{})[k.audiencia]||k.audiencia):''}${k.titulo?' · '+esc(k.titulo):''}${k.detalle?' · <span style="color:var(--rojo)">'+esc(k.detalle)+'</span>':''}</span>${k.url?`<a href="${esc(k.url)}" target="_blank" rel="noopener">ver ↗</a>`:''}</div>`).join('') || '<small style="color:var(--muted)">Todavía no corrió.</small>';
+  const log = (agente.corridas||[]).map(k=>`<div style="display:flex;gap:8px;align-items:center;padding:4px 0;border-bottom:1px solid #E5E9F5;font-size:12.5px"><span>${k.resultado==='publicado'?'⟦i:check⟧':k.resultado==='borrador'?'⟦i:lapiz⟧':'⟦i:alerta⟧'}</span><span style="color:var(--muted);min-width:120px">${new Date((k.en||0)*1000).toLocaleString(IDIOMA,{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})}</span><span style="flex:1">${esc(k.resultado)}${k.audiencia?' · '+esc((agente.audiencias||{})[k.audiencia]||k.audiencia):''}${k.titulo?' · '+esc(k.titulo):''}${k.detalle?' · <span style="color:var(--rojo)">'+esc(k.detalle)+'</span>':''}</span>${k.url?`<a href="${esc(k.url)}" target="_blank" rel="noopener">ver ↗</a>`:''}</div>`).join('') || '<small style="color:var(--muted)">Todavía no corrió.</small>';
   box.innerHTML = `<div class="top"><h3>⟦i:robot⟧ Agente de marketing 24×7</h3>${c.activo?`<span style="color:var(--green);font-weight:700">● Activo · publica a las ${esc(c.hora)} (${esc(c.zona.replace('America/',''))})</span>`:'<span style="color:var(--muted);font-weight:700">○ Pausado</span>'}</div>
     <div class="row" style="color:var(--muted);font-size:13px">Estratega + creativo + community manager de la página: cada día arma una pieza de <b>la MARCA ⟦MARCA⟧</b> (fotos y videos de tu biblioteca de Google Fotos si los hay, si no arte de marca por deporte; copy con IA que no se repite y un objetivo comercial: jugadores → descargar la app o reservar en la web; dueños → administrar su cancha con ⟦MARCA⟧) y la publica solo a la hora fijada, o te la deja para aprobar. Ningún local sale en la publicidad salvo que sea <b>Pro</b> y actives "Destacar locales Pro". Próxima: ${cuando} → ${esc((agente.audiencias||{})[px.audiencia]||'')} · ${esc(ENFOQUE_NOMBRE[px.enfoque]||px.enfoque||'')}. Hora local del agente: ${esc(agente.hora_local||'')}.${!agente.credenciales?' <b style="color:var(--rojo)">Falta el token de Facebook: el agente no puede publicar.</b>':''}${agente.ia===false?' <span style="color:#9A4F08">Sin ANTHROPIC_API_KEY: usa el banco de variantes.</span>':''}${agente.arte_ia===false?' <span style="color:#9A4F08">Sin proveedor de imágenes IA (OPENAI_API_KEY): usa la portada de marca.</span>':''}</div>
     <div class="row" style="display:flex;gap:14px;flex-wrap:wrap;align-items:end">
@@ -4838,17 +5163,17 @@ function agLeerForm(){
 async function agGuardar(){
   const cuerpo = agLeerForm(); agOcupado='guardar'; renderAgente();
   try{ const r = await fetch('/admin/api/redes/agente',{method:'POST',headers:headers(),body:JSON.stringify(cuerpo)}); const j = await r.json().catch(()=>({})); if(r.status===401){ salir(); return; }
-    if(r.ok && j.ok){ agente = j; toast(cuerpo.activo ? 'Agente activo: publica a las '+cuerpo.hora : 'Agente en pausa'); } else alert(j.detail||'No se pudo guardar'); }
-  catch(e){ alert('Error de red'); }
+    if(r.ok && j.ok){ agente = j; toast(cuerpo.activo ? 'Agente activo: publica a las '+cuerpo.hora : 'Agente en pausa'); } else toast(j.detail||'No se pudo guardar'); }
+  catch(e){ toast('Error de red'); }
   agOcupado=''; renderAgente();
 }
 async function agCorrer(publicar){
-  if(publicar && !confirm('¿Publicar AHORA la pieza del día en la página de Facebook? Contará como la publicación de hoy.')) return;
+  if(publicar && !await modalConfirmar('¿Publicar la pieza del día?', 'Sale ahora en la página de Facebook y cuenta como la publicación de hoy.', 'Publicar ahora')) return;
   agOcupado = publicar ? 'publicar' : 'correr'; renderAgente();
   try{ const r = await fetch('/admin/api/redes/agente/correr',{method:'POST',headers:headers(),body:JSON.stringify({publicar:!!publicar})}); const j = await r.json().catch(()=>({})); if(r.status===401){ salir(); return; }
     if(r.ok && j.ok){ agente = j; toast(j.publicado ? 'Publicado en Facebook' : 'Borrador listo'); if(!j.publicado && (j.borradores||[]).length){ agAbierto = j.borradores[0].id; agVerImagen(agAbierto); } cargarRedes(); }
-    else alert(j.detail||'No se pudo'); }
-  catch(e){ alert('Error de red'); }
+    else toast(j.detail||'No se pudo'); }
+  catch(e){ toast('Error de red'); }
   agOcupado=''; renderAgente();
 }
 async function agVerImagen(bid){
@@ -4859,17 +5184,17 @@ async function agEditar(bid){
   const g = id => (document.getElementById(id)||{}).value;
   agOcupado='editar'; renderAgente();
   try{ const r = await fetch('/admin/api/redes/agente/borrador/'+bid+'/editar',{method:'POST',headers:headers(),body:JSON.stringify({titulo:g('ag_t_'+bid), subtitulo:g('ag_s_'+bid), texto:g('ag_x_'+bid)})}); const j = await r.json().catch(()=>({}));
-    if(r.ok && j.ok){ delete agImg[bid]; toast('Borrador guardado'); await cargarAgente(); agVerImagen(bid); return; } else alert(j.detail||'No se pudo guardar'); }catch(e){ alert('Error de red'); }
+    if(r.ok && j.ok){ delete agImg[bid]; toast('Borrador guardado'); await cargarAgente(); agVerImagen(bid); return; } else toast(j.detail||'No se pudo guardar'); }catch(e){ toast('Error de red'); }
   agOcupado=''; renderAgente();
 }
 async function agAccion(bid, accion){
-  if(accion==='descartar' && !confirm('¿Descartar este borrador?')) return;
-  if(accion==='aprobar' && !confirm('¿Publicar este borrador en la página de Facebook?')) return;
+  if(accion==='descartar' && !await modalConfirmar('¿Descartar este borrador?', 'No se publicará.', 'Descartar', {peligro:true})) return;
+  if(accion==='aprobar' && !await modalConfirmar('¿Publicar este borrador?', 'Sale ahora en la página de Facebook.', 'Publicar')) return;
   agOcupado = accion+':'+bid; renderAgente();
   try{ const r = await fetch('/admin/api/redes/agente/borrador/'+bid+'/'+accion,{method:'POST',headers:headers()}); const j = await r.json().catch(()=>({})); if(r.status===401){ salir(); return; }
     if(r.ok && j.ok){ agente = j; delete agImg[bid]; if(accion==='aprobar'){ toast('Publicado en Facebook'); agAbierto=null; cargarRedes(); } if(accion==='descartar') agAbierto=null; if(accion==='regenerar'){ toast('Nueva versión'); agAbierto=bid; agVerImagen(bid); } }
-    else alert(j.detail||'No se pudo'); }
-  catch(e){ alert('Error de red'); }
+    else toast(j.detail||'No se pudo'); }
+  catch(e){ toast('Error de red'); }
   agOcupado=''; renderAgente();
 }
 // ── Pulido con estilo ⟦MARCA⟧ (FFmpeg en el backend) + subtítulos Whisper ──
@@ -4979,9 +5304,9 @@ function pulRegenerar(){
 function subirVideoRedes(inp){
   const f = (inp.files||[])[0]; inp.value=''; if(!f) return;
   const ext = (f.name.split('.').pop()||'').toLowerCase(), permitidas = redes.video_extensiones || ['mp4','mov','m4v','webm','avi','mkv','3gp'];
-  if(!permitidas.includes(ext)){ alert('Formato no admitido ('+ext+'). Sube un video MP4 o MOV.'); return; }
+  if(!permitidas.includes(ext)){ toast('Formato no admitido ('+ext+'). Sube un video MP4 o MOV.'); return; }
   const maxMb = redes.video_max_mb || 300;
-  if(f.size > maxMb*1048576){ alert('El video pesa '+(f.size/1048576).toFixed(0)+' MB; el máximo es '+maxMb+' MB. Comprímelo o recórtalo.'); return; }
+  if(f.size > maxMb*1048576){ toast('El video pesa '+(f.size/1048576).toFixed(0)+' MB; el máximo es '+maxMb+' MB. Comprímelo o recórtalo.'); return; }
   if(redesSel.video && redesSel.video.url) URL.revokeObjectURL(redesSel.video.url);
   redesSel.video = {nombre:f.name, bytes:f.size, url:URL.createObjectURL(f), estado:'subiendo', pct:0, id:'', dur:0};
   renderRedes();
@@ -5024,7 +5349,7 @@ async function previsualizarRedes(auto){
 function descargarRedes(){ if(!redesSel.img) return; const a=document.createElement('a'); a.href=redesSel.img; a.download='pichangol-post-'+Date.now()+'.'+(redesSel.ext||'jpg'); a.click(); }
 async function publicarRedes(){
   const esVideo = !!(redesSel.video && redesSel.video.id);
-  if(!confirm(esVideo ? '¿Publicar este VIDEO ahora en la página de Facebook de ⟦MARCA⟧?' : '¿Publicar ahora en la página de Facebook de ⟦MARCA⟧?')) return;
+  if(!await modalConfirmar(esVideo ? '¿Publicar este video?' : '¿Publicar esta pieza?', 'Sale ahora en la página de Facebook de ⟦MARCA⟧.', 'Publicar')) return;
   const msg = document.getElementById('rd_msg'); msg.innerHTML = '<span class="rd-spin chico"></span> ' + (esVideo ? 'Subiendo el video a Facebook por partes… puede tardar según su peso.' : 'Publicando en la página… (componiendo la pieza final y subiéndola a Facebook)');
   botonesRedes('publicando'); veloPrev(true, esVideo ? 'Subiendo el video a Facebook…' : 'Publicando en Facebook…');
   try{
@@ -5035,67 +5360,137 @@ async function publicarRedes(){
   }catch(e){ msg.innerHTML = '<span style="color:var(--rojo)">No se pudo publicar (red). Revisa el historial antes de reintentar.</span>'; }
   veloPrev(false); botonesRedes(false);
 }
-// Navegación de la barra lateral: muestra una sección y marca su ítem activo.
-// Maestro–detalle genérico (Cobros, Operación, Comunicación…): muestra el
-// rubro elegido dentro del MISMO bloque .md y marca el ítem activo.
-function mostrarPane(btn, pane){
-  const md = btn.closest('.md');
-  md.querySelectorAll('.md-pane').forEach(p=>{
-    p.style.display = (p.id===pane) ? 'block' : 'none';
-  });
-  md.querySelectorAll('.md-item').forEach(b=>{ b.classList.toggle('on', b===btn); });
+// ── Navegación: la sección y la subsección viven en la dirección (#cobros/libro),
+// así F5, atrás/adelante y un enlace guardado llevan al mismo sitio.
+const CARGA_PANE = {recargasQr:()=>cargarRecargasQr(), promosPanel:()=>cargarPromos(), planAcadPanel:()=>cargarPlanAcademia(),
+  modeloPanel:()=>cargarModeloNegocio(), tarifasPanel:()=>cargarTarifas(), cargoPanel:()=>cargarCargoServicio(),
+  reclamacionesPanel:()=>cargarReclamaciones(), cancelacionesPanel:()=>cargarCancelacionesWeb(), fotosLoc:()=>cargarFotosLocales(),
+  empresaPanel:()=>cargarEmpresa(), correosPanel:()=>cargarCorreos(), serviciosPanel:()=>cargarServicios(), redesPanel:()=>cargarRedes(),
+  canchasPanel:()=>cargarConsulta('canchas'), reservasPanel:()=>cargarConsulta('reservas')};
+
+function rutaActual(){
+  const [sec, sub] = decodeURIComponent(location.hash.slice(1)).split('/');
+  return document.getElementById('page-'+sec) ? [sec, sub||''] : ['resumen', ''];
 }
-
-// ── Dashboard (Resumen): KPIs que se llenan conforme cargan las secciones ──
-const kpi = {reclamosPend:null, activas:null, liqTotal:null, liqN:null, liqAtras:0, liqDias:0, disputas:null};
-
-function renderResumen(){
-  const box = document.getElementById('kpis');
-  if(!box) return;
-  const v = x => (x===null || x===undefined) ? '…' : x;
-  box.innerHTML = `
-    <button class="kpi" onclick="mostrarSeccion('reclamos')">
-      <div class="ki" style="background:#FFF4E5">⟦i:portapapeles⟧</div>
-      <div class="kv">${v(kpi.reclamosPend)}</div>
-      <div class="kl">Reclamos por aprobar</div>
-    </button>
-    <button class="kpi" onclick="mostrarSeccion('reclamos')">
-      <div class="ki" style="background:#EAF7EF">⟦i:check⟧</div>
-      <div class="kv">${v(kpi.activas)}</div>
-      <div class="kl">Canchas activadas</div>
-    </button>
-    <button class="kpi" onclick="mostrarSeccion('liquidaciones')">
-      <div class="ki" style="background:#EAF7EF">⟦i:billete⟧</div>
-      <div class="kv">${kpi.liqTotal===null?'…':'S/ '+kpi.liqTotal}</div>
-      <div class="kl">${kpi.liqN===null?'Por liquidar a dueños':(kpi.liqN===1?'1 pago pendiente':kpi.liqN+' pagos pendientes')}${kpi.liqAtras?` · <b style="color:#C13515">${kpi.liqAtras} atrasado${kpi.liqAtras===1?'':'s'}</b>`:''}</div>
-    </button>
-    <button class="kpi" onclick="mostrarSeccion('disputas')">
-      <div class="ki" style="background:#FEF0ED">⟦i:balanza⟧</div>
-      <div class="kv">${v(kpi.disputas)}</div>
-      <div class="kl">Disputas abiertas</div>
-    </button>`;
+// Ir a una sección (y subsección): cambia la dirección y `hashchange` pinta.
+function mostrarSeccion(sec, sub){
+  const h = '#'+sec+(sub?'/'+sub:'');
+  if(location.hash===h) aplicarRuta(); else location.hash = h;
 }
-
-const TITULOS_SEC = {resumen:'Resumen', reclamos:'Reclamos', operacion:'Operación', cobros:'Cobros',
-  liquidaciones:'Liquidaciones', disputas:'Disputas', identidad:'Identidad',
-  comunicacion:'Comunicación', pruebas:'Pruebas'};
-
-function mostrarSeccion(sec){
-  document.querySelectorAll('.page').forEach(p=>{ p.style.display='none'; });
-  const el = document.getElementById('page-'+sec);
-  if(el) el.style.display='block';
-  const tt = document.getElementById('tbTitle');
-  if(tt) tt.textContent = TITULOS_SEC[sec] || '';
+function aplicarRuta(){
+  if(document.getElementById('app').style.display==='none') return;   // aún en el ingreso
+  const [sec, sub] = rutaActual();
+  document.querySelectorAll('.page').forEach(p=>{ p.style.display = p.id==='page-'+sec ? 'block' : 'none'; });
+  document.getElementById('tbTitle').textContent = TITULOS_SEC[sec] || '';
   document.querySelectorAll('.topnav-tab').forEach(b=>{
     const on = b.dataset.sec===sec;
     b.classList.toggle('on', on);
-    if(on) b.scrollIntoView({block:'nearest',inline:'center',behavior:'smooth'});
+    if(on){ b.setAttribute('aria-current','page'); centrarEnTira(b); } else b.removeAttribute('aria-current');
   });
-  window.scrollTo({top:0,behavior:'smooth'});
+  window.scrollTo(0, 0);
+  if(sec==='reclamos') setFiltro(Object.keys(SLUG_FILTRO).find(k=>SLUG_FILTRO[k]===sub) ?? filtro);
+  mostrarPane(sec, sub);
   if(sec==='disputas') cargarDisputas();
   if(sec==='identidad') cargarDni();
   if(sec==='pruebas') cargarSeguridad();
 }
+// Lista + detalle (Cobros, Operación, Comunicación…): muestra el rubro `sub`; sin él, el
+// que ya estaba elegido, y completa la dirección sin sumar un paso al historial.
+function mostrarPane(sec, sub){
+  const page = document.getElementById('page-'+sec), items = [...page.querySelectorAll('.md-item[data-sub]')];
+  if(!items.length) return;
+  const it = items.find(b=>b.dataset.sub===sub) || items.find(b=>b.classList.contains('on')) || items[0];
+  page.querySelectorAll('.md-pane').forEach(p=>{ p.style.display = p.id===it.dataset.pane ? 'block' : 'none'; });
+  items.forEach(b=>{ b.classList.toggle('on', b===it); if(b===it) b.setAttribute('aria-current','true'); else b.removeAttribute('aria-current'); });
+  centrarEnTira(it);
+  if(it.dataset.sub!==sub) history.replaceState(null, '', '#'+sec+'/'+it.dataset.sub);
+  const carga = CARGA_PANE[it.dataset.pane]; if(carga) carga();
+}
+// En el celular el menú y los rubros son tiras que se deslizan: deja el activo a la vista.
+function centrarEnTira(el){
+  const t = el.closest('.nav,.md-list'); if(!t || t.scrollWidth<=t.clientWidth) return;
+  t.scrollLeft += el.getBoundingClientRect().left - t.getBoundingClientRect().left - (t.clientWidth-el.offsetWidth)/2;
+}
+// Marca si a una tira le queda contenido a la izquierda / derecha (sombra que invita a deslizar).
+function marcarTira(t){
+  t.classList.toggle('mas-izq', t.scrollLeft>4);
+  t.classList.toggle('mas-der', t.scrollLeft+t.clientWidth < t.scrollWidth-4);
+}
+window.addEventListener('hashchange', aplicarRuta);
+document.querySelectorAll('.nav,.md-list').forEach(t=>{
+  t.addEventListener('scroll', ()=>marcarTira(t), {passive:true});
+  new ResizeObserver(()=>marcarTira(t)).observe(t);
+});
+document.addEventListener('click', e=>{ const b = e.target.closest('.md-item[data-sub]'); if(b) mostrarSeccion(b.closest('.page').id.slice(5), b.dataset.sub); });
+function actualizarTodo(){ cargar(); cargarLiquidaciones(); cargarDisputas(); cargarPendientes(); aplicarRuta(); }
+
+// ── Resumen: cifras del marketplace, colas por atender y actividad reciente ──
+const kpi = {reclamosPend:null, activas:null, liqTotal:null, liqN:null, liqAtras:null, disputas:null,
+  recargas:null, libro:null, cancelaciones:null, correos:null};
+const actividad = {};   // cola → [{t: ISO, texto, sec, sub}]
+// Colas de trabajo: [cifra, ícono, singular, plural, sección, subsección]
+const COLAS = [
+  ['reclamosPend','portapapeles','reclamo de propiedad por aprobar','reclamos de propiedad por aprobar','reclamos','por-aprobar'],
+  ['liqAtras','reloj','liquidación atrasada','liquidaciones atrasadas','liquidaciones',''],
+  ['disputas','balanza','disputa abierta','disputas abiertas','disputas',''],
+  ['libro','libro','hoja del Libro de Reclamaciones por responder','hojas del Libro de Reclamaciones por responder','cobros','libro'],
+  ['cancelaciones','deshacer','cancelación web con dinero por devolver o descontar','cancelaciones web con dinero por devolver o descontar','cobros','cancelaciones'],
+  ['recargas','celular','recarga por QR por verificar','recargas por QR por verificar','cobros','recargas'],
+  ['correos','correo','correo de pago que no salió','correos de pago que no salieron','comunicacion','correos'],
+];
+const ICO = {portapapeles:'⟦i:portapapeles⟧', reloj:'⟦i:reloj⟧', balanza:'⟦i:balanza⟧', libro:'⟦i:libro⟧', deshacer:'⟦i:deshacer⟧',
+  celular:'⟦i:celular⟧', correo:'⟦i:correo⟧', check:'⟦i:check⟧', billete:'⟦i:billete⟧'};
+function renderResumen(){
+  const v = x => x==null ? '…' : x;
+  const tarjeta = (ico, valor, txt, sec, sub, urge) => `<button type="button" class="kpi${urge?' urge':''}" onclick="mostrarSeccion('${sec}','${sub||''}')">
+      <span class="ki">${ICO[ico]}</span><span class="kv">${valor}</span><span class="kl">${txt}</span></button>`;
+  const plata = kpi.liqTotal===null ? '…' : (Object.keys(kpi.liqTotal).length ? Object.entries(kpi.liqTotal).map(([m,n])=>`<span>${dinero(n,m)}</span>`).join('') : dinero(0,'PEN'));
+  document.getElementById('kpis').innerHTML =
+    tarjeta('portapapeles', v(kpi.reclamosPend), 'Reclamos por aprobar', 'reclamos', 'por-aprobar', kpi.reclamosPend>0)
+    + tarjeta('check', v(kpi.activas), 'Canchas activadas', 'reclamos', 'activadas')
+    + tarjeta('billete', plata, (kpi.liqN===null?'Por liquidar a dueños':(kpi.liqN===1?'1 pago por liquidar':kpi.liqN+' pagos por liquidar'))
+        + (kpi.liqAtras?` · <b>${kpi.liqAtras} atrasado${kpi.liqAtras===1?'':'s'}</b>`:''), 'liquidaciones', '', kpi.liqAtras>0)
+    + tarjeta('balanza', v(kpi.disputas), 'Disputas abiertas', 'disputas', '', kpi.disputas>0);
+  document.getElementById('kpis2').innerHTML =
+    tarjeta('celular', v(kpi.recargas), 'Recargas QR pendientes', 'cobros', 'recargas', kpi.recargas>0)
+    + tarjeta('libro', v(kpi.libro), 'Libro de Reclamaciones por atender', 'cobros', 'libro', kpi.libro>0)
+    + tarjeta('deshacer', v(kpi.cancelaciones), 'Cancelaciones web pendientes', 'cobros', 'cancelaciones', kpi.cancelaciones>0)
+    + tarjeta('correo', v(kpi.correos), 'Correos fallidos', 'comunicacion', 'correos', kpi.correos>0);
+  const pend = COLAS.filter(c=>kpi[c[0]]>0), cargando = COLAS.some(c=>kpi[c[0]]===null);
+  document.getElementById('pendientes').innerHTML = `<h2>Pendientes inmediatos</h2>` + (pend.length
+    ? pend.map(([k,ico,uno,varios,sec,sub])=>`<a class="res-fila" href="#${sec}${sub?'/'+sub:''}">${ICO[ico]}<span><b>${kpi[k]}</b> ${kpi[k]===1?uno:varios}</span><i>Atender</i></a>`).join('')
+    : `<div class="res-vacio">${cargando?'Revisando las colas…':ICO.check+' Todo al día: no hay colas por atender.'}</div>`);
+  const act = Object.values(actividad).flat().filter(a=>a.t).sort((a,b)=>new Date(b.t)-new Date(a.t)).slice(0,7);
+  document.getElementById('actividad').innerHTML = `<h2>Actividad reciente</h2>` + (act.length
+    ? act.map(a=>`<a class="res-fila" href="#${a.sec}${a.sub?'/'+a.sub:''}">${ICO[a.ico]}<span>${esc(a.texto)}<small>${fmtFecha(a.t)}</small></span></a>`).join('')
+    : '<div class="res-vacio">Aún no hay movimiento en las colas.</div>');
+  const badge = (sec, n) => { const b = document.querySelector('.topnav-tab[data-sec="'+sec+'"]'); if(!b) return;
+    let s = b.querySelector('.badge'); if(!n){ if(s) s.remove(); return; }
+    if(!s){ s = document.createElement('span'); s.className = 'badge'; b.appendChild(s); } s.textContent = n>99?'99+':n; };
+  badge('reclamos', kpi.reclamosPend); badge('disputas', kpi.disputas); badge('liquidaciones', kpi.liqAtras);
+  badge('cobros', (kpi.recargas||0)+(kpi.libro||0)+(kpi.cancelaciones||0)); badge('comunicacion', kpi.correos);
+}
+// Cada cola avisa su conteo y sus últimos movimientos; una que falla no frena a las demás.
+function anotarCola(k, n, ico, items){ kpi[k] = n; if(items) actividad[k] = items.map(x=>({ico, ...x})); renderResumen(); }
+const colaRecargas = j => anotarCola('recargas', j.pendientes||0, 'celular', (j.solicitudes||[]).map(s=>({t:s.creado_en,
+  texto:'Recarga por QR de '+dinero(s.monto_soles, s.moneda)+' · '+s.email, sec:'cobros', sub:'recargas'})));
+const colaLibro = j => anotarCola('libro', j.pendientes||0, 'libro', (j.reclamaciones||[]).map(h=>({t:h.fecha,
+  texto:((h.detalle||{}).tipo||'Hoja')+' '+(h.numero||'')+' · '+((h.consumidor||{}).nombre||''), sec:'cobros', sub:'libro'})));
+const colaCancelaciones = j => anotarCola('cancelaciones', j.pendientes||0, 'deshacer', (j.cancelaciones||[]).map(c=>({t:c.creado_en,
+  texto:'Reserva cancelada · '+(c.club||c.cancha||'Cancha')+' · '+dinero(c.monto, c.moneda), sec:'cobros', sub:'cancelaciones'})));
+const colaCorreos = j => anotarCola('correos', (j.cuenta||{}).fallo||0, 'correo', (j.ultimos||[]).filter(m=>m.estado==='fallo').map(m=>({t:m.creado,
+  texto:'Correo sin entregar a '+(m.para||'')+' · '+(m.asunto||''), sec:'comunicacion', sub:'correos'})));
+async function cargarPendientes(){
+  await Promise.all([['/pagos/recargas-qr', colaRecargas], ['/admin/api/reclamaciones', colaLibro],
+    ['/pagos/cancelaciones-web', colaCancelaciones], ['/admin/api/correos', colaCorreos]].map(async ([url, pon])=>{
+      try{ const r = await fetch(url,{headers:headers(), cache:'no-store'}); if(r.ok) pon(await r.json()); }catch(e){}
+    }));
+  const on = document.querySelector('.nav .on'); if(on) centrarEnTira(on);  // los contadores ensancharon la tira
+}
+
+const TITULOS_SEC = {resumen:'Resumen', reclamos:'Reclamos', operacion:'Operación', cobros:'Cobros',
+  liquidaciones:'Liquidaciones', disputas:'Disputas', identidad:'Identidad', consultas:'Consultas',
+  comunicacion:'Comunicación', pruebas:'Pruebas'};
 
 // ── Seguridad de la torre (2.º paso, dispositivos, bitácora de accesos) ────
 async function cargarSeguridad(){
@@ -5105,7 +5500,7 @@ async function cargarSeguridad(){
   if(!r.ok){ box.innerHTML=''; return; }
   const g = await r.json();
   const yo = g.usuarios.find(u=>u.correo===g.yo);
-  const fecha = ts => ts ? new Date(ts*1000).toLocaleString('es-PE',{dateStyle:'short',timeStyle:'short'}) : '—';
+  const fecha = ts => ts ? new Date(ts*1000).toLocaleString(IDIOMA,{dateStyle:'short',timeStyle:'short'}) : '—';
   const EV = {login_ok:'⟦i:check⟧ Ingreso', clave_ok:'⟦i:llave⟧ Contraseña OK', clave_mala:'⟦i:x_circulo⟧ Contraseña incorrecta', '2fa_mal':'⟦i:x_circulo⟧ Código incorrecto',
     bloqueado:'⟦i:bloqueo⟧ Bloqueado por intentos', enrolado:'⟦i:celular⟧ Activó 2 pasos', '2fa_restablecido':'⟦i:refrescar⟧ 2 pasos restablecido',
     recuperacion_nueva:'⟦i:recibo⟧ Códigos nuevos', dispositivos_olvidados:'⟦i:celular⟧ Dispositivos olvidados'};
@@ -5122,7 +5517,7 @@ async function cargarSeguridad(){
         : `<div class="row">Tu cuenta <b>${esc(g.yo)}</b> aún no activó el 2.º paso: se te pedirá en tu próximo ingreso.</div>`;
   const filas = g.usuarios.map(u=>`<tr><td style="padding:6px 8px;border-top:1px solid var(--border)">${esc(u.correo)}</td>
       <td style="padding:6px 8px;border-top:1px solid var(--border)">${u.enrolado?'⟦i:check⟧ activo desde '+fecha(u.desde):'⟦i:reloj⟧ pendiente'}</td>
-      <td style="padding:6px 8px;border-top:1px solid var(--border);text-align:right">${u.enrolado?`<button class="btn-rc" style="padding:4px 10px;font-size:12px" onclick="segRestablecer('${esc(u.correo)}')">Restablecer 2 pasos</button>`:''}</td></tr>`).join('');
+      <td style="padding:6px 8px;border-top:1px solid var(--border);text-align:right">${u.enrolado?`<button class="btn-rc" style="padding:4px 10px;font-size:12px" onclick="segRestablecer(${jsa(u.correo)})">Restablecer 2 pasos</button>`:''}</td></tr>`).join('');
   const accesos = (g.accesos||[]).slice(0,25).map(a=>`<tr><td style="padding:4px 8px;border-top:1px solid var(--border);white-space:nowrap">${fecha(a.ts)}</td>
       <td style="padding:4px 8px;border-top:1px solid var(--border)">${EV[a.evento]||esc(a.evento)}</td>
       <td style="padding:4px 8px;border-top:1px solid var(--border)">${esc(a.usuario||'—')}</td>
@@ -5137,74 +5532,72 @@ async function cargarSeguridad(){
   </div>`;
 }
 async function segRestablecer(correo){
-  if(!confirm('¿Restablecer la verificación en dos pasos de '+correo+'? En su próximo ingreso tendrá que volver a escanear el QR; sus códigos de recuperación y dispositivos de confianza dejan de valer.')) return;
+  if(!await modalConfirmar('¿Restablecer la verificación en dos pasos?', correo+' tendrá que volver a escanear el QR en su próximo ingreso; sus códigos de recuperación y dispositivos de confianza dejan de valer.', 'Restablecer', {peligro:true})) return;
   const r = await fetch('/admin/api/seguridad/2fa/restablecer',{method:'POST',headers:headers(),body:JSON.stringify({correo})});
   toast(r.ok ? 'Listo: '+correo+' volverá a enrolar su app.' : 'No se pudo restablecer.');
   cargarSeguridad();
 }
 async function segRecuperacion(){
-  const codigo = prompt('Para generar códigos nuevos, escribe el código actual de tu app autenticadora:');
+  const codigo = await modalConfirmar('Generar códigos de recuperación', 'Los códigos anteriores dejan de valer.', 'Generar códigos', {campo:{etiqueta:'Código actual de tu app autenticadora', numerico:true}});
   if(!codigo) return;
   const r = await fetch('/admin/api/seguridad/2fa/recuperacion',{method:'POST',headers:headers(),body:JSON.stringify({codigo})});
   const j = await r.json().catch(()=>({}));
   if(!r.ok){ toast(r.status===401?'Código incorrecto.':'No se pudo generar.'); return; }
   recCodigos = j.recuperacion||[];
-  alert('Tus códigos de recuperación NUEVOS (los anteriores ya no valen). Guárdalos ahora, no se vuelven a mostrar:\n\n'+recCodigos.join('\n'));
+  await modalAviso('Tus códigos de recuperación nuevos', 'Guárdalos ahora: no se vuelven a mostrar. Se descargará también un archivo de texto.', recCodigos.join('\n'));
   descargarRec();
   cargarSeguridad();
 }
 async function segOlvidar(){
-  if(!confirm('¿Olvidar todos tus dispositivos de confianza? La próxima vez, en cada navegador, se pedirá el código otra vez.')) return;
+  if(!await modalConfirmar('¿Olvidar tus dispositivos de confianza?', 'La próxima vez, en cada navegador, se pedirá el código otra vez.', 'Olvidar', {peligro:true})) return;
   const r = await fetch('/admin/api/seguridad/dispositivos/olvidar',{method:'POST',headers:headers()});
   if(r.ok) localStorage.removeItem('pichangol_admin_dev');
   toast(r.ok?'Dispositivos olvidados.':'No se pudo.');
   cargarSeguridad();
 }
 
-// --- Recargas por QR (Yape directo): el operador verifica y aprueba -------------
+// --- Libro de Reclamaciones ------------------------------------------------------
 async function cargarReclamaciones(){
   const box = document.getElementById('reclamacionesPanel');
-  if(!box) return;
-  box.innerHTML = '<div class="card">Cargando…</div>';
+  if(!LISTAS.libro) box.innerHTML = '<div class="card">Cargando…</div>';
   try{
-    const r = await fetch('/admin/api/reclamaciones',{headers:headers()});
+    const r = await fetch('/admin/api/reclamaciones',{headers:headers(), cache:'no-store'});
     if(r.status===401){ salir(); return; }
     if(!r.ok){ box.innerHTML='<div class="card">No se pudo cargar.</div>'; return; }
-    const j = await r.json();
-    const hs = j.reclamaciones||[];
-    const esc = s => String(s==null?'':s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-    if(!hs.length){
-      box.innerHTML = '<div class="card">Sin hojas de reclamación. Se registran desde el Libro de '
-        + 'Reclamaciones de la home pública (<code>/#reclamaciones</code>).</div>';
-      return;
-    }
-    box.innerHTML = `<div class="row" style="margin-bottom:10px;color:var(--muted)">
-        ${j.pendientes||0} pendiente(s) de ${j.total||hs.length}. Plazo legal: 15 días hábiles desde la fecha.</div>` +
-      hs.map(h=>`
+    const j = await r.json(), hs = j.reclamaciones||[];
+    colaLibro(j);
+    const con = h => h.consumidor||{}, det = h => h.detalle||{}, bien = h => h.bien||{};
+    const tarjeta = h => `
       <div class="card" style="margin-bottom:12px;${h.estado==='pendiente'?'border-left:4px solid #9A4F08':''}">
         <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap">
-          <div style="font-weight:800;font-size:15px">${esc(h.numero)} · ${esc(h.detalle&&h.detalle.tipo)}</div>
+          <div style="font-weight:800;font-size:15px">${esc(h.numero)} · ${esc(det(h).tipo)}</div>
           <div style="color:#5A6278;font-size:12.5px">${fmtFecha(h.fecha)} · <b>${esc(h.estado)}</b></div>
         </div>
-        <div style="font-size:13px;margin-top:6px">
-          <b>Consumidor:</b> ${esc(h.consumidor.nombre)} · DNI/CE ${esc(h.consumidor.doc)} ·
-          <a href="mailto:${esc(h.consumidor.email)}">${esc(h.consumidor.email)}</a>
-          ${h.consumidor.tel?(' · '+esc(h.consumidor.tel)):''}${h.consumidor.menor==='Sí'?' · <b>menor de edad</b>':''}</div>
-        <div style="font-size:13px;margin-top:4px"><b>Bien:</b> ${esc(h.bien.tipo)}${h.bien.monto?(' · S/ '+esc(h.bien.monto)):''}${h.bien.desc?(' · '+esc(h.bien.desc)):''}</div>
-        <div style="font-size:13px;margin-top:6px;white-space:pre-wrap"><b>Detalle:</b> ${esc(h.detalle.detalle)}</div>
-        <div style="font-size:13px;margin-top:4px;white-space:pre-wrap"><b>Pedido:</b> ${esc(h.detalle.pedido)}</div>
+        <div style="font-size:13px;margin-top:6px;overflow-wrap:anywhere">
+          <b>Consumidor:</b> ${esc(con(h).nombre)} · DNI/CE ${esc(con(h).doc)} ·
+          <a href="mailto:${esc(con(h).email)}">${esc(con(h).email)}</a>
+          ${con(h).tel?(' · '+esc(con(h).tel)):''}${con(h).menor==='Sí'?' · <b>menor de edad</b>':''}</div>
+        <div style="font-size:13px;margin-top:4px;overflow-wrap:anywhere"><b>Bien:</b> ${esc(bien(h).tipo)}${bien(h).monto?(' · monto '+esc(bien(h).monto)):''}${bien(h).desc?(' · '+esc(bien(h).desc)):''}</div>
+        <div style="font-size:13px;margin-top:6px;white-space:pre-wrap;overflow-wrap:anywhere"><b>Detalle:</b> ${esc(det(h).detalle)}</div>
+        <div style="font-size:13px;margin-top:4px;white-space:pre-wrap;overflow-wrap:anywhere"><b>Pedido:</b> ${esc(det(h).pedido)}</div>
         ${h.estado==='pendiente' ? `
         <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-          <input id="resp${h.id}" placeholder="Respuesta dada al consumidor (resumen)"
-            style="flex:1;min-width:240px;padding:8px;border:1px solid var(--border);border-radius:8px">
-          <button class="btn-ap" onclick="atenderReclamacion(${h.id})">⟦i:check⟧ Marcar atendida</button>
+          <input id="resp${h.id}" placeholder="Respuesta dada al consumidor (resumen)" aria-label="Respuesta dada al consumidor"
+            style="flex:1;min-width:min(240px,100%);padding:8px;border:1px solid var(--border);border-radius:8px">
+          <button class="btn-ap" onclick="atenderReclamacion(${Number(h.id)})">⟦i:check⟧ Marcar atendida</button>
         </div>` : `<div style="font-size:12.5px;color:#5A6278;margin-top:6px">Atendida ${fmtFecha(h.respondida_en)}${h.respuesta?(' · '+esc(h.respuesta)):''}</div>`}
-      </div>`).join('');
+      </div>`;
+    listaTorre('libro', {cont:box, items:hs, unidad:['hoja','hojas'], porPagina:10, buscar:'Buscar por número, nombre, documento o detalle',
+      texto:h=>[h.numero, con(h).nombre, con(h).doc, con(h).email, con(h).tel, bien(h).tipo, bien(h).desc, det(h).tipo, det(h).detalle, det(h).pedido, h.respuesta].join(' '),
+      filtros:[{id:'estado', etiqueta:'Todos los estados', opciones:opcionesDe(hs, h=>h.estado==='pendiente'?'pendiente':'atendida', {pendiente:'Por atender', atendida:'Atendidas'}),
+        pasa:(h,v)=>(h.estado==='pendiente')===(v==='pendiente')}],
+      vacio:'<div class="empty">Sin hojas de reclamación. Se registran desde el <a href="/libro-de-reclamaciones" target="_blank" rel="noopener">Libro de Reclamaciones</a> de la web.</div>',
+      pintar:pag=>`<div class="row" style="margin-bottom:10px">${j.pendientes||0} por atender. Plazo legal: 15 días hábiles desde la fecha.</div>`+pag.map(tarjeta).join('')});
   }catch(e){ box.innerHTML='<div class="card">No se pudo cargar.</div>'; }
 }
 async function atenderReclamacion(id){
   const respuesta = (document.getElementById('resp'+id)||{}).value||'';
-  if(!confirm('¿Marcar la hoja como atendida? Recuerda enviar la respuesta formal al correo del consumidor.')) return;
+  if(!await modalConfirmar('¿Marcar la hoja como atendida?', 'Recuerda enviar la respuesta formal al correo del consumidor.', 'Marcar atendida')) return;
   const r = await fetch('/admin/api/reclamaciones/'+id+'/atender',{method:'POST',headers:headers(),
     body:JSON.stringify({respuesta})});
   if(r.status===401){ salir(); return; }
@@ -5213,90 +5606,94 @@ async function atenderReclamacion(id){
 }
 async function cargarCancelacionesWeb(){
   const box = document.getElementById('cancelacionesPanel');
-  if(!box) return;
-  box.innerHTML = '<div class="card">Cargando…</div>';
+  if(!LISTAS.cancelaciones) box.innerHTML = '<div class="card">Cargando…</div>';
   try{
-    const r = await fetch('/pagos/cancelaciones-web',{headers:headers()});
+    const r = await fetch('/pagos/cancelaciones-web',{headers:headers(), cache:'no-store'});
     if(r.status===401){ salir(); return; }
     if(!r.ok){ box.innerHTML='<div class="card">No se pudo cargar.</div>'; return; }
-    const j = await r.json();
-    const cs = j.cancelaciones||[];
-    const esc = s => String(s==null?'':s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-    const ETQ = {reembolsado:['Reembolso Culqi hecho','#16804A'], saldo:['Devuelto a su saldo ⟦MARCA⟧','#16804A'], reembolsado_manual:['Devuelto a mano','#16804A'], manual:['Devolver a mano (pagó en el app)','#9A4F08'],
-                 fallo:['Culqi rechazó el reembolso: devolver a mano','#C13515'], sin_reembolso:['Sin devolución (< 6 h)','#5A6278'], no_aplica:['Pagaba en la cancha · sin costo','#5A6278']};
-    const mon = c => (c.moneda||'S/')+' '+Number(c.monto||0).toFixed(2);
-    if(!cs.length){ box.innerHTML = '<div class="card">Sin cancelaciones desde la web todavía. Se registran cuando un jugador cancela en <code>/mis-reservas</code> o en su comprobante.</div>'; return; }
-    box.innerHTML = `<div class="row" style="margin-bottom:10px;color:var(--muted)">
-        ${j.pendientes||0} por atender de ${j.total||cs.length}. Regla: con 6 h o más y pagada, devolución del 100 %; el cargo web se reembolsa solo en Culqi; lo pagado en el app o lo que Culqi rechazó se devuelve a mano.</div>` +
-      cs.map(c=>{
-        const pendRe = c.reembolso==='manual'||c.reembolso==='fallo';
-        const pendDe = (c.deuda_dueno_centimos||0)>0 && !c.deuda_resuelta;
-        const et = ETQ[c.reembolso]||[c.reembolso,'#5A6278'];
-        return `<div class="card" style="margin-bottom:12px;${(pendRe||pendDe)?'border-left:4px solid #9A4F08':''}">
+    const j = await r.json(), cs = j.cancelaciones||[];
+    colaCancelaciones(j);
+    const ETQ = {reembolsado:['Reembolso de la pasarela hecho','#16804A'], saldo:['Devuelto a su saldo ⟦MARCA⟧','#16804A'], reembolsado_manual:['Devuelto a mano','#16804A'], manual:['Devolver a mano (pagó en el app)','#9A4F08'],
+                 fallo:['La pasarela rechazó el reembolso: devolver a mano','#C13515'], sin_reembolso:['Sin devolución (canceló tarde)','#5A6278'], no_aplica:['Pagaba en la cancha · sin costo','#5A6278'], bono:['Volvió a su bono','#16804A']};
+    const mon = c => dinero(c.monto, c.moneda);
+    const porDevolver = c => c.reembolso==='manual'||c.reembolso==='fallo';
+    const porDescontar = c => (c.deuda_dueno_centimos||0)>0 && !c.deuda_resuelta;
+    const tarjeta = c => {
+      const pendRe = porDevolver(c), pendDe = porDescontar(c), et = ETQ[c.reembolso]||[c.reembolso,'#5A6278'];
+      return `<div class="card" style="margin-bottom:12px;overflow-wrap:anywhere;${(pendRe||pendDe)?'border-left:4px solid #9A4F08':''}">
         <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap">
-          <div style="font-weight:800;font-size:15px">${esc(c.cancha||'Cancha')}${c.club?(' · '+esc(c.club)):''} · ${esc(c.fecha)} ${esc(c.hora_inicio)}–${esc(c.hora_fin)}${c.turnos>1?(' · '+c.turnos+' turnos'):''}</div>
+          <div style="font-weight:800;font-size:15px">${esc(c.cancha||'Cancha')}${c.club?(' · '+esc(c.club)):''} · ${esc(c.fecha)} ${esc(c.hora_inicio)}–${esc(c.hora_fin)}${c.turnos>1?(' · '+Number(c.turnos)+' turnos'):''}</div>
           <div style="color:#5A6278;font-size:12.5px">${fmtFecha(c.creado_en)} · canceló ${Number(c.horas_antes||0).toFixed(1)} h antes</div>
         </div>
         <div style="font-size:13px;margin-top:6px"><b>Jugador:</b> <a href="mailto:${esc(c.usuario)}">${esc(c.usuario)}</a> · <b>Monto:</b> ${mon(c)}${c.pagado?'':' (no pagado)'}
-          · <b>Dueño:</b> ${esc(c.dueno||'—')} · <b>Ref:</b> <code>${esc(c.ref)}</code>${c.refund_id?(' · Culqi <code>'+esc(c.refund_id)+'</code>'):''}</div>
+          · <b>Dueño:</b> ${esc(c.dueno||'—')} · <b>Ref:</b> <code>${esc(c.ref)}</code>${c.refund_id?(' · reembolso <code>'+esc(c.refund_id)+'</code>'):''}</div>
         <div style="font-size:13px;margin-top:6px"><span style="font-weight:800;color:${et[1]}">● ${esc(et[0])}</span>${c.detalle?(' · <span style="color:#C13515">'+esc(c.detalle)+'</span>'):''}
           ${c.resuelto_en?(' · devuelto '+fmtFecha(c.resuelto_en)+(c.referencia?(' · '+esc(c.referencia)):'')):''}</div>
-        ${(c.deuda_dueno_centimos||0)>0 ? `<div style="font-size:13px;margin-top:6px;color:${c.deuda_resuelta?'#16804A':'#C13515'}"><b>Deuda del dueño:</b> ${esc(c.moneda||'S/')} ${(c.deuda_dueno_centimos/100).toFixed(2)} — ya se le había liquidado esta reserva${c.deuda_resuelta?(' · descontada '+fmtFecha(c.deuda_resuelta_en)+(c.deuda_referencia?(' · '+esc(c.deuda_referencia)):'')):': descontar en su siguiente liquidación'}</div>`:''}
+        ${(c.deuda_dueno_centimos||0)>0 ? `<div style="font-size:13px;margin-top:6px;color:${c.deuda_resuelta?'#16804A':'#C13515'}"><b>Deuda del dueño:</b> ${dinero(c.deuda_dueno_centimos/100, c.moneda)} — ya se le había liquidado esta reserva${c.deuda_resuelta?(' · descontada '+fmtFecha(c.deuda_resuelta_en)+(c.deuda_referencia?(' · '+esc(c.deuda_referencia)):'')):': descontar en su siguiente liquidación'}</div>`:''}
         ${(pendRe||pendDe) ? `<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-          <input id="refc${c.id}" placeholder="Nº de operación / nota" style="flex:1;min-width:220px;padding:8px;border:1px solid var(--border);border-radius:8px">
-          ${pendRe?`<button class="btn-ap" onclick="resolverCancelacion(${c.id},'devuelto')">⟦i:check⟧ Marcar devuelto (${mon(c)})</button>`:''}
-          ${pendDe?`<button class="btn-ap" onclick="resolverCancelacion(${c.id},'descontado')">⟦i:menos⟧ Marcar deuda descontada</button>`:''}
+          <input id="refc${c.id}" placeholder="Nº de operación / nota" aria-label="Número de operación o nota" style="flex:1;min-width:min(220px,100%);padding:8px;border:1px solid var(--border);border-radius:8px">
+          ${pendRe?`<button class="btn-ap" onclick="resolverCancelacion(${Number(c.id)},'devuelto')">⟦i:check⟧ Marcar devuelto (${mon(c)})</button>`:''}
+          ${pendDe?`<button class="btn-ap" onclick="resolverCancelacion(${Number(c.id)},'descontado')">⟦i:menos⟧ Marcar deuda descontada</button>`:''}
         </div>`:''}
-      </div>`;}).join('');
+      </div>`;};
+    listaTorre('cancelaciones', {cont:box, items:cs, unidad:['cancelación','cancelaciones'], porPagina:15, buscar:'Buscar por local, jugador, dueño o referencia',
+      texto:c=>[c.cancha, c.club, c.usuario, c.dueno, c.ref, c.refund_id, c.fecha, c.referencia].join(' '),
+      filtros:[{id:'estado', etiqueta:'Todos los estados', opciones:opcionesDe(cs, c=>porDevolver(c)||porDescontar(c)?'pend':'listo', {pend:'Por atender', listo:'Resueltas'}),
+          pasa:(c,v)=>(porDevolver(c)||porDescontar(c))===(v==='pend')},
+        {id:'moneda', etiqueta:'Todos los países', opciones:opcionesDe(cs, c=>monedaIso(c.moneda), nombreMoneda), pasa:(c,v)=>monedaIso(c.moneda)===v}],
+      vacio:'<div class="empty">Sin cancelaciones desde la web todavía. Aparecen cuando un jugador cancela en Mis reservas o en su comprobante.</div>',
+      pintar:pag=>`<div class="row" style="margin-bottom:10px">${j.pendientes||0} por atender. Lo pagado en la web se reembolsa solo; lo pagado en el app o lo que la pasarela rechazó se devuelve a mano.</div>`+pag.map(tarjeta).join('')});
   }catch(e){ box.innerHTML='<div class="card">No se pudo cargar.</div>'; }
 }
 async function resolverCancelacion(id, accion){
   const referencia = (document.getElementById('refc'+id)||{}).value||'';
-  const txt = accion==='devuelto' ? '¿Confirmas que YA devolviste el dinero al jugador (Yape/transferencia)?' : '¿Confirmas que ya descontaste la deuda en la liquidación del dueño?';
-  if(!confirm(txt)) return;
+  if(!await modalConfirmar(accion==='devuelto' ? '¿Ya devolviste el dinero?' : '¿Ya descontaste la deuda?',
+    accion==='devuelto' ? 'Confirma solo si la transferencia al jugador ya salió: la torre no mueve plata, solo deja constancia.' : 'Confirma solo si ya la descontaste en la liquidación del dueño.',
+    accion==='devuelto' ? 'Sí, ya lo devolví' : 'Sí, ya la desconté')) return;
   const r = await fetch('/pagos/cancelaciones-web/'+id+'/resolver',{method:'POST',headers:headers(),body:JSON.stringify({accion, referencia})});
   if(r.status===401){ salir(); return; }
   const j = r.ok ? await r.json() : {ok:false};
   if(j.ok){ toast('Guardado'); await cargarCancelacionesWeb(); } else toast('No se pudo guardar');
 }
+// --- Recargas por QR (Yape directo): el operador verifica y aprueba -------------
 async function cargarRecargasQr(){
   const box = document.getElementById('recargasQr');
-  if(!box) return;
-  box.innerHTML = '<div class="card">Cargando…</div>';
+  if(!LISTAS.recargas) box.innerHTML = '<div class="card">Cargando…</div>';
   try{
-    const r = await fetch('/pagos/recargas-qr',{headers:headers()});
+    const r = await fetch('/pagos/recargas-qr',{headers:headers(), cache:'no-store'});
+    if(r.status===401){ salir(); return; }
     if(!r.ok){ box.innerHTML='<div class="card">No se pudo cargar.</div>'; return; }
-    const j = await r.json();
-    const sols = j.solicitudes||[];
-    if(!sols.length){
-      box.innerHTML = '<div class="card">Sin solicitudes de recarga por QR. '
-        + 'Aparecerán aquí cuando un usuario yapee al QR y suba su constancia.</div>';
-      return;
-    }
-    box.innerHTML = sols.map(s=>`
+    const j = await r.json(), sols = j.solicitudes||[];
+    colaRecargas(j);
+    const EST = {pendiente:'Por verificar', aprobada:'Aprobada', rechazada:'Rechazada'};
+    const tarjeta = s => { const foto = urlSegura(s.foto_url && String(s.foto_url)); return `
       <div class="card" style="margin-bottom:12px">
         <div style="display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap">
-          ${s.foto_url
-            ? `<a href="${s.foto_url}" target="_blank" title="Ver constancia completa">
-                 <img src="${s.foto_url}" style="width:110px;height:140px;object-fit:cover;border-radius:10px;border:1px solid var(--border)"></a>`
+          ${s.foto_url && foto
+            ? `<a href="${esc(foto)}" target="_blank" rel="noopener" title="Ver constancia completa">
+                 <img src="${esc(foto)}" alt="Constancia de pago" loading="lazy" style="width:110px;height:140px;object-fit:cover;border-radius:10px;border:1px solid var(--border)"></a>`
             : `<div style="width:110px;height:140px;border-radius:10px;background:#F6F8FC;display:flex;align-items:center;justify-content:center;color:#5A6278;font-size:12px">sin<br>constancia</div>`}
-          <div style="flex:1;min-width:220px">
-            <div style="font-weight:800;font-size:16px">S/ ${Number(s.monto_soles||0).toFixed(2)} · ${s.email}</div>
+          <div style="flex:1;min-width:min(220px,100%)">
+            <div style="font-weight:800;font-size:16px;overflow-wrap:anywhere">${dinero(s.monto_soles, s.moneda)} · ${esc(s.email)}</div>
             <div style="color:#5A6278;font-size:12.5px;margin-top:2px">
-              ${fmtFecha(s.creado_en)} · <b>${s.estado}</b>${s.motivo?(' · '+s.motivo):''}</div>
+              ${fmtFecha(s.creado_en)} · <b>${esc(EST[s.estado]||s.estado)}</b>${s.motivo?(' · '+esc(String(s.motivo).replaceAll('_',' '))):''}</div>
             ${s.estado==='pendiente' ? `
             <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-              <button class="btn-ap" onclick="resolverRecargaQr(${s.id},'aprobar')">⟦i:check⟧ Aprobar (verifiqué el Yape)</button>
-              <select id="motivoRq${s.id}" style="padding:8px;border-radius:10px;border:1px solid var(--border)">
-                <option value="no_llego">No llegó el Yape</option>
+              <button class="btn-ap" onclick="resolverRecargaQr(${Number(s.id)},'aprobar')">⟦i:check⟧ Aprobar (verifiqué el pago)</button>
+              <select id="motivoRq${s.id}" aria-label="Motivo del rechazo" style="padding:8px;border-radius:10px;border:1px solid var(--border)">
+                <option value="no_llego">No llegó el pago</option>
                 <option value="monto_no_coincide">Monto no coincide</option>
                 <option value="constancia_ilegible">Constancia ilegible</option>
               </select>
-              <button class="btn-rc" onclick="resolverRecargaQr(${s.id},'rechazar')">Rechazar</button>
+              <button class="btn-rc" onclick="resolverRecargaQr(${Number(s.id)},'rechazar')">Rechazar</button>
             </div>` : ''}
           </div>
         </div>
-      </div>`).join('');
+      </div>`; };
+    listaTorre('recargas', {cont:box, items:sols, unidad:['solicitud','solicitudes'], porPagina:15, buscar:'Buscar por correo',
+      texto:s=>s.email+' '+s.estado, filtros:[{id:'estado', etiqueta:'Todos los estados', opciones:opcionesDe(sols, s=>s.estado, EST), pasa:(s,v)=>s.estado===v}],
+      vacio:'<div class="empty">Sin solicitudes de recarga por QR. Aparecen cuando un usuario paga al QR y sube su constancia.</div>',
+      pintar:pag=>pag.map(tarjeta).join('')});
   }catch(e){ box.innerHTML='<div class="card">Error de red.</div>'; }
 }
 async function resolverRecargaQr(id, accion){
@@ -5304,12 +5701,12 @@ async function resolverRecargaQr(id, accion){
   if(accion==='rechazar'){
     const sel = document.getElementById('motivoRq'+id);
     body = JSON.stringify({motivo: sel ? sel.value : 'no_llego'});
-  } else if(!confirm('¿Verificaste el Yape en la app y el monto coincide?')){
+  } else if(!await modalConfirmar('¿Aprobar la recarga?', 'El saldo se acredita al instante. Confirma que el pago llegó y que el monto coincide.', 'Aprobar recarga')){
     return;
   }
   const r = await fetch('/pagos/recarga-qr/'+id+'/'+accion,
     {method:'POST',headers:headers(),body:body});
-  if(r.ok){ cargarRecargasQr(); } else { alert('No se pudo ('+r.status+').'); }
+  if(r.ok){ toast(accion==='aprobar'?'Recarga acreditada':'Recarga rechazada'); cargarRecargasQr(); } else toast('No se pudo ('+r.status+').');
 }
 
 // --- Promociones: bono de recarga (config) + cupones de saldo -------------------
@@ -5362,11 +5759,11 @@ async function cargarPromos(){
         </div>
         ${cupones.length ? cupones.map(c=>`
           <div style="display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--border);flex-wrap:wrap">
-            <b style="font-family:monospace">${c.codigo}</b>
+            <b style="font-family:monospace">${esc(c.codigo)}</b>
             <span>S/ ${Number(c.valor_soles).toFixed(2)}</span>
             <span style="color:#5A6278;font-size:12.5px">${c.usados}/${c.usos_max} usados</span>
             <span style="font-size:12px;font-weight:700;color:${c.activo?'var(--bosque)':'#5A6278'}">${c.activo?'activo':'desactivado'}</span>
-            ${c.activo?`<button class="btn-rc" onclick="desactivarCupon('${c.codigo}')">Desactivar</button>`:''}
+            ${c.activo?`<button class="btn-rc" onclick="desactivarCupon(${jsa(c.codigo)})">Desactivar</button>`:''}
           </div>`).join('') : '<div style="color:#5A6278">Aún no hay cupones.</div>'}
       </div>`;
   }catch(e){ box.innerHTML='<div class="card">Error de red.</div>'; }
@@ -5377,7 +5774,7 @@ async function guardarPromoBono(){
     minimo: Number(document.getElementById('promoMin').value||0),
     tope: Number(document.getElementById('promoTope').value||0)});
   const r = await fetch('/pagos/promos/admin',{method:'POST',headers:headers(),body});
-  if(r.ok){ cargarPromos(); } else { alert('Valores inválidos.'); }
+  if(r.ok){ cargarPromos(); } else { toast('Valores inválidos.'); }
 }
 async function crearCupon(){
   const body = JSON.stringify({
@@ -5386,11 +5783,11 @@ async function crearCupon(){
     usos_max: Number(document.getElementById('cupUsos').value||0)});
   const r = await fetch('/pagos/cupones',{method:'POST',headers:headers(),body});
   if(r.ok){ cargarPromos(); }
-  else if(r.status===409){ alert('Ese código ya existe.'); }
-  else { alert('Datos inválidos (valor 1–500, usos 1–10000).'); }
+  else if(r.status===409){ toast('Ese código ya existe.'); }
+  else { toast('Datos inválidos (valor 1–500, usos 1–10000).'); }
 }
 async function desactivarCupon(codigo){
-  if(!confirm('¿Desactivar el cupón '+codigo+'? Ya no se podrá canjear.')) return;
+  if(!await modalConfirmar('¿Desactivar el cupón '+codigo+'?', 'Ya no se podrá canjear.', 'Desactivar', {peligro:true})) return;
   const r = await fetch('/pagos/cupones/'+encodeURIComponent(codigo)+'/desactivar',
     {method:'POST',headers:headers()});
   if(r.ok) cargarPromos();
@@ -5418,7 +5815,7 @@ async function cargarPlanAcademia(){
         <td>${pill(a.estado)}${a.pagado?' <small style="color:#5A6278">pagó</small>':''}</td>
         <td>${esc(a.vence_txt||'—')}${a.dias!=null&&a.estado!=='vencida'?'<br><small style="color:#5A6278">'+a.dias+' días</small>':''}</td>
         <td>${a.cobro==='qr'?'✓ QR':(a.yape?'✓ Yape':'<small style="color:#9A4F08">sin cobro directo</small>')}</td>
-        <td><button class="btn-sec" onclick="cortesiaPlanAcademia('${esc(a.id)}')">+30 días</button></td></tr>`).join('');
+        <td><button class="btn-sec" onclick="cortesiaPlanAcademia(${jsa(a.id)})">+30 días</button></td></tr>`).join('');
     box.innerHTML = `
       <div class="card" style="margin-bottom:12px;background:#EAF7EF">
         <div style="font-weight:800;font-size:15px;margin-bottom:4px">⟦i:academias⟧ Plan Academia · tipo Spotify</div>
@@ -5601,7 +5998,7 @@ async function cargarTarifas(){
 let tarifasObs = null;
 function observadoHtml(ob){
   tarifasObs = ob || {medios:{}};
-  const S = n => 'S/ ' + (Math.round(n*100)/100).toFixed(2);
+  const S = n => dinero(n, 'PEN');
   const m = tarifasObs.medios || {};
   const filas = Object.entries(m).map(([k,v])=>`
     <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--border)">
@@ -6075,96 +6472,85 @@ async function guardarCargoServicio(){
 // --- Identidad (DNI): revocar la verificación 1 DNI = 1 cuenta ------------------
 async function cargarDni(){
   const box = document.getElementById('dniPanel');
-  if(!box) return;
+  if(!LISTAS.dni) box.innerHTML = '<div class="card">Cargando…</div>';
   try{
-    const r = await fetch('/admin/api/dni/verificaciones',{headers:headers()});
+    const r = await fetch('/admin/api/dni/verificaciones',{headers:headers(), cache:'no-store'});
+    if(r.status===401){ salir(); return; }
     if(!r.ok){ box.innerHTML='<div class="card">No se pudo cargar.</div>'; return; }
-    const j = await r.json();
-    const cuentas = j.cuentas||[];
-    const filas = cuentas.length ? cuentas.map(c=>`
+    const j = await r.json(), cuentas = j.cuentas||[];
+    const fila = c => `
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 0;border-top:1px solid var(--border)">
         <div style="min-width:0">
           <b style="word-break:break-all">${esc(c.email)}</b>
-          <div style="color:var(--muted);font-size:12px">
-            ${c.dnis} DNI · hash ${c.hashes.map(esc).join(', ')}…</div>
+          <div style="color:var(--muted);font-size:12px;overflow-wrap:anywhere">
+            ${Number(c.dnis)||0} ${c.dnis===1?'documento':'documentos'} · huella ${(c.hashes||[]).map(esc).join(', ')}…</div>
         </div>
-        <button onclick="revocarDni('${esc(c.email)}')"
-          style="background:#fff;color:#C13515;border:1px solid #C13515;border-radius:12px;padding:9px 12px;font-family:inherit;font-weight:700;cursor:pointer;white-space:nowrap">
-          Revocar</button>
-      </div>`).join('')
-      : '<div style="color:var(--muted);padding:8px 0">Aún no hay DNI verificados.</div>';
-    box.innerHTML = `<div class="card"><div class="top">
-      <h3 style="flex:1">DNI verificados</h3>
-      <span style="font-weight:800;color:var(--bosque)">${j.total||0}</span></div>
-      <p style="color:var(--muted);font-size:13px;margin:6px 0 4px">
-        Cada DNI (guardado solo como hash, nunca el número) queda ligado a una
-        cuenta. <b>Revocar</b> libera ese DNI para que se pueda volver a verificar
-        en la cuenta correcta. Ojo: el estado "verificado" del lado app (Supabase)
-        se limpia aparte desde la app del usuario.</p>
-      ${filas}</div>`;
+        <button class="btn-rc" onclick="revocarDni(${jsa(c.email)})">Revocar</button>
+      </div>`;
+    listaTorre('dni', {cont:box, items:cuentas, unidad:['cuenta','cuentas'], porPagina:20, buscar:'Buscar por correo o huella',
+      texto:c=>c.email+' '+(c.hashes||[]).join(' '),
+      filtros:[{id:'varios', etiqueta:'Todas las cuentas', opciones:opcionesDe(cuentas, c=>c.dnis>1?'mas':'uno', {uno:'Con un documento', mas:'Con más de un documento'}), pasa:(c,v)=>(c.dnis>1)===(v==='mas')}],
+      vacio:'<div class="empty">Aún no hay documentos verificados.</div>',
+      pintar:pag=>`<div class="card"><div class="top"><h3>Documentos verificados</h3><b>${Number(j.total)||0}</b></div>
+        <p style="color:var(--muted);font-size:13px;margin:6px 0 4px">Cada documento (guardado solo como huella, nunca el número) queda ligado a una
+          cuenta. <b>Revocar</b> lo libera para volver a verificarlo en la cuenta correcta. El estado "verificado" del
+          lado del app se limpia aparte, desde el app del usuario.</p>${pag.map(fila).join('')}</div>`});
   }catch(e){ box.innerHTML='<div class="card">Error al cargar.</div>'; }
 }
 
 async function revocarDni(email){
-  if(!confirm('¿Revocar la verificación de DNI de '+email+'? Ese DNI quedará libre para volver a verificarse.')) return;
+  if(!await modalConfirmar('¿Revocar la verificación?', 'El documento de '+email+' quedará libre para volver a verificarse en otra cuenta.', 'Revocar', {peligro:true})) return;
   const r = await fetch('/admin/api/dni/revocar',
     {method:'POST',headers:headers(),body:JSON.stringify({email})});
-  if(r.ok){ cargarDni(); } else { alert('No se pudo revocar.'); }
+  if(r.ok){ toast('Verificación revocada'); cargarDni(); } else toast('No se pudo revocar.');
 }
 
 // --- Disputas del marketplace: el operador libera al vendedor o reembolsa ------
 async function cargarDisputas(){
   const box = document.getElementById('disputas');
-  if(!box) return;
   try{
-    const r = await fetch('/admin/api/ventas/disputas',{headers:headers()});
+    const r = await fetch('/admin/api/ventas/disputas',{headers:headers(), cache:'no-store'});
+    if(r.status===401){ salir(); return; }
     if(!r.ok){ box.innerHTML='<div class="card">No se pudo cargar.</div>'; return; }
-    const j = await r.json();
-    const d = j.disputas||[];
-    kpi.disputas = d.length; renderResumen();
-    const filas = d.length ? d.map(v=>`
+    const d = (await r.json()).disputas||[];
+    anotarCola('disputas', d.length, 'balanza', d.map(v=>({t:v.creado_en, texto:'Disputa · '+(v.producto_nombre||'Producto')+' · '+dinero(v.monto_soles, v.moneda), sec:'disputas'})));
+    const fila = v => `
       <div style="padding:14px 0;border-top:1px solid var(--border)">
-        <div style="display:flex;justify-content:space-between;gap:10px">
-          <div>
-            <b>${esc(v.producto_nombre)||'Producto'}</b>
+        <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap">
+          <div style="min-width:0;overflow-wrap:anywhere">
+            <b>${esc(v.producto_nombre||'Producto')}</b>
             <div style="color:var(--muted);font-size:13px">
-              Comprador: ${esc(v.comprador_nombre)||esc(v.comprador_email)} ·
-              Vendedor: ${esc(v.vendedor_nombre)||esc(v.vendedor_email)}</div>
+              Comprador: ${esc(v.comprador_nombre||v.comprador_email)} ·
+              Vendedor: ${esc(v.vendedor_nombre||v.vendedor_email)}</div>
             <div style="color:var(--muted);font-size:12px">${fmtFecha(v.creado_en)}</div>
           </div>
           <div style="text-align:right;white-space:nowrap">
-            <div style="font-weight:800;font-size:17px">S/${v.monto_soles}</div>
-            <div style="color:var(--muted);font-size:12px">neto S/${v.neto_soles}</div>
+            <div style="font-weight:800;font-size:17px">${dinero(v.monto_soles, v.moneda)}</div>
+            <div style="color:var(--muted);font-size:12px">neto ${dinero(v.neto_soles, v.moneda)}</div>
           </div>
         </div>
-        <div style="display:flex;gap:8px;margin-top:10px">
-          <button onclick="resolverDisputa(${v.id},'liberar')"
-            style="background:var(--bosque);color:var(--lima);border:0;border-radius:12px;padding:9px 12px;font-family:inherit;font-weight:700;cursor:pointer">
-            Liberar al vendedor</button>
-          <button onclick="resolverDisputa(${v.id},'reembolsar')"
-            style="background:#fff;color:#C13515;border:1px solid #C13515;border-radius:12px;padding:9px 12px;font-family:inherit;font-weight:700;cursor:pointer">
-            Reembolsar al comprador</button>
+        <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+          <button class="btn-ap" onclick="resolverDisputa(${Number(v.id)},'liberar')">Liberar al vendedor</button>
+          <button class="btn-rc" onclick="resolverDisputa(${Number(v.id)},'reembolsar')">Reembolsar al comprador</button>
         </div>
-      </div>`).join('')
-      : '<div style="text-align:center;padding:30px 12px 14px"><span class="t-vacio">⟦i:check⟧</span><div style="font-weight:800;font-size:17px;margin-top:10px;color:var(--ink)">Sin disputas abiertas</div><div style="color:var(--muted);font-size:13.5px;margin-top:4px">No hay disputas abiertas.</div></div>';
-    box.innerHTML = `<div class="card"><div class="top">
-      <h3 style="flex:1">Órdenes en disputa</h3>
-      <span style="font-weight:800;color:var(--bosque)">${d.length}</span></div>
-      <p style="color:var(--muted);font-size:13px;margin:6px 0 4px">
-        El comprador reportó un problema. Revisa (chat/pruebas) y decide: liberar
-        el pago al vendedor, o reembolsar al comprador (devuelves fuera de la app).</p>
-      ${filas}</div>`;
+      </div>`;
+    listaTorre('disputas', {cont:box, items:d, unidad:['disputa','disputas'], porPagina:10, buscar:'Buscar por producto, comprador o vendedor',
+      texto:v=>[v.producto_nombre, v.comprador_nombre, v.comprador_email, v.vendedor_nombre, v.vendedor_email].join(' '),
+      filtros:[{id:'moneda', etiqueta:'Todos los países', opciones:opcionesDe(d, v=>monedaIso(v.moneda), nombreMoneda), pasa:(v,m)=>monedaIso(v.moneda)===m}],
+      vacio:'<div class="empty"><span class="t-vacio">⟦i:check⟧</span><div style="font-weight:800;font-size:17px;margin-top:10px;color:var(--ink)">Sin disputas abiertas</div><div style="font-weight:500;font-size:13.5px;margin-top:4px">Aparecen cuando un comprador reporta un problema con su pedido.</div></div>',
+      pintar:pag=>`<div class="card"><h3>Órdenes en disputa</h3>
+        <p style="color:var(--muted);font-size:13px;margin:6px 0 4px">El comprador reportó un problema. Revisa (chat y pruebas) y decide: liberar
+          el pago al vendedor o reembolsar al comprador (la devolución se hace fuera de la torre).</p>${pag.map(fila).join('')}</div>`});
   }catch(e){ box.innerHTML='<div class="card">Error al cargar disputas.</div>'; }
 }
 
 async function resolverDisputa(id, accion){
-  const txt = accion==='liberar'
-    ? '¿Liberar el pago al VENDEDOR?'
-    : '¿Reembolsar al COMPRADOR? (el neto NO se libera; devuélvelo fuera de la app)';
-  if(!confirm(txt)) return;
+  if(!await (accion==='liberar'
+    ? modalConfirmar('¿Liberar el pago al vendedor?', 'Le das la razón al vendedor: su neto pasa a "por recibir".', 'Liberar al vendedor')
+    : modalConfirmar('¿Reembolsar al comprador?', 'El neto no se libera al vendedor. La devolución al comprador la haces tú, fuera de la torre.', 'Reembolsar', {peligro:true}))) return;
   const r = await fetch('/admin/api/venta/'+id+'/resolver',
     {method:'POST',headers:headers(),body:JSON.stringify({accion})});
-  if(r.ok){ cargarDisputas(); } else { alert('No se pudo resolver.'); }
+  if(r.ok){ toast('Disputa resuelta'); cargarDisputas(); } else toast('No se pudo resolver.');
 }
 
 // --- Liquidaciones: pagos pendientes de ⟦MARCA⟧ al dueño (reservas online) ---
@@ -6176,20 +6562,14 @@ async function cargarLiquidaciones(){
     // el director: "tengo que refrescar para ver el cambio").
     const r = await fetch('/pagos/liquidaciones/pendientes',
         {headers:headers(), cache:'no-store'});
-    if(!r.ok){ box.innerHTML=''; return; }
+    if(r.status===401){ salir(); return; }
+    if(!r.ok) throw new Error(r.status);
     const j = await r.json();
-    const pend = j.pendientes||[];
-    const cuentas = j.cuentas||{}; liqBcp = j.bcp||{cuenta:'',tipo:'C'}; liqLotes = j.lotes||[];
-    kpi.liqTotal = j.total_neto_soles||0; kpi.liqN = pend.length; kpi.liqAtras = j.atrasadas||0; kpi.liqDias = j.mas_antigua_dias||0; renderResumen();
-    const AVISO = j.aviso_dias||3;
-    if(!pend.length){
-      box.innerHTML = `<div class="card" style="text-align:center;padding:44px 20px">
-        <span class="t-vacio">⟦i:check⟧</span>
-        <div style="font-weight:800;font-size:17px;margin-top:10px;color:var(--ink)">Todo liquidado</div>
-        <div style="color:var(--muted);font-size:13.5px;margin-top:4px">No tienes pagos pendientes a dueños.</div>
-      </div>` + lotesHtml();
-      return;
-    }
+    const pend = j.pendientes||[], cuentas = j.cuentas||{}, AVISO = j.aviso_dias||3;
+    liqBcp = j.bcp||{cuenta:'',tipo:'C'}; liqLotes = j.lotes||[];
+    const mon = p => p.moneda;
+    kpi.liqTotal = sumaPorMoneda(pend, p=>p.neto_soles, mon); kpi.liqN = pend.length;
+    anotarCola('liqAtras', j.atrasadas||0, 'billete', pend.slice(-8).map(p=>({t:p.creado_en, texto:'Por liquidar '+dinero(p.neto_soles, p.moneda)+' · '+(p.concepto||p.dueno_id||''), sec:'liquidaciones'})));
     // Desarma el concepto "Local · Cancha · Jugador · Día hora" para agrupar
     // por LOCAL y sub-agrupar por CANCHA (pedido del director: cuánto se lleva
     // cada local, cada cancha y cuánto le toca a ⟦MARCA⟧).
@@ -6199,109 +6579,108 @@ async function cargarLiquidaciones(){
       return s.length >= 4 ? s[1] : s[0] || '—'; };
     const restoDe = p => { const s = partes(p.concepto);
       return s.slice(s.length >= 4 ? 2 : 1).join(' · '); };
-    const S = n => 'S/ ' + (Math.round(n*100)/100).toFixed(2);
+    const atrasada = p => (p.dias||0)>=AVISO;
+    const suma = (xs, k) => xs.reduce((a,p)=>a+(p[k]||0), 0);
+    const chips = (xs, m, conCargo) => { const mar = suma(xs,'margen_soles'), cargo = suma(xs,'cargo_servicio_soles'); return `
+      <span class="liq-mini">Bruto ${dinero(suma(xs,'bruto_soles'), m)}</span>
+      <span class="liq-mini liq-mini-pcg">Comisión ⟦MARCA⟧ ${dinero(suma(xs,'comision_soles'), m)}</span>
+      ${conCargo && cargo>0?`<span class="liq-mini liq-mini-pcg" title="Cargo por servicio que pagaron los clientes además del precio (Cobros → Cargo por servicio)">Cargo por servicio ${dinero(cargo, m)}</span>`:''}
+      <span class="liq-mini" style="background:#FFF4E5;color:#9A4F08" title="Real si la pasarela ya la publicó; si no, estimada con Cobros → Tarifas de pasarela">Pasarela −${dinero(suma(xs,'pasarela_soles'), m)}</span>
+      <span class="liq-mini" style="background:${mar<0?'#FEF0ED':'#F3F5FF'};color:${mar<0?'#C13515':'#2442C4'}" title="Comisión + cargo por servicio − pasarela">Margen ${dinero(mar, m)}</span>
+      <span class="liq-mini liq-mini-neto">Neto a dueños ${dinero(suma(xs,'neto_soles'), m)}</span>`; };
 
-    // Totales GLOBALES (lo que realmente le toca a ⟦MARCA⟧ = la comisión).
-    let gBruto=0, gCom=0, gNeto=0, gPas=0, gMar=0, gCargo=0;
-    const grupos = new Map(); // "local||dueño" → {local, dueno, items}
+    // Un grupo = local + dueño + MONEDA: así ningún subtotal mezcla monedas.
+    const grupos = new Map();
     for(const p of pend){
-      gBruto += p.bruto_soles||0; gCom += p.comision_soles||0; gNeto += p.neto_soles||0; gPas += p.pasarela_soles||0; gMar += p.margen_soles||0; gCargo += p.cargo_servicio_soles||0;
-      const k = localDe(p) + '||' + (p.dueno_id||'');
-      if(!grupos.has(k)) grupos.set(k, {local: localDe(p), dueno: p.dueno_id||'—', items: []});
+      const m = monedaIso(p.moneda), k = [localDe(p), p.dueno_id||'', m].join('||');
+      if(!grupos.has(k)) grupos.set(k, {local: localDe(p), dueno: p.dueno_id||'—', moneda: m, items: []});
       grupos.get(k).items.push(p);
     }
-
-    const bloques = [...grupos.values()].map(g=>{
-      const bruto = g.items.reduce((a,p)=>a+(p.bruto_soles||0),0);
-      const com   = g.items.reduce((a,p)=>a+(p.comision_soles||0),0);
-      const neto  = g.items.reduce((a,p)=>a+(p.neto_soles||0),0);
-      const pas   = g.items.reduce((a,p)=>a+(p.pasarela_soles||0),0);
-      const mar   = g.items.reduce((a,p)=>a+(p.margen_soles||0),0);
-      // Subtotales por CANCHA dentro del local.
-      const porCancha = new Map();
-      for(const p of g.items){
-        const c = canchaDe(p);
-        if(!porCancha.has(c)) porCancha.set(c, {n:0, bruto:0, neto:0});
-        const x = porCancha.get(c); x.n++; x.bruto += p.bruto_soles||0; x.neto += p.neto_soles||0;
-      }
-      const chipsCancha = [...porCancha.entries()].map(([c,x])=>
-        `<span class="liq-cancha">${esc(c)} · ${x.n} ${x.n===1?'reserva':'reservas'} · neto ${S(x.neto)}</span>`).join('');
-      const filas = g.items.map(p=>`
-        <div class="liq-row"${(p.dias||0)>=AVISO?' style="border-left:3px solid #C13515;padding-left:10px"':''}>
+    const FUENTE = {real:['real','Comisión real leída de la pasarela'], saldo:['saldo','Pagado con saldo: la pasarela se pagó al recargar']};
+    const fila = p => { const m = p.moneda, [fu, fuT] = FUENTE[p.pasarela_fuente]||['est.','Estimada con la tarifa configurada; la pasarela publica la real horas después']; return `
+        <div class="liq-row"${atrasada(p)?' style="border-left:3px solid #C13515;padding-left:10px"':''}>
           <div style="min-width:0">
-            <div class="liq-dueno">${esc(canchaDe(p))}${(p.dias||0)>=AVISO?` <span style="color:#C13515;font-size:12px;font-weight:800">· hace ${p.dias} días</span>`:''}</div>
+            <div class="liq-dueno">${esc(canchaDe(p))}${atrasada(p)?` <span style="color:#C13515;font-size:12px;font-weight:800">· hace ${Number(p.dias)} días</span>`:''}${p.liberada===false?` <span class="liq-tag">se libera ${fmtFecha(p.disponible_en)}</span>`:''}</div>
             <div class="liq-det">${esc(restoDe(p))} · ${fmtFecha(p.creado_en)}</div>
           </div>
           <div class="liq-der">
-            <div class="liq-monto" title="Bruto ${S(p.bruto_soles||0)} − comisión ⟦MARCA⟧ ${S(p.comision_soles||0)} · pasarela ${S(p.pasarela_soles||0)}${p.medio?' ('+esc(p.medio)+')':''} · margen ${S(p.margen_soles||0)}">${S(p.neto_soles||0)}</div>
-            <div class="liq-det" style="font-size:11.5px">${(p.cargo_servicio_soles||0)>0?`cargo por servicio ${S(p.cargo_servicio_soles)} · `:''}pasarela −${S(p.pasarela_soles||0)} <span title="${p.pasarela_fuente==='real'?'Comisión real leída de Culqi':(p.pasarela_fuente==='saldo'?'Pagado con saldo: la pasarela se pagó al recargar':'Estimada con la tarifa configurada; Culqi la publica ~12 h después')}" style="color:${p.pasarela_fuente==='real'?'#3056ED':'#5A6278'}">${p.pasarela_fuente==='real'?'✓ real':(p.pasarela_fuente==='saldo'?'saldo':'est.')}</span> · margen <b style="color:${(p.margen_soles||0)<0?'#C13515':'#3056ED'}">${S(p.margen_soles||0)}</b></div>
-            <button class="liq-btn" onclick="pagarLiquidacion('${esc(p.reserva_id)}','${S(p.neto_soles||0)}')">Marcar pagado</button>
+            <div class="liq-monto" title="${esc('Bruto '+dinero(p.bruto_soles,m)+' − comisión '+dinero(p.comision_soles,m)+(p.medio?' · '+p.medio:''))}">${dinero(p.neto_soles, m)}</div>
+            <div class="liq-det" style="font-size:11.5px">${(p.cargo_servicio_soles||0)>0?`cargo por servicio ${dinero(p.cargo_servicio_soles, m)} · `:''}pasarela −${dinero(p.pasarela_soles, m)} <span title="${fuT}">(${fu})</span> · margen <b style="color:${(p.margen_soles||0)<0?'#C13515':'#2442C4'}">${dinero(p.margen_soles, m)}</b></div>
+            <button class="liq-btn" onclick="pagarLiquidacion(${jsa(p.reserva_id)},${jsa(dinero(p.neto_soles, m))},${jsa(monedaIso(m))})">Marcar pagado</button>
           </div>
-        </div>`).join('');
+        </div>`; };
+    const bloque = g => {
+      const porCancha = new Map();
+      for(const p of g.items){ const c = canchaDe(p); if(!porCancha.has(c)) porCancha.set(c, []); porCancha.get(c).push(p); }
       const cta = cuentas[g.dueno] || {tiene:false};
       const ctaHtml = cta.tiene
         ? `<div class="liq-cuenta">${cta.canal==='archivo'?'⟦i:banco⟧':'⟦i:celular⟧'} <span>${esc(cta.etiqueta)}</span>
-             <button class="liq-copy" onclick="copiarTexto('${esc(cta.cuenta_pago||cta.numero||'')}')" title="Copiar ${cta.cci?'CCI':'número'}">⧉ Copiar</button>
+             <button class="liq-copy" onclick="copiarTexto(${jsa(cta.cuenta_pago||cta.numero||'')})" title="Copiar ${cta.cci?'CCI':'número'}">Copiar</button>
              ${cta.canal==='archivo'?'<span class="liq-tag ok">entra al lote BCP</span>':'<span class="liq-tag">pago a mano</span>'}</div>`
         : `<div class="liq-cuenta sin">⟦i:alerta⟧ Sin cuenta de cobro: el dueño aún no registró dónde recibir (Billetera → Cuenta de cobro, en la app o en Ingresos de la web).</div>`;
       return `
       <div class="card" style="padding:16px 18px;margin-bottom:14px">
         <div class="liq-grupo-top">
           <div style="min-width:0">
-            <div class="liq-grupo-local">${esc(g.local)}</div>
+            <div class="liq-grupo-local">${esc(g.local)} <span class="liq-tag">${MONEDAS[g.moneda].pais} · ${MONEDAS[g.moneda].s}</span></div>
             <div class="liq-grupo-dueno">${esc(g.dueno)} · ${g.items.length} ${g.items.length===1?'pago pendiente':'pagos pendientes'}</div>
             ${ctaHtml}
           </div>
-          <div class="liq-grupo-tot">
-            <span class="liq-mini">Bruto ${S(bruto)}</span>
-            <span class="liq-mini liq-mini-pcg">⟦MARCA⟧ ${S(com)}</span>
-            <span class="liq-mini" style="background:#FFF4E5;color:#9A4F08">Pasarela −${S(pas)}</span>
-            <span class="liq-mini" style="background:${mar<0?'#FEF0ED':'#EAF7EF'};color:${mar<0?'#C13515':'#3056ED'}">Margen ${S(mar)}</span>
-            <span class="liq-mini liq-mini-neto">Al dueño ${S(neto)}</span>
-          </div>
+          <div class="liq-grupo-tot">${chips(g.items, g.moneda, false)}</div>
         </div>
-        ${porCancha.size > 1 ? `<div class="liq-canchas">${chipsCancha}</div>` : ''}
-        <div style="margin-top:4px">${filas}</div>
+        ${porCancha.size > 1 ? `<div class="liq-canchas">${[...porCancha].map(([c,xs])=>
+          `<span class="liq-cancha">${esc(c)} · ${xs.length} ${xs.length===1?'pago':'pagos'} · neto ${dinero(suma(xs,'neto_soles'), g.moneda)}</span>`).join('')}</div>` : ''}
+        <div style="margin-top:4px">${g.items.map(fila).join('')}</div>
       </div>`;
-    }).join('');
-
-    const atras = pend.filter(p=>(p.dias||0)>=AVISO);
+    };
+    const atras = pend.filter(atrasada);
     const banner = atras.length ? `<div class="card" style="border-left:4px solid #C13515;background:#FEF0ED;padding:12px 16px;margin-bottom:12px">
         <b style="color:#C13515">⟦i:reloj⟧ ${atras.length} ${atras.length===1?'liquidación lleva':'liquidaciones llevan'} ${AVISO}+ días sin pagar</b>
-        <span style="color:var(--muted);font-size:13px"> · ${S(atras.reduce((a,p)=>a+(p.neto_soles||0),0))} · la más antigua hace ${j.mas_antigua_dias||0} días. ⟦MARCA⟧ le debe esta plata a dueños y organizadores: transfiere y marca pagado. El recordatorio diario por WhatsApp sigue hasta que quede en cero.</span>
+        <span style="color:var(--muted);font-size:13px"> · ${dineros(sumaPorMoneda(atras, p=>p.neto_soles, mon))} · la más antigua hace ${Number(j.mas_antigua_dias)||0} días. Transfiere y marca pagado: el recordatorio diario por WhatsApp sigue hasta que quede en cero.</span>
       </div>` : '';
-    box.innerHTML = `${banner}
-      <div class="liq-head">
-        <div>
-          <div class="liq-total">${S(gNeto)}</div>
-          <div class="liq-sub">${pend.length===1?'1 pago pendiente':pend.length+' pagos pendientes'} · reservas online, ventas y torneos (⟦i:trofeo⟧) · transfiere el neto (Yape/banco) y márcalo</div>
-          <div class="liq-resumen">
-            <span class="liq-mini">Bruto cobrado ${S(gBruto)}</span>
-            <span class="liq-mini liq-mini-pcg">Comisión ⟦MARCA⟧ ${S(gCom)}</span>
-            ${gCargo>0?`<span class="liq-mini liq-mini-pcg" title="Cargo por servicio que pagaron los clientes además del precio (Cobros → Cargo por servicio)">Cargo por servicio ${S(gCargo)}</span>`:''}
-            <span class="liq-mini" style="background:#FFF4E5;color:#9A4F08" title="Estimado con la tarifa configurada en Cobros → Tarifas de pasarela">Pasarela −${S(gPas)}</span>
-            <span class="liq-mini" style="background:${gMar<0?'#FEF0ED':'#EAF7EF'};color:${gMar<0?'#C13515':'#3056ED'}" title="Comisión + cargo por servicio − pasarela">Margen ⟦MARCA⟧ ${S(gMar)}</span>
-            <span class="liq-mini liq-mini-neto">Neto a dueños ${S(gNeto)}</span>
+    // Los filtros se aplican al grupo; los totales de arriba son los de lo filtrado.
+    const TIPO = {reservas:'Reservas', ventas:'Marketplace', bodega:'Bodega', torneos:'Torneos', boleador:'Boleadores'};
+    const tipoDe = p => ({venta_producto:'ventas', venta_bodega:'bodega', inscripcion_torneo_ingreso:'torneos', liquidacion_boleador:'boleador'}[p.tipo]||'reservas');
+    const gs = [...grupos.values()];
+    const estados = [['atrasadas','Atrasadas'], ['sin_cuenta','Sin cuenta de cobro'], ['archivo','Entran al lote BCP'], ['manual','Pago a mano']];
+    const pasaEstado = (g, v) => { const c = cuentas[g.dueno]||{tiene:false};
+      return v==='atrasadas' ? g.items.some(atrasada) : v==='sin_cuenta' ? !c.tiene : v==='archivo' ? !!c.tiene && c.canal==='archivo' : !!c.tiene && c.canal!=='archivo'; };
+    box.innerHTML = `${banner}<div id="liqLista"></div>${lotesHtml()}`;
+    listaTorre('liq', {cont:document.getElementById('liqLista'), items:gs, unidad:['local por pagar','locales por pagar'], porPagina:10, buscar:'Buscar por local, dueño, cancha o jugador',
+      texto:g=>g.local+' '+g.dueno+' '+((cuentas[g.dueno]||{}).etiqueta||'')+' '+g.items.map(p=>p.concepto+' '+p.reserva_id).join(' '),
+      filtros:[{id:'moneda', etiqueta:'Todos los países', opciones:opcionesDe(gs, g=>g.moneda, nombreMoneda), pasa:(g,v)=>g.moneda===v},
+        {id:'estado', etiqueta:'Todos los estados', opciones:estados.filter(e=>gs.some(g=>pasaEstado(g,e[0]))), pasa:pasaEstado},
+        {id:'tipo', etiqueta:'Todo tipo de pago', opciones:opcionesDe(pend, tipoDe, TIPO), pasa:(g,v)=>g.items.some(p=>tipoDe(p)===v)}],
+      vacio:`<div class="empty"><span class="t-vacio">⟦i:check⟧</span>
+        <div style="font-weight:800;font-size:17px;margin-top:10px;color:var(--ink)">Todo liquidado</div>
+        <div style="font-weight:500;font-size:13.5px;margin-top:4px">No tienes pagos pendientes a dueños.</div></div>`,
+      pintar:(pag, vis)=>{
+        const xs = vis.flatMap(g=>g.items), tot = sumaPorMoneda(xs, p=>p.neto_soles, mon);
+        return `<div class="liq-head">
+          <div style="min-width:0">
+            <div class="liq-total">${Object.entries(tot).map(([m,n])=>`<span>${dinero(n,m)}</span>`).join('')}</div>
+            <div class="liq-sub">${xs.length===1?'1 pago pendiente':xs.length+' pagos pendientes'} · reservas online, ventas y torneos · transfiere el neto y márcalo</div>
+            ${Object.keys(tot).map(m=>`<div class="liq-resumen">${chips(xs.filter(p=>monedaIso(p.moneda)===m), m, true)}</div>`).join('')}
           </div>
-        </div>
-        <div><button class="liq-btn" style="padding:11px 18px;font-size:14px" onclick="abrirLote()">⟦i:caja⟧ Liquidar por lote (BCP)</button></div>
-      </div>
-      ${bloques}${lotesHtml()}`;
-  }catch(e){ box.innerHTML=''; }
+          <button class="liq-btn" style="padding:11px 18px;font-size:14px" onclick="abrirLote()">⟦i:caja⟧ Liquidar por lote (BCP)</button>
+        </div>${pag.map(bloque).join('')}`;
+      }});
+  }catch(e){
+    box.innerHTML = '<div class="empty">No se pudieron cargar las liquidaciones.<br><button type="button" class="btn-sec" style="margin-top:12px" onclick="cargarLiquidaciones()">Reintentar</button></div>';
+  }
 }
 // ── Liquidación POR LOTE: agrupa por dueño, archivo Telecrédito BCP, marca todo pagado ──
 let liqBcp = {cuenta:'', tipo:'C'}, liqLotes = [], loteActual = null;
 function copiarTexto(t){ if(!t) return; navigator.clipboard.writeText(t).then(()=>toast('Copiado ✓')).catch(()=>toast(t)); }
 function lotesHtml(){
   if(!liqLotes.length) return '';
-  const S = n => 'S/ ' + (Math.round(n*100)/100).toFixed(2);
   return `<div class="card" style="padding:14px 18px;margin-top:6px">
     <div style="font-weight:800;font-size:14px;margin-bottom:6px">Lotes de liquidación</div>
     ${liqLotes.map(l=>`<div class="liq-lote">
-      <span>${fmtFecha(l.creado_en)} · <b>${esc(l.id)}</b> · ${l.n_archivo} al BCP por ${S(l.total_archivo_soles)}${l.total_manual_soles?` · a mano ${S(l.total_manual_soles)}`:''}${l.referencia?` · ref ${esc(l.referencia)}`:''}</span>
+      <span>${fmtFecha(l.creado_en)} · <b>${esc(l.id)}</b> · ${l.n_archivo} al BCP por ${dinero(l.total_archivo_soles, l.moneda)}${l.total_manual_soles?` · a mano ${dinero(l.total_manual_soles, l.moneda)}`:''}${l.referencia?` · ref ${esc(l.referencia)}`:''}</span>
       <span>${l.estado==='pagado'?'<span class="liq-tag ok">pagado</span>':'<span class="liq-tag">preparado</span>'}
-        <button class="liq-copy" onclick="descargarLote('${esc(l.id)}','csv')">CSV</button>
-        ${l.n_archivo?`<button class="liq-copy" onclick="descargarLote('${esc(l.id)}','txt')">TXT BCP</button>`:''}</span>
+        <button class="liq-copy" onclick="descargarLote(${jsa(l.id)},'csv')">CSV</button>
+        ${l.n_archivo?`<button class="liq-copy" onclick="descargarLote(${jsa(l.id)},'txt')">TXT BCP</button>`:''}</span>
     </div>`).join('')}
   </div>`;
 }
@@ -6314,13 +6693,10 @@ async function descargarLote(id, tipo){
   setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 800);
 }
 async function abrirLote(){
-  const ov = document.createElement('div');
-  ov.style.cssText = 'position:fixed;inset:0;background:rgba(10,20,15,.45);display:flex;align-items:center;justify-content:center;z-index:9999;padding:16px';
-  ov.innerHTML = `<div style="background:#fff;border-radius:18px;max-width:760px;width:100%;max-height:92vh;overflow:auto;padding:20px 22px;box-shadow:0 18px 50px rgba(0,0,0,.25)">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
-        <div><div style="font-weight:800;font-size:17px">Liquidar por lote · Telecrédito BCP</div>
-        <div style="color:var(--muted);font-size:13px;margin-top:2px">Una transferencia por dueño. Descarga la planilla, cárgala en Telecrédito Web (Pagos → Pago a proveedores), fírmala y luego marca el lote como pagado.</div></div>
-        <button id="lt_x" style="border:0;background:transparent;font-size:22px;cursor:pointer">✕</button>
+  const {ov, cerrar} = abrirModal(`<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px">
+        <div><h2>Liquidar por lote · Telecrédito BCP</h2>
+        <div class="tm-msg">Una transferencia por dueño. Descarga la planilla, cárgala en Telecrédito Web (Pagos → Pago a proveedores), fírmala y luego marca el lote como pagado.</div></div>
+        <button type="button" id="lt_x" class="tm-no" aria-label="Cerrar">⟦i:cerrar⟧</button>
       </div>
       <div class="lt-grid">
         <div><div class="lt-lbl">Cuenta BCP de cargo (EBIM)</div>
@@ -6331,22 +6707,17 @@ async function abrirLote(){
           <div id="lt_umbral" class="lt-chips"><button data-u="0" class="mp-chip">Sin mínimo</button><button data-u="20" class="mp-chip">S/ 20</button><button data-u="50" class="mp-chip">S/ 50</button><button data-u="100" class="mp-chip">S/ 100</button></div></div>
       </div>
       <div id="lt_body" style="margin-top:14px;color:var(--muted);font-size:13px">Preparando…</div>
-      <div id="lt_acc" style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:16px"></div>
-    </div>`;
-  document.body.appendChild(ov);
+      <div id="lt_acc" style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:16px"></div>`, null, 760);
   let umbral = 50;
   const chips = ov.querySelectorAll('#lt_umbral .mp-chip');
-  const pintarChips = ()=>chips.forEach(b=>{ const on = +b.dataset.u===umbral;
-    b.style.cssText='padding:7px 12px;border-radius:999px;font-weight:700;cursor:pointer;border:1px solid var(--border);background:'+(on?'#E3E8FF':'#fff'); });
+  const pintarChips = ()=>chips.forEach(b=>{ b.classList.toggle('on', +b.dataset.u===umbral); b.setAttribute('aria-pressed', +b.dataset.u===umbral); });
   pintarChips();
-  const cerrar = ()=>ov.remove();
   ov.querySelector('#lt_x').onclick = cerrar;
-  ov.onclick = e=>{ if(e.target===ov) cerrar(); };
   ov.querySelector('#lt_guardar_cta').onclick = async ()=>{
     const r = await fetch('/pagos/liquidaciones/config-bcp',{method:'POST',headers:headers(),body:JSON.stringify({cuenta:ov.querySelector('#lt_cta').value, tipo:ov.querySelector('#lt_tipo').value})});
     if(r.ok){ liqBcp = await r.json(); toast('Cuenta de cargo guardada ✓'); } else { let m='No se pudo guardar.'; try{ m=(await r.json()).detail||m; }catch(e){} toast(m); }
   };
-  const S = n => 'S/ ' + (Math.round(n)/100).toFixed(2);
+  const S = centimos => dinero(centimos/100, 'PEN');   // Telecrédito BCP: el lote es solo en soles
   async function preparar(){
     ov.querySelector('#lt_body').innerHTML = 'Preparando…';
     const r = await fetch('/pagos/liquidaciones/lote/preparar',{method:'POST',headers:headers(),body:JSON.stringify({moneda:'PEN', umbral_soles:umbral})});
@@ -6374,7 +6745,7 @@ async function abrirLote(){
       const inc = ov.querySelector('#lt_man').checked, ref = ov.querySelector('#lt_ref').value.trim();
       const n = L.filas.filter(f=>f.canal==='archivo'||(inc&&f.canal==='manual')).length;
       if(!n){ toast('No hay nada que marcar en este lote.'); return; }
-      if(!(await confirmarModal('Marcar '+n+' dueño(s) como pagados', 'Solo hazlo si la planilla ya está firmada en Telecrédito'+(inc?' y pagaste a mano los de Yape/otro país':'')+'. Las liquidaciones quedarán como pagadas con la referencia '+(ref||L.id)+'.'))) return;
+      if(!(await modalConfirmar('Marcar '+n+' dueño(s) como pagados', 'Solo hazlo si la planilla ya está firmada en Telecrédito'+(inc?' y pagaste a mano los de Yape/otro país':'')+'. Las liquidaciones quedarán como pagadas con la referencia '+(ref||L.id)+'.', 'Marcar pagados'))) return;
       const r = await fetch('/pagos/liquidaciones/lote/'+encodeURIComponent(L.id)+'/pagado',{method:'POST',headers:headers(),body:JSON.stringify({referencia:ref, incluir_manuales:inc})});
       if(r.ok){ const j = await r.json(); toast(j.marcadas+' liquidaciones marcadas como pagadas ✓'); cerrar(); await cargarLiquidaciones(); }
       else toast('No se pudo marcar el lote.');
@@ -6383,64 +6754,27 @@ async function abrirLote(){
   chips.forEach(b=>b.onclick=()=>{ umbral=+b.dataset.u; pintarChips(); preparar(); });
   preparar();
 }
-function confirmarModal(titulo, mensaje){
+// Pregunta con qué medio se le pagó al dueño: {medio, ref} o null si canceló.
+function modalPagoLiquidacion(resumen, moneda){
+  const medios = [['yape','⟦i:celular⟧ Yape'], ['transferencia','⟦i:banco⟧ Transferencia'], ['efectivo','⟦i:billete⟧ Efectivo']]
+    .filter(m=>m[0]!=='yape' || moneda==='PEN');
+  let medio = medios[0][0];
   return new Promise(res=>{
-    const ov = document.createElement('div');
-    ov.style.cssText = 'position:fixed;inset:0;background:rgba(10,20,15,.45);display:flex;align-items:center;justify-content:center;z-index:10000';
-    ov.innerHTML = `<div style="background:#fff;border-radius:18px;max-width:420px;width:92%;padding:20px 22px;box-shadow:0 18px 50px rgba(0,0,0,.25)">
-      <div style="font-weight:800;font-size:16px">${esc(titulo)}</div><div style="color:var(--muted);font-size:13px;margin-top:6px">${esc(mensaje)}</div>
-      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px"><button id="cm_no" style="padding:9px 16px;border-radius:999px;border:none;background:transparent;font-weight:700;cursor:pointer">Cancelar</button><button id="cm_si" class="btn-ap" style="padding:9px 18px;border-radius:999px;cursor:pointer">Confirmar ✓</button></div></div>`;
-    ov.querySelector('#cm_no').onclick=()=>{ ov.remove(); res(false); };
-    ov.querySelector('#cm_si').onclick=()=>{ ov.remove(); res(true); };
-    ov.onclick=e=>{ if(e.target===ov){ ov.remove(); res(false); } };
-    document.body.appendChild(ov);
-  });
-}
-// MODAL de marca de pago (regla de la casa: nunca popup del navegador,
-// siempre modal propio). Devuelve {medio, ref} o null si canceló.
-function modalPagoLiquidacion(resumen){
-  return new Promise(res=>{
-    const ov = document.createElement('div');
-    ov.style.cssText = 'position:fixed;inset:0;background:rgba(10,20,15,.45);'+
-      'display:flex;align-items:center;justify-content:center;z-index:9999';
-    ov.innerHTML = `
-      <div style="background:#fff;border-radius:18px;max-width:400px;width:92%;padding:20px 22px;box-shadow:0 18px 50px rgba(0,0,0,.25)">
-        <div style="font-weight:800;font-size:16px">Marcar liquidación pagada</div>
-        <div style="color:var(--muted);font-size:13px;margin-top:2px">${resumen}</div>
-        <div style="font-weight:700;font-size:13px;margin-top:14px">¿Cómo le pagaste al dueño?</div>
-        <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
-          <button data-m="yape" class="mp-chip">⟦i:celular⟧ Yape</button>
-          <button data-m="transferencia" class="mp-chip">⟦i:banco⟧ Transferencia</button>
-          <button data-m="efectivo" class="mp-chip">⟦i:billete⟧ Efectivo</button>
-        </div>
-        <input id="mp_ref" placeholder="Referencia / n.º de operación (opcional)"
-          style="width:100%;margin-top:12px;padding:10px;border:1px solid var(--border);border-radius:10px;box-sizing:border-box">
-        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px">
-          <button id="mp_cancel" style="padding:9px 16px;border-radius:999px;border:none;background:transparent;font-weight:700;cursor:pointer">Cancelar</button>
-          <button id="mp_ok" class="btn-ap" style="padding:9px 18px;border-radius:999px;cursor:pointer">Confirmar pago ✓</button>
-        </div>
-      </div>`;
-    let medio = 'yape';
-    const chips = ov.querySelectorAll('.mp-chip');
-    const pintar = ()=>chips.forEach(b=>{
-      const on = b.dataset.m===medio;
-      b.style.cssText = 'padding:8px 14px;border-radius:999px;font-weight:700;'+
-        'cursor:pointer;border:1px solid var(--border);background:'+
-        (on ? '#E3E8FF' : '#fff');
-    });
+    const m = abrirModal(`<h2>Marcar liquidación pagada</h2><div class="tm-msg">${esc(resumen)}</div>
+      <div style="font-weight:700;font-size:13px;margin-top:14px">¿Cómo le pagaste al dueño?</div>
+      <div class="lt-chips" style="margin-top:8px">${medios.map(([k,t])=>`<button type="button" data-m="${k}" class="mp-chip">${t}</button>`).join('')}</div>
+      <label class="tm-campo">Referencia o número de operación (opcional)<input id="mp_ref" autocomplete="off"></label>
+      <div class="tm-pie"><button type="button" class="tm-no">Cancelar</button><button type="button" class="tm-si">Confirmar pago</button></div>`, ()=>res(null));
+    const chips = m.ov.querySelectorAll('.mp-chip');
+    const pintar = ()=>chips.forEach(b=>{ b.classList.toggle('on', b.dataset.m===medio); b.setAttribute('aria-pressed', b.dataset.m===medio); });
+    chips.forEach(b=>b.onclick=()=>{ medio = b.dataset.m; pintar(); });
     pintar();
-    chips.forEach(b=>b.onclick=()=>{ medio=b.dataset.m; pintar(); });
-    ov.querySelector('#mp_cancel').onclick=()=>{ ov.remove(); res(null); };
-    ov.onclick=e=>{ if(e.target===ov){ ov.remove(); res(null); } };
-    ov.querySelector('#mp_ok').onclick=()=>{
-      const ref = ov.querySelector('#mp_ref').value.trim();
-      ov.remove(); res({medio, ref});
-    };
-    document.body.appendChild(ov);
+    m.ov.querySelector('.tm-no').onclick = m.soltar;
+    m.ov.querySelector('.tm-si').onclick = ()=>{ const ref = m.ov.querySelector('#mp_ref').value.trim(); m.cerrar(); res({medio, ref}); };
   });
 }
-async function pagarLiquidacion(rid, neto){
-  const sel = await modalPagoLiquidacion(neto ? `Neto al dueño: ${neto}` : '');
+async function pagarLiquidacion(rid, neto, moneda){
+  const sel = await modalPagoLiquidacion('Neto al dueño: '+neto, moneda);
   if(!sel) return;
   const r = await fetch('/pagos/liquidaciones/'+encodeURIComponent(rid)+'/pagar',{
     method:'POST', headers:headers(),
@@ -6607,7 +6941,7 @@ async function flConfig(body){
 }
 async function flLanzar(){
   const c = (fotosLoc||{}).config||{};
-  const ok = await confirmarModal(c.lanzada?'¿Relanzar la campaña?':'¿Lanzar la campaña de fotos?',
+  const ok = await modalConfirmar(c.lanzada?'¿Relanzar la campaña?':'¿Lanzar la campaña de fotos?',
     `Cada local verificado tendrá ${c.plazo_dias} días desde hoy para subir ${c.minimo} fotos propias. Avisaremos a los dueños por push y correo.`);
   if(!ok) return;
   const j = await flPost('/admin/api/fotos-locales/lanzar');
@@ -6615,7 +6949,7 @@ async function flLanzar(){
   else toast((j&&j.mensaje)||'No se pudo lanzar');
 }
 async function flPausar(){
-  const ok = await confirmarModal('¿Pausar la campaña?','Con el mínimo en 0 nada se exige ni se oculta. Puedes volver a lanzarla cuando quieras.');
+  const ok = await modalConfirmar('¿Pausar la campaña?','Con el mínimo en 0 nada se exige ni se oculta. Puedes volver a lanzarla cuando quieras.');
   if(!ok) return;
   const j = await flPost('/admin/api/fotos-locales/pausar');
   if(j && j.ok){ toast('Campaña pausada'); cargarFotosLocales(); } else toast('No se pudo pausar');
@@ -6629,7 +6963,7 @@ async function flProrroga(i){
   const x = ((fotosLoc||{}).locales||[])[i]; if(!x) return;
   const key = x.key, local = x.local;
   const d = ((fotosLoc||{}).config||{}).prorroga_dias||15;
-  const ok = await confirmarModal('¿Dar '+d+' días más?', 'Se amplía el plazo de '+local+'.');
+  const ok = await modalConfirmar('¿Dar '+d+' días más?', 'Se amplía el plazo de '+local+'.');
   if(!ok) return;
   const j = await flPost('/admin/api/fotos-locales/prorroga',{key, dias:d});
   if(j && j.ok){ toast('Plazo ampliado'); cargarFotosLocales(); } else toast('No se pudo ampliar');
@@ -6746,10 +7080,6 @@ function tiPais(b){
   const cp = Array.from(String(b||'')).map(ch=>ch.codePointAt(0)-0x1F1E6);
   return (cp.length===2 && cp.every(x=>x>=0&&x<26)) ? '<span class=ti-pais>'+String.fromCharCode(65+cp[0],65+cp[1])+'</span> ' : '';
 }
-function toast(msg){
-  const d=document.createElement('div'); d.className='toast'; d.textContent=msg;
-  document.body.appendChild(d); setTimeout(()=>d.remove(),2600);
-}
 (function pintarAmbiente(){
   const el = document.getElementById('side_amb');
   if(!el) return;
@@ -6757,44 +7087,39 @@ function toast(msg){
   el.textContent = txt;
   if(/PRD|PROD/i.test(txt)) el.classList.add('prd');
 })();
-function esc(s){ return (s==null?'':String(s)).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])); }
-
 function renderTabs(){
   const counts = {};
   cache.forEach(r=>{counts[r.estado]=(counts[r.estado]||0)+1;});
-  document.getElementById('tabs').innerHTML = FILTROS.map(([k,lbl])=>{
-    const n = k==='' ? cache.length : (counts[k]||0);
-    return `<div class="tab ${filtro===k?'on':''}" onclick="setFiltro('${k}')">${lbl}<span class="n">${n}</span></div>`;
-  }).join('');
+  document.getElementById('tabs').innerHTML = FILTROS.map(([k,lbl])=>
+    `<button type="button" class="tab ${filtro===k?'on':''}" aria-pressed="${filtro===k}" onclick="mostrarSeccion('reclamos','${SLUG_FILTRO[k]}')">${lbl}<span class="n">${k==='' ? cache.length : (counts[k]||0)}</span></button>`).join('');
 }
-function setFiltro(k){ filtro=k; renderTabs(); render(); }
+function setFiltro(k){ if(k!==filtro && LISTAS.reclamos) LISTAS.reclamos.est.pag = 1; filtro=k; renderTabs(); render(); }
 
 async function cargar(){
-  const r = await fetch('/admin/api/reclamos',{headers:headers()});
+  const r = await fetch('/admin/api/reclamos',{headers:headers(), cache:'no-store'});
   if(r.status===401){ salir(); return; }
+  if(!r.ok){ toast('No se pudieron cargar los reclamos'); return; }
   cache = await r.json();
   cache.reverse(); // más recientes primero
-  kpi.reclamosPend = cache.filter(x=>x.estado==='pendiente_triage').length;
   kpi.activas = cache.filter(x=>x.estado==='activada').length;
-  renderResumen();
+  anotarCola('reclamosPend', cache.filter(x=>x.estado==='pendiente_triage').length, 'portapapeles',
+    cache.slice(0,8).map(x=>({t:x.creado_en, texto:'Reclamo de '+(x.nombre_local||'un local')+' · '+(x.nombre_titular||x.solicitante_id||''), sec:'reclamos', sub:SLUG_FILTRO[x.estado]||'todas'})));
   renderTabs(); render();
 }
 
-function waLink(tel,nombre,cod){
-  let d=(tel||'').replace(/[^0-9]/g,'');
-  if(d.length===9 && d[0]==='9') d='51'+d;
+// Celular en formato internacional: respeta el prefijo si ya lo trae; si es un número
+// local, le pone el del país de la cancha.
+const PREFIJOS = {PE:'51', EC:'593', BO:'591'};
+function telInternacional(tel, pais){
+  const crudo = String(tel||'').trim(), d = crudo.replace(/[^0-9]/g,'').replace(/^00/,'');
+  if(!d || crudo.startsWith('+') || /^(51\d{9}|593\d{9}|591\d{8})$/.test(d)) return d;
+  return (PREFIJOS[pais]||PREFIJOS.PE)+d.replace(/^0+/,'');
+}
+function waLink(tel, nombre, cod, pais){
   const msg=encodeURIComponent('Hola, te escribo de ⟦MARCA⟧ por el reclamo de "'+(nombre||'')+'". Tu código es '+(cod||'')+'. ¿Validamos que eres el dueño?');
-  return 'https://wa.me/'+d+'?text='+msg;
+  return 'https://wa.me/'+telInternacional(tel, pais)+'?text='+msg;
 }
 
-function fmtFecha(iso){
-  if(!iso) return '—';
-  try{
-    const d = new Date(iso);
-    return d.toLocaleString('es-PE',{day:'2-digit',month:'short',year:'numeric',
-      hour:'2-digit',minute:'2-digit',hour12:true});
-  }catch(e){ return iso; }
-}
 function mapaUbic(r){
   if(r.solicitante_lat==null || r.solicitante_lng==null){
     return `<div class="mapbox"><div class="nomap">⟦i:pin⟧ El reclamante no compartió su
@@ -6821,40 +7146,51 @@ function chipEstadoMini(e){
   const m = {pendiente_triage:['Por aprobar','e-pend'],
     activada:['Activada','e-act'], rechazada:['Rechazada','e-rech']};
   const par = m[e] || [String(e||'').replaceAll('_',' '), 'e-otro'];
-  return `<span class="chip-est ${par[1]}">${par[0]}</span>`;
+  return `<span class="chip-est ${par[1]}">${esc(par[0])}</span>`;
 }
 
 function render(){
   const items = filtro==='' ? cache : cache.filter(r=>r.estado===filtro);
-  const cont = document.getElementById('lista');
-  const det = document.getElementById('reclamoDetalle');
-  if(!items.length){
-    cont.innerHTML='';
-    det.innerHTML='<div class="empty">No hay reclamos en este estado.</div>';
-    reclamoSel=null; return;
-  }
-  // Mantén la selección si sigue visible en este filtro; si no, la primera.
-  if(!items.some(r=>r.id===reclamoSel)) reclamoSel = items[0].id;
-  cont.innerHTML = items.map(r=>`
-    <button class="md-item ${r.id===reclamoSel?'on':''}" onclick="verReclamo(${r.id})">
+  const el = id => document.getElementById(id), md = el('reclamosMd'), det = el('reclamoDetalle');
+  listaTorre('reclamos', {barra:el('reclamosBarra'), cuerpo:el('lista'), pie:el('reclamosPie'), items, unidad:['reclamo','reclamos'], porPagina:12,
+    buscar:'Buscar por local, titular, correo, documento o código',
+    texto:r=>[r.nombre_local, r.nombre_titular, r.solicitante_id, r.dni, r.ruc, r.razon_social, r.telefono_contacto, r.codigo].join(' '),
+    filtros:[{id:'pais', etiqueta:'Todos los países', opciones:opcionesDe(items, r=>r.pais, PAISES), pasa:(r,v)=>r.pais===v}],
+    vacio:'',
+    pintar:(pag)=>{
+      // Mantén la selección si sigue a la vista; si no, la primera de la página.
+      if(!pag.some(r=>r.id===reclamoSel)) reclamoSel = pag[0].id;
+      return pag.map(r=>`
+    <button type="button" class="md-item ${r.id===reclamoSel?'on':''}"${r.id===reclamoSel?' aria-current="true"':''} onclick="verReclamo(${Number(r.id)})">
       <span class="md-ico">⟦i:cancha⟧</span>
       <span class="md-txt"><b>${esc(r.nombre_local||'Local')}</b>
         <small>${esc(r.nombre_titular||r.solicitante_id||'—')}</small></span>
       ${chipEstadoMini(r.estado)}
     </button>`).join('');
-  const s = items.find(r=>r.id===reclamoSel);
-  det.innerHTML = s ? cardReclamo(s) : '';
+    },
+    // Sin resultados no hay expediente que mostrar: la lista vacía ocupa todo el ancho.
+    alPintar:vis=>{
+      if(!vis.length) reclamoSel = null;
+      md.classList.toggle('sin-detalle', !vis.length);
+      const s = vis.find(r=>r.id===reclamoSel);
+      det.innerHTML = s ? cardReclamo(s) : (items.length ? '' : `<div class="empty"><span class="t-vacio">⟦i:portapapeles⟧</span>
+        <div style="font-weight:800;font-size:17px;margin-top:10px;color:var(--ink)">${filtro==='pendiente_triage'?'Nada por aprobar':'No hay reclamos en este estado'}</div>
+        <div style="font-weight:500;font-size:13.5px;margin-top:4px">Los reclamos llegan cuando un dueño registra o reclama su local en la web o en el app.</div></div>`);
+    }});
 }
-function verReclamo(id){ reclamoSel = id; render(); }
+function verReclamo(id){
+  reclamoSel = id; listaPinta('reclamos');
+  const b = document.querySelector('#lista .md-item.on'); if(b) b.focus({preventScroll:true});
+}
 
 // Expediente completo del reclamo (tarjeta del panel derecho).
 function cardReclamo(r){
     const pend = r.estado==='pendiente_triage';
-    const titular = r.nombre_titular ? `<div class="row">⟦i:usuario⟧ <b>${esc(r.nombre_titular)}</b> · DNI ${esc(r.dni||'—')}</div>`
-      : (r.dni ? `<div class="row">DNI ${esc(r.dni)} <i>(sin datos)</i></div>` : '');
+    const titular = r.nombre_titular ? `<div class="row">⟦i:usuario⟧ <b>${esc(r.nombre_titular)}</b> · ${docDe(r.pais)} ${esc(r.dni||'—')}</div>`
+      : (r.dni ? `<div class="row">${docDe(r.pais)} ${esc(r.dni)} <i>(sin datos)</i></div>` : '');
     const razon = r.razon_social ? `<div class="row">⟦i:edificio⟧ ${esc(r.razon_social)} · RUC ${esc(r.ruc||'')}</div>` : '';
     const rel = r.relacion ? `<div class="row">Relación: <b>${esc(r.relacion)}</b></div>` : '';
-    const wa = r.telefono_contacto ? `<a class="wa" href="${waLink(r.telefono_contacto,r.nombre_local,r.codigo)}" target="_blank" rel="noopener">⟦i:chat⟧ ${esc(r.telefono_contacto)} · Escribir</a>` : '';
+    const wa = r.telefono_contacto ? `<a class="wa" href="${waLink(r.telefono_contacto,r.nombre_local,r.codigo,r.pais)}" target="_blank" rel="noopener">⟦i:chat⟧ ${esc(r.telefono_contacto)} · Escribir</a>` : '';
     const bloqueaUbic = exigirUbic && !r.coincide;
     const bloqueaFotos = (r.fotos_faltan||0) > 0;
     const apDis = bloqueaUbic
@@ -6881,7 +7217,7 @@ function cardReclamo(r){
       </div>` : '';
     const ov = overrides[r.cancha_id];
     const sel = `<div class="row" style="margin-top:10px">Modo de esta cancha:
-      <select class="modosel" onchange="setModoCancha('${esc(r.cancha_id)}', this.value)">
+      <select class="modosel" onchange="setModoCancha(${jsa(r.cancha_id)}, this.value)">
         <option value="" ${ov?'':'selected'}>Usar global (${esc(modoNombre(modoGlobal))})</option>
         <option value="marcha_blanca" ${ov==='marcha_blanca'?'selected':''}>Marcha blanca</option>
         <option value="nuevo_flujo" ${ov==='nuevo_flujo'?'selected':''}>Nuevo flujo</option>
@@ -6897,7 +7233,7 @@ function cardReclamo(r){
       ${wa}
       ${mapaUbic(r)}
       ${fotosHtml}
-      <div style="margin-top:8px"><span class="chip est-${esc(r.estado)}">${esc(r.estado)}</span></div>
+      <div style="margin-top:8px">${chipEstadoMini(r.estado)}</div>
       ${sel}
       ${acc}
       ${lib}
@@ -6932,7 +7268,7 @@ async function decidir(id, aprobado, btn){
 }
 
 async function liberar(id, btn){
-  if(!confirm('¿Liberar este lugar? Se rechazará este reclamo y todos los del mismo lugar, y la cancha volverá a ser reclamable por cualquiera.')) return;
+  if(!await modalConfirmar('¿Liberar este lugar?', 'Se rechaza este reclamo y todos los del mismo lugar, y la cancha vuelve a ser reclamable por cualquiera.', 'Liberar lugar', {peligro:true})) return;
   const card = btn.closest('.card');
   card.querySelectorAll('button').forEach(b=>b.disabled=true);
   const r = await fetch('/admin/api/reclamo/'+id+'/liberar',{
@@ -6950,9 +7286,51 @@ async function liberar(id, btn){
   }
 }
 
+// --- Consultas (solo lectura): canchas y reservas. Busca y pagina el servidor. ---
+const consulta = {canchas:{q:'', estado:'', pagina:1}, reservas:{q:'', estado:'', pagina:1}};
+const CONSULTA = {
+  canchas:{box:'canchasPanel', titulo:'Canchas registradas', buscar:'Buscar por local, cancha, dueño o zona', estados:[['verificada','Verificadas'],['por_verificar','Sin verificar'],['sin_dueno','Sin dueño']],
+    cols:['Local','Dueño','Deporte','Precio por hora','Estado'],
+    fila:c=>`<td><b>${esc(c.club||c.nombre)}</b><small>${esc(c.club?c.nombre:'')}${c.distrito?' · '+esc(c.distrito):''} · ${esc(PAISES[c.pais]||c.pais)}</small></td><td>${esc(c.dueno||'—')}</td><td>${esc(c.deporte||'—')}</td>
+      <td class="num">${dinero(c.precio_hora, c.moneda)}</td><td>${c.verificada?'<span class="liq-tag ok">Verificada</span>':'<span class="liq-tag">Sin verificar</span>'}${c.dueno&&c.verificada?` <a href="/reservar/${encodeURIComponent(c.id)}" target="_blank" rel="noopener">Ver ficha</a>`:''}</td>`},
+  reservas:{box:'reservasPanel', titulo:'Reservas', buscar:'Buscar por jugador, correo, local o código', estados:[['proximas','Próximas'],['pasadas','Pasadas'],['por_cobrar','Sin pagar']],
+    cols:['Fecha','Local','Jugador','Monto','Pago'],
+    fila:r=>`<td class="num"><b>${esc(r.fecha)}</b><small>${esc(r.hora_inicio)}–${esc(r.hora_fin)}</small></td><td><b>${esc(r.club||r.cancha)}</b><small>${esc(r.club?r.cancha:'')}</small></td>
+      <td>${esc(r.jugador||'—')}<small>${esc(r.usuario||'')}</small></td><td class="num">${dinero(r.precio, r.moneda)}</td>
+      <td>${r.pagado?'<span class="liq-tag ok">Pagada</span>':'<span class="liq-tag">Sin pagar</span>'}<small>${esc(String(r.medio_pago||r.estado||'').replaceAll('_',' '))}</small></td>`}};
+let consultaT = null, consultaN = 0;
+function cargarConsulta(k){
+  const C = CONSULTA[k], e = consulta[k], box = document.getElementById(C.box);
+  if(!document.getElementById('cq_'+k)) box.innerHTML = `<div class="card"><h3>${C.titulo}</h3>
+    <div class="row">Solo lectura, para ubicar un caso al atender a un dueño o a un jugador.</div>
+    <div class="lst-barra" style="margin-top:12px"><label class="lst-q">⟦i:lupa⟧<input type="search" id="cq_${k}" value="${esc(e.q)}" placeholder="${C.buscar}" aria-label="${C.buscar}" oninput="consultaPon('${k}','q',this.value)"></label>
+      <select aria-label="Todos los estados" onchange="consultaPon('${k}','estado',this.value)"><option value="">Todos los estados</option>${C.estados.map(([v,t])=>`<option value="${v}">${t}</option>`).join('')}</select>
+      <span class="lst-n" id="cn_${k}" role="status"></span></div>
+    <div id="cc_${k}"></div><div class="lst-pie" id="cp_${k}"></div></div>`;
+  consultar(k);
+}
+function consultaPon(k, campo, v){ consulta[k][campo] = v; consulta[k].pagina = 1; clearTimeout(consultaT); consultaT = setTimeout(()=>consultar(k), campo==='q'?300:0); }
+function consultaPagina(k, n){ consulta[k].pagina = n; consultar(k); }
+async function consultar(k){
+  const C = CONSULTA[k], e = consulta[k], turno = ++consultaN, el = id => document.getElementById(id+k);
+  try{
+    const r = await fetch('/admin/api/consulta/'+k+'?'+new URLSearchParams(e),{headers:headers(), cache:'no-store'});
+    if(r.status===401){ salir(); return; }
+    if(turno!==consultaN) return;   // ya se pidió otra búsqueda: esta respuesta llegó tarde
+    if(!r.ok) throw new Error(r.status);
+    const j = await r.json(), pags = Math.max(1, Math.ceil(j.total/j.por_pagina));
+    el('cn_').textContent = j.total+' '+(j.total===1?'resultado':'resultados');
+    el('cc_').innerHTML = j.filas.length ? `<div class="tabla"><table><thead><tr>${C.cols.map(c=>`<th>${c}</th>`).join('')}</tr></thead><tbody>${j.filas.map(f=>`<tr>${C.fila(f)}</tr>`).join('')}</tbody></table></div>`
+      : `<div class="empty">${e.q||e.estado?'Nada coincide con tu búsqueda.':'Aún no hay datos.'}</div>`;
+    el('cp_').innerHTML = pags<2 ? '' : `<button type="button" class="btn-sec" ${e.pagina===1?'disabled':''} onclick="consultaPagina('${k}',${e.pagina-1})">Anterior</button>
+      <span class="lst-pag">Página ${e.pagina} de ${pags}</span>
+      <button type="button" class="btn-sec" ${e.pagina>=pags?'disabled':''} onclick="consultaPagina('${k}',${e.pagina+1})">Siguiente</button>`;
+  }catch(err){ el('cc_').innerHTML = '<div class="empty">No se pudo consultar la base de datos.</div>'; el('cp_').innerHTML = ''; }
+}
+
 // auto-login si ya hay token guardado
 if(tok()){
-  fetch('/admin/api/sesion',{headers:headers()}).then(r=>{ if(r.ok) mostrarApp(); });
+  fetch('/admin/api/sesion',{headers:headers()}).then(r=>r.ok ? r.json() : null).then(j=>{ if(j && j.ok) mostrarApp(); });
 }
 document.getElementById('pwd').addEventListener('keydown',e=>{ if(e.key==='Enter') entrar(); });
 document.getElementById('usr').addEventListener('keydown',e=>{ if(e.key==='Enter') entrar(); });

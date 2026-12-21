@@ -42,4 +42,4 @@ def test_pie_compacto_solo_en_paginas_de_cuenta_y_conserva_lo_legal():
 def test_la_torre_usa_la_marca_y_los_iconos_de_linea():
     html = TestClient(main.app).get("/admin").text
     assert "Pichang<" not in html and MARCA in html and "/marca/logo.png" in html
-    assert html.count("<span class=\"ico\"><svg") == 10 and "#128C7E" not in html
+    assert html.count("<span class=\"ico\"><svg") == 11 and "#128C7E" not in html

@@ -1,7 +1,7 @@
 # Barrido Playwright de la WEB: que una pantalla rota (500, error de JS, diálogo
 # del navegador, desborde en móvil, sin <h1> o violación de CSP) nunca llegue a QAS.
 # Levanta el backend contra un Postgres de CI con la semilla de demostración y
-# recorre ~100 pantallas (públicas, jugador y anfitrión) a 390 px y 1440 px.
+# recorre ~100 pantallas (públicas, jugador, anfitrión y torre /admin) a 390 px y 1440 px.
 # Detalle: backend/growth/tests/e2e/barrido.mjs. Solo valores DESECHABLES de CI:
 # ninguna llave real, ninguna base de QAS/PRD.
 name: Web E2E (barrido)
@@ -48,6 +48,7 @@ jobs:
       # Cuentas de REVISIÓN solo de CI (login por /web/sesion/prueba). Desechables.
       E2E_JUGADOR: jugador@e2e.canchalibre.test:clave-jugador-ci
       E2E_DUENO: dueno@e2e.canchalibre.test:clave-dueno-ci
+      E2E_ADMIN: ci-admin   # token de la torre /admin del servidor de CI
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -64,7 +65,7 @@ jobs:
         run: |
           # Llave Fernet desechable, generada en cada corrida (nunca se guarda).
           export PAGOS_ENC_KEY="$(python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())')"
-          export ADMIN_PANEL_TOKEN=ci-admin CULQI_PUBLIC_KEY=pk_test_ci CULQI_SECRET_KEY=sk_test_ci
+          export ADMIN_PANEL_TOKEN="$E2E_ADMIN" CULQI_PUBLIC_KEY=pk_test_ci CULQI_SECRET_KEY=sk_test_ci
           export PICHANGOL_ENTORNO=dev GOOGLE_WEB_CLIENT_ID=ci OSM_ACTIVO=0
           export PUBLIC_BASE_URL="$BASE" LANDING_BASE_URL="$BASE"
           export WEB_USUARIOS_PRUEBA="$E2E_JUGADOR,$E2E_DUENO"
