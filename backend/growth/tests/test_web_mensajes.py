@@ -419,9 +419,9 @@ def test_chat_web_pantalla_completa_en_movil_como_whatsapp(monkeypatch, fk):
     assert "--mj-vh" in html and "visualViewport" in html            # el teclado no tapa el compositor
     from tests.conftest import con_assets
     assert "body.pcg-chat header.nav" in con_assets(cli, html)       # cabecera del sitio fuera en móvil
-    # Bandeja / nuevo: cabecera en una fila sin la pastilla en móvil; el pie se queda.
+    # Bandeja / nuevo: cabecera en una fila sin la pastilla en móvil y, como el chat, sin pie (v4).
     for ruta in ("/mensajes", "/mensajes/nuevo"):
         h = cli.get(ruta).text
-        assert re.search(r"<body class='[^']*\bpcg-msj\b", h) and "<footer class='pie'>" in h
+        assert re.search(r"<body class='[^']*\bpcg-msj\b", h) and "<footer class='pie'>" not in h
     # El resto de la web no cambia.
     assert "<body>" in ui.shell("x", "y").body.decode()

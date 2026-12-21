@@ -20,7 +20,7 @@ from db import pg
 from web import horarios, ui
 from web.jugador_billetera import _email, _gate
 from web.ui import e
-from web.jugador_ui import ic as _ic  # íconos de línea (rediseño v3)
+from web.jugador_ui import burbuja, ic as _ic  # íconos de línea (rediseño v3)
 
 router = APIRouter()
 
@@ -101,8 +101,9 @@ def pagina_avisos(request: Request) -> HTMLResponse:
                       else f"<div class='av-it' data-id='{a['id']}'>{cuerpo}</div>")
         lista = f"<div class='av-lista'>{items}</div>"
     else:
-        lista = (f"<div class='vacio' style='margin-top:24px'><div style='font-size:46px'>{_ic('campana')}</div><h3>Aún no tienes notificaciones</h3>"
-                 "<p class='sub'>Aquí verás tus reservas confirmadas, turnos que se liberan, retos, pagos y más.</p></div>")
+        lista = (f"<div class='vacio' style='margin-top:24px'>{burbuja('campana')}<h3>Aún no tienes notificaciones</h3>"
+                 "<p class='sub'>Aquí verás tus reservas confirmadas, turnos que se liberan, retos, pagos y más.</p>"
+                 "<div class='acciones' style='justify-content:center'><a class='btn' style='flex:none' href='/canchas'>Explorar canchas</a></div></div>")
     ultimo = lst[0]["id"] if lst else 0
     cuerpo = (
         "<style>.av-lista{display:grid;gap:8px;margin-top:14px}"
@@ -110,7 +111,7 @@ def pagina_avisos(request: Request) -> HTMLResponse:
         "background:#fff;color:inherit;text-decoration:none}.av-it.nuevo{border-color:var(--esmeralda);background:var(--tinte)}"
         ".av-ic{font-size:22px;line-height:1.2}.av-tx{display:grid;gap:2px;min-width:0;flex:1}.av-tx span{color:var(--tenue);font-size:14px}"
         ".av-tx small{color:var(--tenue);font-size:12.5px}.av-chev{color:var(--tenue);font-size:20px;align-self:center}</style>"
-        "<div style='max-width:720px;margin:0 auto;padding-top:18px'><h1 class='anf-hola' style='margin-top:6px'>Notificaciones</h1>"
+        "<div style='max-width:920px;margin:0 auto;padding-top:18px'><h1 class='anf-hola' style='margin-top:6px'>Notificaciones</h1>"
         f"<p class='sub'>Los avisos de tu cuenta de {e(MARCA)}: los mismos que llegan a tu celular.</p>{lista}</div>"
         "<script>(function(){var v=0;try{v=parseInt(localStorage.getItem('pcg_avisos_visto')||'0',10)||0;}catch(e){}"
         "document.querySelectorAll('.av-it').forEach(function(a){if(+a.dataset.id>v)a.classList.add('nuevo');});"

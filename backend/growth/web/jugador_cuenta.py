@@ -235,7 +235,7 @@ def _cookie_actualizada(resp: JSONResponse, ses: dict, nombre: str | None = None
 
 _CSS_CUENTA = """
 .cf-av{position:relative;width:152px;height:152px;margin:8px auto 30px}
-.cf-av img,.cf-av .ini{width:152px;height:152px;border-radius:50%;object-fit:cover;display:flex;align-items:center;justify-content:center;background:#EAF7EF;color:#2442C4;font-size:60px;font-weight:800}
+.cf-av img,.cf-av .ini{width:152px;height:152px;border-radius:50%;object-fit:cover;display:flex;align-items:center;justify-content:center;background:#F3F5FF;color:#3056ED;font-size:60px;font-weight:800}
 .cf-av .ed{position:absolute;left:50%;transform:translateX(-50%);bottom:-14px;background:#fff;border:0;border-radius:99px;box-shadow:0 3px 10px rgba(0,0,0,.18);padding:9px 16px;font:inherit;font-weight:800;cursor:pointer;white-space:nowrap}
 .cf-lbl{display:block;font-size:12.5px;font-weight:700;color:#5A6278;margin:14px 0 6px}
 .cf-cel{display:flex;gap:8px;align-items:center}
@@ -248,14 +248,18 @@ _CSS_CUENTA = """
 .cf-bio button .tx{flex:1;min-width:0;overflow-wrap:anywhere}
 .cf-bio button .tx.nada{color:#5A6278}
 .cf-bio button .chev{color:#b0b0b0;font-size:20px}
+.lg-wrap.cf{max-width:1000px}
+.cf .lg-card{box-shadow:none;border:1px solid #E5E9F5}
+.cf .lg-card .lg-sec{margin-top:0}
+.cf .lg-card .cf-it:last-child{border-bottom:0}
 .cf-niv{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
-.cf-barra{position:sticky;bottom:0;background:#fff;border-top:1px solid #E5E9F5;padding:12px 0 calc(12px + env(safe-area-inset-bottom));margin-top:18px;display:flex;justify-content:flex-end;z-index:5}
+.cf-barra{position:sticky;bottom:0;background:#F6F8FC;border-top:1px solid #E5E9F5;padding:12px 0 calc(12px + env(safe-area-inset-bottom));margin-top:18px;display:flex;justify-content:flex-end;z-index:5}
 .cf-barra .btn{margin:0;background:#3056ED;min-width:140px}
 .cf-it{display:flex;align-items:center;gap:14px;padding:15px 2px;border-bottom:1px solid #E5E9F5;color:inherit;text-decoration:none;background:none;border-left:0;border-right:0;border-top:0;font:inherit;width:100%;text-align:left;cursor:pointer}
 .cf-it .em{font-size:22px;width:28px;text-align:center;flex:none}
 .cf-it .tx{flex:1;min-width:0}
 .cf-it small{display:block;color:#5A6278;font-size:13px;margin-top:2px}
-.cf-it .app{font-size:12px;font-weight:700;color:#2442C4;background:#EAF7EF;border-radius:99px;padding:3px 9px;white-space:nowrap}
+.cf-it .app{font-size:12px;font-weight:700;color:#2442C4;background:#E3E8FF;border-radius:99px;padding:3px 9px;white-space:nowrap}
 .cf-it .chev{color:#b0b0b0;font-size:20px}
 .cf-it.rojo{color:#C13515}
 .pcg-dlg .caja .cf-op{display:flex;flex-wrap:wrap;gap:8px;text-align:left}
@@ -296,23 +300,23 @@ def pagina_configuracion(request: Request) -> HTMLResponse:
         f"<a class='cf-it' href='/cuenta/identidad'><span class='em'>{_ic('check') if verificado else _ic('identidad')}</span><span class='tx'>"
         f"{'Identidad verificada ✓' if verificado else 'Verifica tu identidad'}<small>"
         f"{'Tu perfil muestra la insignia de jugador verificado' if verificado else 'Da confianza a los dueños y reserva sin fricción'}</small></span><span class='chev'>›</span></a>"
-        f"<button type='button' class='cf-it' data-app='La última vez, en línea y las confirmaciones de lectura del chat se configuran en tu teléfono, desde la app.' data-titulo='Privacidad' data-em='{_ic('candado')}'>"
+        f"<button type='button' class='cf-it' data-app='La última vez, en línea y las confirmaciones de lectura del chat se configuran en tu teléfono, desde la app.' data-titulo='Privacidad' data-em='candado'>"
         f"<span class='em'>{_ic('candado')}</span><span class='tx'>Privacidad<small>Última vez, en línea y confirmaciones de lectura</small></span><span class='app'>En la app</span><span class='chev'>›</span></button>"
         "<a class='cf-it' href='/referidos'>"
         f"<span class='em'>{_ic('regalo')}</span><span class='tx'>Invita y gana<small>Comparte tu código; tú y tu amigo ganan un bono</small></span><span class='chev'>›</span></a>"
-        "<button type='button' class='cf-it' onclick='window.pcgSalir&&pcgSalir()'><span class='em'></span><span class='tx'>Cierra la sesión</span><span class='chev'>›</span></button>"
+        f"<button type='button' class='cf-it' onclick='window.pcgSalir&&pcgSalir()'><span class='em'>{_ic('salir')}</span><span class='tx'>Cierra la sesión</span><span class='chev'>›</span></button>"
         f"<a class='cf-it rojo' href='/legal/eliminar-cuenta'><span class='em'>{_ic('basura')}</span><span class='tx'>Eliminar mi cuenta</span><span class='chev'>›</span></a>")
-    cfg = {"bio": bio, "prompts": [[c, em, et, ops, mu] for c, em, et, ops, mu in PROMPTS_BIO],
+    cfg = {"bio": bio, "prompts": [[c, _IC_BIO.get(c, "lapiz"), et, ops, mu] for c, _, et, ops, mu in PROMPTS_BIO],
            "pref": catalogos.TEL_PREFIJO, "largo": catalogos.TEL_LONGITUD, "pais": pais,
            "subida": almacen.disponible(), "play": PLAY_URL}
     cuerpo = (
-        f"<style>{_CSS_BASE}{_CSS_NIVEL}{_CSS_CUENTA}</style><div class='lg-wrap' style='max-width:560px'>"
+        f"<style>{_CSS_BASE}{_CSS_NIVEL}{_CSS_CUENTA}</style><div class='lg-wrap cf'>"
         "<a class='sub' href='/perfil' style='text-decoration:none'>‹ Perfil</a>"
         "<h1>Edita el perfil</h1>"
+        "<p class='sub' style='margin:0 0 14px'>Los jugadores y dueños pueden ver tu perfil en el chat, los retos y el ranking. Completarlo genera confianza en la comunidad.</p>"
+        "<div class='jg-dos der'><div class='jg-col'>"
         f"<div class='cf-av'>{av}<button type='button' class='ed' id='cfEd'>{_ic('camara')} Editar</button>"
         "<input type='file' id='cfArchivo' accept='image/*' hidden></div>"
-        "<div style='font-size:26px;font-weight:800;letter-spacing:-.4px'>Mi perfil</div>"
-        "<p class='sub' style='margin:6px 0 4px'>Los jugadores y dueños pueden ver tu perfil en el chat, los retos y el ranking. Completarlo genera confianza en la comunidad.</p>"
         "<label class='cf-lbl' for='cfNombre'>Tu nombre</label>"
         f"<input id='cfNombre' maxlength='80' autocomplete='name' value='{e(nombre)}'>"
         "<label class='cf-lbl'>Celular (opcional)</label>"
@@ -321,10 +325,10 @@ def pagina_configuracion(request: Request) -> HTMLResponse:
         f"<input id='cfCel' inputmode='numeric' autocomplete='tel-national' maxlength='{catalogos.TEL_LONGITUD[pais]}' value='{e(local)}' "
         f"placeholder='{catalogos.TEL_LONGITUD[pais]} dígitos' aria-label='Celular'></div><div class='cf-err' id='cfErr'></div>"
         f"<div class='cf-bio' style='margin-top:10px'>{filas_bio}</div>"
-        "<div class='lg-sec' style='margin-top:24px'>Mis deportes</div>" + nivs +
-        f"<a class='btn sec' href='/mi-nivel' style='margin:0'>{_ic('lapiz')} Edita tus deportes</a>"
-        "<div class='cf-barra'><button type='button' class='btn' id='cfListo'>Listo</button></div>"
-        "<div class='lg-sec' style='margin-top:30px'>Tu cuenta</div>" + cuenta + "</div>"
+        "<div class='cf-barra'><button type='button' class='btn' id='cfListo'>Listo</button></div></div>"
+        "<div class='jg-col'><div class='lg-card'><div class='lg-sec'>Mis deportes</div>" + nivs +
+        f"<a class='btn sec' href='/mi-nivel' style='margin:0'>{_ic('lapiz')} Edita tus deportes</a></div>"
+        "<div class='lg-card'><div class='lg-sec'>Tu cuenta</div>" + cuenta + "</div></div></div></div>"
         "<script>window.CF=" + ui.json_js(cfg, ensure_ascii=False).replace("</", "<\\/") + ";</script><script>" + _JS_CONFIG + "</script>")
     return ui.shell("Configuración de la cuenta", cuerpo, sesion=ses, titulo_tab=f"Configuración · {MARCA}")
 

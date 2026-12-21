@@ -46,7 +46,7 @@ CSS = _CSS_JGI + r"""
 body .bil-vacio .em,body .mc-vacio .em,body .mk-vacio .em,body .mj-vacio .em,body .pr-vacio>span,body .lg-vacio .em,body .jp-vacio .em,body .nv-vacio .em,body .nv-res .em,body .id-ok .em{display:flex;align-items:center;justify-content:center;width:72px;height:72px;border-radius:50%;background:#F3F5FF;color:#3056ED;margin:0 auto 12px;font-size:32px}
 body .id-ok .em{background:#EAF7EF;color:#16804A}
 /* Íconos de fila: azul de marca sobre blanco. */
-body .cf-it .em,body .pts-it .em,body .nv-opc .em,body .jp-modo .em,body .jp-tile .em,body .lg-info .em,body .jp-banner .em{display:inline-flex;align-items:center;justify-content:center;color:#3056ED}
+body .cf-it .em,body .pts-it .em,body .nv-opc .em,body .jp-modo .em,body .lg-info .em,body .jp-banner .em{display:inline-flex;align-items:center;justify-content:center;color:#3056ED}
 /* Podio del ranking: insignia con el puesto (sin medallas del sistema). */
 .lg-med{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;font-style:normal;font-size:12px;font-weight:800;background:#E3E8FF;color:#2442C4}
 .lg-med.p1{background:#3056ED;color:#fff}
@@ -69,6 +69,12 @@ body .vc-plan-cab .pr-precio span,body .vc-plan-cab p{color:#5A6278}
 /* Favoritos y avisos: vacío con botón de ancho natural. */
 body.pcg-cta .vacio .btn{width:auto;display:inline-flex}
 
+/* Dos columnas en escritorio (`.jg-col` = cada columna); en el celular se apilan. */
+.jg-col{min-width:0}
+@media(min-width:960px){.jg-dos{display:grid;grid-template-columns:minmax(0,400px) minmax(0,1fr);gap:32px;align-items:start}
+  .jg-dos.der{grid-template-columns:minmax(0,1fr) 340px}
+  .jg-col>:first-child{margin-top:0}.jg-col .bil-avisos>:first-child,.jg-col .bil-movs:first-child>h2{margin-top:0}}
+
 /* ═════════ V3 · JUGADOR · 2. /entrar: pantalla dividida ═════════ */
 .ent{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);max-width:920px;margin:40px auto 60px;background:#fff;border:1px solid #E5E9F5;border-radius:24px;overflow:hidden;box-shadow:0 8px 24px rgba(27,33,64,.10)}
 .ent-lado{background:#F3F5FF;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:36px 28px;text-align:center}
@@ -87,9 +93,25 @@ body.pcg-cta .vacio .btn{width:auto;display:inline-flex}
 body .viaje{border:1px solid #E5E9F5;border-radius:18px;box-shadow:0 1px 3px rgba(27,33,64,.06),0 4px 12px rgba(48,86,237,.05)}
 body .viaje .vfoto{width:104px;height:96px;border-radius:14px}
 body .viaje .pill.ok{background:#EAF7EF;color:#16804A}
-body .viaje .pill.warn{background:#FFF4E5;color:#B25E09}
+body .viaje .pill.warn{background:#FFF4E5;color:#9A4F08}
 body .viaje .pill.bad,body .viaje .pill.gris{background:#F6F8FC;color:#5A6278}
-@media(max-width:420px){body .viaje .vfoto{width:84px;height:84px}}
+body .viaje{position:relative}
+body .viaje .vfoto{align-self:flex-start}
+body .viaje .vacc{display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px;margin-top:8px}
+body .viaje .vacc .lnk{color:#1B2140}
+body .viaje .vacc .vlk{color:#2442C4}
+.vlk::after{content:"";position:absolute;inset:0;border-radius:18px}
+.vlk:focus-visible{outline:none}
+.vlk:focus-visible::after{box-shadow:0 0 0 3px rgba(48,86,237,.35)}
+body .viaje .vacc button{position:relative;z-index:1}
+@media(max-width:420px){body .viaje .vfoto{width:84px;height:84px}body .viaje .vacc{gap:0 10px;margin-top:2px}body .viaje .vacc .lnk{font-size:13px}}
+/* Sin próximas (o sin ubicación) no hay mapa: una sola columna cómoda. */
+.viajes.sola{grid-template-columns:minmax(0,1fr);max-width:960px;margin:0 auto}
+body .viaje-vacio{background:#fff;border:1px solid #E5E9F5;border-radius:18px;padding:32px 22px;text-align:center}
+.viaje-vacio b{display:block;font-size:18px;color:#1B2140}
+.viaje-vacio .sub{margin:6px 0 0}
+.viaje-vacio .acciones{justify-content:center;margin-top:12px}
+body .viaje-vacio .btn{margin-top:0;width:auto}
 
 /* ═════════ V3 · JUGADOR · 4. botones flotantes sobre la barra inferior del celular ═════════ */
 @media(max-width:900px){

@@ -56,7 +56,7 @@ from db.store import stores
 from web import campeonatos_logica as L
 from web import catalogos, sesion, ui
 from web.ui import e
-from web.jugador_ui import ic as _ic, ic_deporte as _ic_dep  # íconos de línea (rediseño v3)
+from web.jugador_ui import burbuja, ic as _ic, ic_deporte as _ic_dep  # íconos de línea (rediseño v3)
 from config import MARCA  # noqa: E402 — nombre y dominio de marca (un solo lugar)
 
 router = APIRouter()
@@ -218,7 +218,7 @@ _CSS_BASE = """
 .lg-vacio{text-align:center;color:#5A6278;padding:28px 12px}
 .lg-vacio .em{font-size:52px;display:block;margin-bottom:8px}
 .pcg-dlg .caja .lg-opc{display:flex;align-items:center;gap:12px;width:100%;border:1px solid #E5E9F5;background:#fff;border-radius:12px;padding:8px 10px;margin:0 0 8px;font:inherit;cursor:pointer;text-align:left}
-.pcg-dlg .caja .lg-opc.sel{border:1.5px solid #3056ED;background:#EAF7EF}
+.pcg-dlg .caja .lg-opc.sel{border:1.5px solid #3056ED;background:#F3F5FF}
 .pcg-dlg .caja .lg-opc b{flex:1;min-width:0;overflow-wrap:anywhere}
 .lg-sets{display:grid;grid-template-columns:minmax(0,1fr) 72px 72px;gap:6px;align-items:center;margin-top:6px;font-size:13.5px}
 .lg-sets select{padding:8px;border-radius:10px;border:1px solid #E5E9F5;font:inherit;width:100%}
@@ -753,21 +753,25 @@ def hay_dobles(d: dict, dep: str) -> bool:
 # ═════════════════════════════ LIGA (páginas) ════════════════════════════════
 
 _CSS_LIGA = """
-.lg-hero{background:#fff;color:#1B2140;border:1px solid #E5E9F5;border-radius:18px;padding:20px;box-shadow:0 1px 3px rgba(27,33,64,.06),0 4px 12px rgba(48,86,237,.05);margin:6px 0 14px}
+.lg-wrap.ancha{max-width:1120px}
+.lg-hero{margin:8px 0 14px}
 .lg-hero .top{display:flex;gap:14px;align-items:center}
 .lg-hero .bola{width:56px;height:56px;border-radius:50%;background:#F3F5FF;color:#3056ED;display:flex;align-items:center;justify-content:center;font-size:28px;flex:none}
 .lg-hero b{font-size:20px;display:block;color:#1B2140}
 .lg-hero small{color:#5A6278;font-size:13.5px}
-.lg-hero .est{display:inline-flex;gap:8px;align-items:center;background:#F3F5FF;color:#2442C4;border-radius:99px;padding:8px 12px;margin-top:14px;font-weight:700;font-size:13px;max-width:100%;overflow-wrap:anywhere}
-.lg-hero .acc{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
-.lg-hero .acc .btn{margin:0;background:#fff;color:#1B2140;border:1px solid #CFD7EC;padding:9px 14px;font-size:13.5px;box-shadow:none}
-.lg-hero .acc .btn:first-child{background:#3056ED;border-color:#3056ED;color:#fff}
-.lg-hero .acc .btn:hover{border-color:#3056ED}
+.lg-lado .btn{margin:0;width:100%}
+.lg-lado .acc{display:flex;flex-direction:column;gap:8px}
+.lg-pend{display:flex;align-items:center;gap:10px;background:#fff;color:#1B2140;border:1px solid #E5E9F5;border-radius:14px;padding:12px 14px;margin:0 0 12px;font-weight:700;text-decoration:none}
+.lg-pend .lg-bdg{margin-left:auto}
+.lg-pend:hover{border-color:#3056ED}
 .lg-tabs{display:flex;gap:4px;border-bottom:1px solid #E5E9F5;margin:0 0 14px;overflow-x:auto;scrollbar-width:none}
 .lg-tabs a{padding:10px 12px;font-weight:700;color:#5A6278;text-decoration:none;border-bottom:2px solid transparent;white-space:nowrap;display:inline-flex;gap:6px;align-items:center}
 .lg-tabs a.sel{color:#3056ED;border-color:#3056ED}
 .lg-bdg{background:#3056ED;color:#fff;border-radius:99px;font-size:12px;font-weight:800;min-width:20px;height:20px;padding:0 6px;display:inline-flex;align-items:center;justify-content:center}
 .lg-fil{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}
+.lg-filtros{display:flex;flex-wrap:wrap;gap:8px 20px;margin:0 0 12px}
+.lg-filtros .lg-fil{margin:0}
+@media(max-width:560px){.lg-filtros{flex-direction:column;flex-wrap:nowrap}.lg-filtros .lg-fil{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:2px 16px}.lg-filtros .chip{flex:none}}
 .lg-fil a.chip{text-decoration:none}
 .lg-info{display:flex;gap:12px;align-items:center;background:#F3F5FF;color:#2442C4;border-radius:14px;padding:12px 14px;margin:0 0 10px;font-size:13.5px;line-height:1.35}
 .lg-info .em{font-size:24px;flex:none}
@@ -778,7 +782,7 @@ _CSS_LIGA = """
 .lg-mipos{display:flex;align-items:center;gap:12px;border:1.5px solid #3056ED;background:#fff;border-radius:16px;padding:12px 14px;margin:0 0 12px}
 .lg-mipos .pos{font-size:26px;font-weight:900;color:#2442C4;flex:none}
 .lg-fila{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid #E5E9F5;border-radius:14px;padding:10px 12px;margin:0 0 8px;min-width:0}
-.lg-fila.yo{border-color:#3056ED;background:#EAF7EF}
+.lg-fila.yo{border-color:#3056ED;background:#F3F5FF}
 .lg-fila .n{width:26px;text-align:center;font-weight:800;color:#5A6278;flex:none}
 .lg-fila .n.med{font-size:19px}
 .lg-fila .q{flex:1;min-width:0}
@@ -810,14 +814,15 @@ _CSS_LIGA = """
 .lg-jug .q b{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .lg-jug .q small{display:block;color:#5A6278;font-size:12.5px;overflow-wrap:anywhere}
 .lg-jug .btn{margin:0;flex:none;padding:8px 14px}
-.lg-yo{display:flex;align-items:center;gap:12px;background:#EAF7EF;border-radius:18px;padding:14px;margin:0 0 12px;flex-wrap:wrap}
-.lg-yo .q{flex:1;min-width:0;color:#2442C4}
+.lg-yo{background:#F3F5FF;border:1px solid #CFD7EC;border-radius:18px;padding:14px;margin:0 0 12px}
+.lg-yo .q{display:flex;align-items:center;gap:12px;min-width:0;color:#2442C4}
 .lg-yo .q b{display:block}
-.lg-yo .btn{margin:0;padding:8px 12px;font-size:13.5px}
+.lg-yo .q small{color:#5A6278;overflow-wrap:anywhere}
+.lg-yo .dos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
+.lg-yo .btn{padding:8px 12px;font-size:13.5px}
 .lg-invita{background:#F3F5FF;color:#1B2140;border:1px solid #CFD7EC;border-radius:18px;padding:16px;margin:0 0 12px}
 .lg-invita b{font-size:17px}
 .lg-invita p{color:#5A6278;font-size:13px;margin:4px 0 12px}
-.lg-invita .btn{margin:0;width:100%}
 .lg-busca{display:flex;gap:8px;margin:6px 0 10px}
 .lg-busca input{flex:1;min-width:0}
 .lg-slot{display:flex;align-items:center;gap:12px;background:#fff;border:1px solid #E5E9F5;border-radius:14px;padding:12px;margin:0 0 8px;width:100%;font:inherit;text-align:left;cursor:pointer}
@@ -830,9 +835,14 @@ _CSS_LIGA = """
 .lg-geo select{width:100%;min-width:0;padding:10px;border-radius:12px;border:1px solid #E5E9F5;font:inherit;background:#fff}
 .lg-res{max-height:48vh;overflow:auto;margin-top:8px}
 .lg-res .lg-jug{cursor:pointer}
-@media(max-width:560px){.lg-geo{grid-template-columns:minmax(0,1fr)}.lg-st div{width:24px}.lg-st div.pts{width:32px}.lg-fila{padding:9px 8px;gap:7px}.lg-fila .n{width:20px}.lg-fila .lg-av{width:32px;height:32px;font-size:14px}.lg-fila .btn{padding:6px 9px;font-size:12px}}
+@media(max-width:560px){.lg-geo{grid-template-columns:minmax(0,1fr)}.lg-st div{width:24px}.lg-st div.pts{width:32px}.lg-fila{padding:9px 8px;gap:7px}.lg-fila .n{width:20px}.lg-fila .lg-av{width:32px;height:32px;font-size:14px}.lg-fila .btn{padding:6px 12px;font-size:12px}
+/* Dos líneas: el nombre ocupa la primera completa; cifras y «Retar» van debajo. */
+.lg-fila{flex-wrap:wrap}.lg-fila .q{flex:1 0 calc(100% - 80px)}.lg-fila .lg-st{margin-left:66px;flex:1}.lg-st div,.lg-st div.pts{width:auto;min-width:32px}}
+/* En el celular el resumen (tu posición, unirte, retos) va antes de la tabla. */
+@media(max-width:959px){.lg-wrap .jg-dos{display:flex;flex-direction:column}.lg-lado{order:-1}.lg-lado .acc{flex-direction:row;flex-wrap:wrap;margin-bottom:12px}.lg-lado .acc .btn{width:auto;padding:9px 14px;font-size:13.5px}}
 """
 
+_TAB_SEL = " class='sel' aria-current='page'"
 _TABS = [("ranking", f"{_ic('trofeo')} Ranking"), ("retos", f"{_ic('reto')} Mis retos"), ("retar", f"{_ic('usuarios')} Retar"), ("dobles", f"{_ic('tenis')} Dobles")]
 
 
@@ -866,37 +876,55 @@ def pagina_liga(request: Request, tab: str = "ranking", deporte: str = "", modal
     pend = _retos_pendientes(email)
     pro = stores.pro_activo(email)
 
-    det = " · ".join(x for x in ((mi_circ or {}).get("zona"), ("Cat. " + mi_circ["categoria"]) if (mi_circ or {}).get("categoria") else "") if x)
-    estado = ((f"{_ic('check')} Estás en el circuito{' · ' + e(det) if det else ''}") if mi_circ else f"{_ic('trofeo')} Únete al circuito y deja que te reten")
     hero = (f"<div class='lg-hero'><div class='top'><span class='bola'>{_ic('tenis')}</span><div><h1 style='font:inherit;margin:0;color:inherit'><b>Liga de tenis {MARCA}</b></h1>"
-            "<small>Rankea, reta y sube en tu ciudad</small></div></div>"
-            f"<div class='est'>{estado}</div><div class='acc'>"
-            + ("" if mi_circ else "<button type='button' class='btn' onclick='lgUnirme()'>Unirme al circuito</button>")
-            + f"<a class='btn' href='/anfitrion/campeonatos'>{_ic('enlace')} Unirme a un campeonato</a>"
-            + (f"<span class='btn' style='cursor:default'>{_ic('corona')} {MARCA} Pro ✓</span>" if pro
-               else f"<button type='button' class='btn' onclick='lgPro()'>{_ic('estrella')} Hazte {MARCA} Pro</button>")
-            + "</div></div>")
-    tabs = "<nav class='lg-tabs'>" + "".join(
-        f"<a class='{'sel' if k == tab else ''}' href='/liga?tab={k}'>{t}"
+            "<small>Rankea, reta y sube en tu ciudad</small></div></div></div>")
+    tabs = "<nav class='lg-tabs' aria-label='Secciones de la liga'>" + "".join(
+        f"<a{_TAB_SEL if k == tab else ''} href='/liga?tab={k}'>{t}"
         + (f" <span class='lg-bdg'>{pend}</span>" if k == "retos" and pend else "") + "</a>" for k, t in _TABS) + "</nav>"
 
+    mi_posicion = ""
     if tab == "retos":
         contenido = _tab_retos(email)
     elif tab == "retar":
-        contenido = _tab_retar(email, mi_circ, deporte, parejos == "1")
+        contenido = _tab_retar(email, bool(mi_circ), deporte, parejos == "1")
     elif tab == "dobles":
         contenido = _tab_dobles(ses)
     else:
-        contenido = _tab_ranking(email, mi_circ, deporte, modalidad, zona, temporada, categoria)
+        contenido, mi_posicion = _tab_ranking(email, mi_circ, deporte, modalidad, zona, temporada, categoria)
+    lado = mi_posicion + _tarjeta_circuito(mi_circ) + _lado_retos(pend if tab != "retos" else 0) + _lado_acciones(pro)
 
     cfg = {"circ": {k: (mi_circ or {}).get(k, "") for k in ("deporte", "zona", "categoria")} if mi_circ else {}, "categorias": CATEGORIAS_LIGA, "deportes": [[d, _etq(d)] for d in DEPORTES_CIRCUITO],
            "paises": PAISES, "labels": catalogos.GEO_LABELS, "pais": pais_de_zona((mi_circ or {}).get("zona") or ""),
            "play": PLAY_URL}
-    cuerpo = (f"<style>{_CSS_BASE}{_CSS_NIVEL}{_CSS_LIGA}</style><div class='lg-wrap'>"
+    cuerpo = (f"<style>{_CSS_BASE}{_CSS_NIVEL}{_CSS_LIGA}</style><div class='lg-wrap ancha'>"
               "<a class='sub' href='/perfil' style='text-decoration:none'>‹ Perfil</a>"
-              + hero + tabs + contenido + "</div>"
+              + hero + f"<div class='jg-dos der'><div class='jg-col'>{tabs}{contenido}</div><aside class='jg-col lg-lado' aria-label='Tu liga'>{lado}</aside></div></div>"
               "<script>window.LG=" + ui.json_js(cfg).replace("</", "<\\/") + ";</script><script>" + _JS_LIGA + "</script>")
-    return ui.shell(f"Liga de tenis {MARCA}", cuerpo, sesion=ses, titulo_tab=f"Liga de tenis · {MARCA}")
+    return ui.shell(f"Liga de tenis {MARCA}", cuerpo, sesion=ses, ancho=True, titulo_tab=f"Liga de tenis · {MARCA}")
+
+
+def _tarjeta_circuito(mi_circ: dict | None) -> str:
+    """Mi estado en el circuito: datos + editar/salir, o la invitación a unirse."""
+    if not mi_circ:
+        return ("<div class='lg-invita'><b>¿Quieres que te reten?</b><p>Únete al circuito con tu deporte y zona. Otros jugadores podrán retarte y empiezas a sumar en el ranking.</p>"
+                f"<button type='button' class='btn' onclick='lgUnirme()'>{_ic('mas')} Unirme al circuito</button></div>")
+    det = " · ".join(x for x in (_etq(mi_circ.get("deporte") or ""), mi_circ.get("zona"), mi_circ.get("categoria")) if x)
+    return (f"<div class='lg-yo'><div class='q'><span style='font-size:24px'>{_ic('check')}</span><div style='min-width:0'><b>Estás en el circuito</b><small>{e(det)}</small></div></div>"
+            "<div class='dos'><button type='button' class='btn sec' onclick='lgUnirme()'>Editar</button>"
+            "<button type='button' class='btn sec' style='color:#C13515' onclick='lgSalir()'>Salir</button></div></div>")
+
+
+def _lado_retos(pend: int) -> str:
+    if not pend:
+        return ""
+    return (f"<a class='lg-pend' href='/liga?tab=retos'>{_ic('reto')} {'Tienes un reto pendiente' if pend == 1 else 'Tienes retos pendientes'}"
+            f"<span class='lg-bdg'>{pend}</span></a>")
+
+
+def _lado_acciones(pro: bool) -> str:
+    return ("<div class='acc'>"
+            f"<a class='btn sec' href='/anfitrion/campeonatos'>{_ic('trofeo')} Unirme a un campeonato</a>"
+            + ("" if pro else f"<button type='button' class='btn sec' onclick='lgPro()'>{_ic('corona')} Hazte {MARCA} Pro</button>") + "</div>")
 
 
 def _medalla(pos: int) -> str:
@@ -905,7 +933,8 @@ def _medalla(pos: int) -> str:
 
 
 def _tab_ranking(email: str, mi_circ: dict | None, deporte: str, modalidad: str, zona: str,
-                 temporada: str, categoria: str) -> str:
+                 temporada: str, categoria: str) -> tuple[str, str]:
+    """(contenido de la pestaña, tarjeta «Tu posición» para la columna lateral)."""
     d = datos_ranking()
     deportes = deportes_con_ranking(d)
     if not deportes:
@@ -913,8 +942,7 @@ def _tab_ranking(email: str, mi_circ: dict | None, deporte: str, modalidad: str,
         return (f"<div class='lg-vacio'><span class='em'>{_ic('trofeo')}</span><b style='font-size:18px;color:#1B2140'>El ranking global está por arrancar</b>"
                 "<p>" + ("Ya estás en el circuito. Reta a otros jugadores para ser de los primeros en aparecer en la tabla de tu ciudad."
                          if en else "Únete al circuito, reta a otros jugadores y sé de los primeros en aparecer en la tabla de tu ciudad.") + "</p>"
-                + (f"<a class='btn' href='/liga?tab=retar'>{_ic('tenis')} Ver jugadores para retar</a>" if en
-                   else "<button type='button' class='btn' onclick='lgUnirme()'>Unirme al circuito</button>") + "</div>")
+                + f"<a class='btn{'' if en else ' sec'}' href='/liga?tab=retar'>{_ic('tenis')} Ver jugadores para retar</a></div>", "")
     dep = deporte if deporte in deportes else deportes[0]
     cats = categorias_de(d, dep)
     cat = categoria if categoria in cats else ""
@@ -938,7 +966,7 @@ def _tab_ranking(email: str, mi_circ: dict | None, deporte: str, modalidad: str,
         return f"<a class='chip{' sel' if sel else ''}' href='{e(_url(**{**base, **cambios}))}'>{txt}</a>"
 
     h = (f"<div class='lg-info'><span class='em'>{_ic('globo')}</span><span>Ranking cruzado de todas las academias. Juega, sube en tu ciudad y presume tu carnet.</span></div>")
-    h += "<div class='lg-fil'>" + "".join(chip(f"{_emo(x)} {_etq(x)}", x == dep, deporte=x, zona="", categoria="", modalidad="") for x in deportes) + "</div>"
+    h += "<div class='lg-filtros'><div class='lg-fil'>" + "".join(chip(f"{_emo(x)} {_etq(x)}", x == dep, deporte=x, zona="", categoria="", modalidad="") for x in deportes) + "</div>"
     if dob_hay:
         h += "<div class='lg-fil'>" + chip("Singles", not dobles, modalidad="") + chip("Dobles", dobles, modalidad="dobles") + "</div>"
     if zonas:
@@ -948,6 +976,7 @@ def _tab_ranking(email: str, mi_circ: dict | None, deporte: str, modalidad: str,
         for t in temps) + "</div>"
     if not dobles and cats:
         h += "<div class='lg-fil'>" + chip("Todas", not cat, categoria="") + "".join(chip(e(c), c == cat, categoria=c) for c in cats) + "</div>"
+    h += "</div>"
     if not dobles and tsel is not None:
         if _t_fin(tsel) <= ahora and tabla:
             f0 = tabla[0]
@@ -959,15 +988,16 @@ def _tab_ranking(email: str, mi_circ: dict | None, deporte: str, modalidad: str,
             h += f"<div class='lg-info'><span class='em'>{_ic('trofeo')}</span><span>La temporada {_t_nombre(tsel)} no tuvo partidos.</span></div>"
 
     if not tabla:
-        return h + "<div class='lg-vacio'>Aún no hay partidos en este filtro.</div>"
+        return h + f"<div class='lg-vacio'>{burbuja('trofeo')}Aún no hay partidos en este filtro.</div>", ""
     mostrar = tabla[:200]
     fotos = perfiles(f["email"] for f in mostrar if f["email"])
     vivas = tsel is None or tsel == actual
     raqueta = dep in DEPORTES_CIRCUITO
     mipos = next((i for i, f in enumerate(tabla) if f["email"] == email), None) if not dobles else None
+    mia = ""
     if mipos is not None:
         f = tabla[mipos]
-        h += (f"<div class='lg-mipos'><span class='pos'>#{mipos + 1}</span><div style='flex:1;min-width:0'><b>Tu posición</b>"
+        mia = (f"<div class='lg-mipos'><span class='pos'>#{mipos + 1}</span><div style='flex:1;min-width:0'><b>Tu posición</b>"
               f"<div class='sub' style='margin:0;font-size:13px'>{f['puntos']} pts · {f['pj']} jugados · {f['pg']} ganados · {f['pp']} perdidos</div></div></div>")
     filas = ""
     for i, f in enumerate(mostrar):
@@ -993,11 +1023,11 @@ def _tab_ranking(email: str, mi_circ: dict | None, deporte: str, modalidad: str,
                   f"{retar}</div>")
     if len(tabla) > len(mostrar):
         filas += f"<p class='sub' style='text-align:center'>Mostrando los primeros {len(mostrar)} de {len(tabla)}.</p>"
-    return h + filas
+    return h + filas, mia
 
 
-_ESTADOS = {"pendiente": ("Pendiente", "#B25E09", "#FFF4E5", f"{_ic('espera')}"), "aceptado": ("Aceptado", "#2442C4", "#EAF7EF", f"{_ic('usuarios')}"),
-            "por_confirmar": ("Por confirmar", "#B25E09", "#FFF4E5", f"{_ic('reloj')}"), "jugado": ("Jugado", "#3056ED", "#F3F5FF", f"{_ic('trofeo')}"),
+_ESTADOS = {"pendiente": ("Pendiente", "#9A4F08", "#FFF4E5", f"{_ic('espera')}"), "aceptado": ("Aceptado", "#2442C4", "#F3F5FF", f"{_ic('usuarios')}"),
+            "por_confirmar": ("Por confirmar", "#9A4F08", "#FFF4E5", f"{_ic('reloj')}"), "jugado": ("Jugado", "#3056ED", "#F3F5FF", f"{_ic('trofeo')}"),
             "disputado": ("En disputa", "#C13515", "#FEF0ED", f"{_ic('alerta')}"), "rechazado": ("Rechazado", "#C13515", "#FEF0ED", f"{_ic('cerrar')}")}
 
 
@@ -1009,7 +1039,7 @@ def _lado_nombre(r: dict, lado: str) -> str:
 
 def _tarjeta_reto(r: dict, soy_retado: bool, email: str) -> str:
     estado = str(r.get("estado") or "")
-    etq, color, fondo, emo = _ESTADOS.get(estado, (estado, "#3056ED", "#EAF7EF", f"{_ic('tenis')}"))
+    etq, color, fondo, emo = _ESTADOS.get(estado, (estado, "#3056ED", "#F3F5FF", f"{_ic('tenis')}"))
     lr, ld = _lado_nombre(r, "retador"), _lado_nombre(r, "retado")
     otro = lr if soy_retado else ld
     ganador = str(r.get("ganador_email") or "").lower()
@@ -1022,7 +1052,7 @@ def _tarjeta_reto(r: dict, soy_retado: bool, email: str) -> str:
     if estado in ("jugado", "por_confirmar") and marcador:
         info += f"<small>Resultado: {e(marcador)}</small>"
     if estado == "por_confirmar" and ganador:
-        info += f"<small style='color:#B25E09;font-weight:700'>Reportaron que ganó {e(lr if gano_retador else ld)}</small>"
+        info += f"<small style='color:#9A4F08;font-weight:700'>Reportaron que ganó {e(lr if gano_retador else ld)}</small>"
     if estado == "jugado" and ganador:
         info += f"<small style='font-weight:700;color:#1B2140'>Ganó {e(lr if gano_retador else ld)}{' (confirmado por plazo)' if r.get('auto_confirmado') else ''}</small>"
     datos = (f" data-id='{rid}' data-retador='{e(lr)}' data-retado='{e(ld)}' data-otro='{e(otro)}'")
@@ -1066,7 +1096,7 @@ def _fila_jugador(email_j: str, nombre: str, foto: str, detalle: str, extra: str
             + (f"<small>{e(detalle)}</small>" if detalle else "") + f"</div>{boton}</div>")
 
 
-def _tab_retar(email: str, mi_circ: dict | None, deporte: str, parejos: bool) -> str:
+def _tab_retar(email: str, en_circuito: bool, deporte: str, parejos: bool) -> str:
     from circuito.router import jugadores as circ_jugadores
     filtro = deporte if deporte in DEPORTES_CIRCUITO else ""
     lista = [j for j in circ_jugadores(deporte=filtro or None)["jugadores"] if j.get("email") != email]
@@ -1074,16 +1104,7 @@ def _tab_retar(email: str, mi_circ: dict | None, deporte: str, parejos: bool) ->
     fotos = perfiles(emails)
     nivs = niveles_de_varios(emails + [email])
     mis = {k.split("|", 1)[1]: v for k, v in nivs.items() if k.startswith(email + "|")}
-    if mi_circ:
-        det = " · ".join(x for x in (_etq(mi_circ.get("deporte") or ""), mi_circ.get("zona"), mi_circ.get("categoria")) if x)
-        h = (f"<div class='lg-yo'><span style='font-size:24px'>{_ic('check')}</span><div class='q'><b>Estás en el circuito</b>"
-             f"<span style='font-size:13px'>{e(det)}</span></div>"
-             "<button type='button' class='btn sec' onclick='lgUnirme()'>Editar</button>"
-             "<button type='button' class='btn sec' style='color:#C13515' onclick='lgSalir()'>Salir</button></div>")
-    else:
-        h = ("<div class='lg-invita'><b>¿Quieres que te reten?</b><p>Únete al circuito con tu deporte y zona. Aparecerás aquí para que otros te reten y empieces a sumar en el ranking.</p>"
-             "<button type='button' class='btn' style='background:#fff;color:#2442C4' onclick='lgUnirme()'>＋ Unirme al circuito</button></div>")
-    h += (f"<div class='lg-card' style='padding:12px 14px'><b>{_ic('lupa')} Buscar a un jugador</b>"
+    h = (f"<div class='lg-card' style='padding:12px 14px'><b>{_ic('lupa')} Buscar a un jugador</b>"
           "<div class='lg-busca'><input type='search' id='lgQ' placeholder='Nombre del jugador' autocomplete='off' aria-label='Buscar jugador'></div>"
           "<div class='lg-res' id='lgQRes'></div></div>")
 
@@ -1102,7 +1123,7 @@ def _tab_retar(email: str, mi_circ: dict | None, deporte: str, parejos: bool) ->
     visibles = [j for j in lista if not parejos or es_parejo(j)]
     if not visibles:
         txt = ("No hay jugadores de tu nivel ahora. Quita el filtro \"De mi nivel\" para ver a todos." if parejos
-               else "Aún no hay otros jugadores disponibles. Invita a tus amigos a unirse al circuito." if mi_circ
+               else "Aún no hay otros jugadores disponibles. Invita a tus amigos a unirse al circuito." if en_circuito
                else "Sé el primero en unirte al circuito y deja que te reten.")
         return h + f"<div class='lg-vacio'><span class='em'>{_ic('usuarios')}</span>{e(txt)}</div>"
     for j in visibles:
