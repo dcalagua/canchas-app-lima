@@ -499,7 +499,7 @@ CSS = r"""
 .ai-chips{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 16px}
 .ai-chip{display:inline-flex;align-items:center;min-height:40px;padding:0 16px;border-radius:999px;border:1px solid #CFD7EC;background:#fff;color:#1B2140;font:inherit;font-size:14px;font-weight:600;text-decoration:none;cursor:pointer;white-space:nowrap}
 .ai-chip:hover{border-color:#3056ED;color:#2442C4}
-.ai-chip.sel{background:#3056ED;border-color:#3056ED;color:#fff}
+.ai-chip.sel{background:#3056ED;border-color:#3056ED;color:#fff}.ai-chip.sel small{color:#fff}
 .anf-res-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:16px}
 .anf-res-card{background:#fff;border:1px solid #E5E9F5;border-radius:18px;padding:18px 20px;display:flex;flex-direction:column;gap:4px;min-width:0;font-size:14px;transition:box-shadow .16s}
 .anf-res-card[hidden]{display:none}

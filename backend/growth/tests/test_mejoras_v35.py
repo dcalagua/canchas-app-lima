@@ -234,6 +234,8 @@ def test_hoy_con_filtros_contadores_y_cobro_segun_permisos(cli_dueno):  # noqa: 
     # la reserva por cobrar trae el botón de cobro en un clic, con a quién y cuánto
     assert h.count("data-cobrar=") == 1 and "data-quien='Lucía Ramírez'" in h and "data-monto='S/ 90'" in h
     assert not re.search(r"\son(?:click|change)=", h)
+    # contraste AA: el contador del chip activo va en blanco sobre el azul (no en el gris del chip normal)
+    assert ".ai-chip.sel{background:#3056ED;border-color:#3056ED;color:#fff}.ai-chip.sel small{color:#fff}" in ui.CSS
     js = anfitrion_inicio.JS_FILTRO
     assert "pcgConfirmar" in js and "/pagado" in js and "refrescarCifras" in js
     assert not re.search(r"(?<![\w.])(?:alert|confirm|prompt)\([^)]", js)
