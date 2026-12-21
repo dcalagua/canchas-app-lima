@@ -230,8 +230,8 @@ def _onboarding(ses: dict, seccion: str = "hoy") -> HTMLResponse:
     intro = _INTRO_SIN_CANCHAS.get(seccion, _INTRO_SIN_CANCHAS["hoy"])
     titulo = _TITULO_SECCION.get(seccion, "Modo anfitrión")
     nombre = (ses.get("nombre") or ses.get("email") or "").split(" ")[0]
-    cta = (f"<div class='mc-vacio-acc'><a class='btn' href='/anfitrion/nueva'>Registrar mi cancha</a>"
-           f"<a class='btn sec' href='{PLAY_URL}' rel='noopener'>O desde la app</a></div>")
+    cta = (f"<div class='mc-vacio-acc'><a class='btn' href='/anfitrion/nueva'>Registrar mi cancha</a></div>"
+           f"<p class='mc-vacio-app'>También puedes hacerlo <a href='{PLAY_URL}' rel='noopener'>desde la app</a>.</p>")
     cuerpo = (va.cabecera(titulo, f"Hola, {nombre}. {intro}")
               + va.panel(va.vacio("cancha", "Registra tu primera cancha",
                                   f"En {MARCA} tu cancha recibe reservas y pagos en línea, y tú la administras desde la app y desde aquí.", cta))
