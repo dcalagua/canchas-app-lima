@@ -111,7 +111,7 @@ def _doc(titulo: str, cuerpo: str) -> str:
         "</div></body></html>")
 
 
-# La HOME de marca (`home.html`, junto a este archivo) ya no se sirve entera:
+# `home.html` (junto a este archivo) son las secciones de comercio de la portada:
 # la raíz del dominio es el explorador tipo Airbnb (`web/router.py::_explorar`)
 # y `web/marca.py` extrae de este archivo las secciones de comercio (servicios
 # y precios, términos, cancelaciones, contacto y Libro de Reclamaciones) para
@@ -562,7 +562,7 @@ _LIBRO_JS = """
   var form = document.getElementById('lr-form'); if(!form) return;
   var ok = document.getElementById('lr-ok'), err = document.getElementById('lr-err'), hoja = document.getElementById('lr-hoja');
   var menor = form.querySelectorAll('input[name=c_menor]'), apo = document.getElementById('apoBox');
-  menor.forEach(function(r){ r.addEventListener('change', function(){ apo.style.display = form.c_menor.value === 'Sí' ? '' : 'none'; }); });
+  menor.forEach(function(r){ r.addEventListener('change', function(){ var si = form.c_menor.value === 'Sí'; apo.style.display = si ? '' : 'none'; form.c_apoderado.required = si; }); });
   function v(n){ var el = form.elements[n]; return el ? (el.value || '').trim() : ''; }
   function t(id, txt){ var el = document.getElementById(id); if(el) el.textContent = txt || '—'; }
   form.addEventListener('submit', function(ev){
@@ -580,7 +580,7 @@ _LIBRO_JS = """
         t('h-menor', d.c_menor === 'Sí' ? ('Sí · ' + (d.c_apoderado || 'padre/madre/tutor')) : 'No');
         t('h-btipo', d.b_tipo); t('h-monto', d.b_monto ? ('S/ ' + d.b_monto) : '—'); t('h-bdesc', d.b_desc);
         t('h-dtipo', d.d_tipo); t('h-detalle', d.d_detalle); t('h-pedido', d.d_pedido);
-        form.style.display = 'none'; ok.style.display = ''; hoja.style.display = '';
+        form.style.display = 'none'; ok.style.display = ''; hoja.classList.add('lista');
         window.scrollTo({top: ok.getBoundingClientRect().top + window.scrollY - 90, behavior: 'smooth'});
       })
       .catch(function(){ err.style.display = ''; })
@@ -590,7 +590,7 @@ _LIBRO_JS = """
 })();
 """
 
-_LIBRO_CSS = """
+LIBRO_CSS = """
 /* Rediseño azul (Frame 6 del PDF): título azul con ícono, proveedor en caja celeste, pastillas */
 .libro-cab{display:flex;align-items:center;gap:16px;margin-top:30px;color:#3056ED}
 .libro-cab svg{flex:none;width:56px;height:56px}
@@ -628,7 +628,9 @@ _LIBRO_CSS = """
 .hoja dl{display:grid;grid-template-columns:180px 1fr;gap:4px 12px;font-size:14px;margin:0}.hoja dt{font-weight:700;color:var(--noche)}.hoja dd{margin:0;white-space:pre-wrap}
 @media(max-width:620px){.hoja dl{grid-template-columns:1fr}.hoja dt{margin-top:6px}.prov-caja{padding:18px}}
 .hoja .obs{border:1px dashed var(--trazo);border-radius:10px;padding:10px 12px;font-size:13.5px;color:var(--tenue);min-height:48px}
-@media print{header,footer.pie,.cab,.cl-barra,.cl-banda,.lr,.acciones,.no-print{display:none !important}.hoja{display:block !important;border:none;padding:0}body{background:#fff}}
+.hoja.lista{display:block}
+/* Imprimir = SOLO la hoja registrada, tanto en su página como en la portada */
+@media print{body:has(.hoja.lista) :not(:has(.hoja)):not(.hoja):not(.hoja *){display:none !important}.hoja{border:0;padding:0}body{background:#fff}}
 """
 
 
@@ -644,6 +646,15 @@ def _libro_html() -> str:
 atención). Recibirás un <b>número de hoja</b> al instante y te responderemos al correo indicado en un plazo máximo de
 <b>15 días hábiles</b>. Este Libro es virtual y forma parte de nuestra web; no necesitas descargar nada.</p>
 <div class='prov-caja'><h3>Datos del proveedor</h3>{prov}</div>
+{libro_formulario()}"""
+
+
+def libro_formulario() -> str:
+    """Formulario + hoja imprimible del Libro. Es UNO SOLO: lo usan la página
+    propia y la sección de la portada (`web/marca.py`), para que nunca se
+    separen los campos, los límites ni la validación."""
+    em = _em()
+    return f"""
 <form id='lr-form' class='lr' novalidate>
   <h3>1. Identificación del consumidor reclamante</h3>
   <div class='row'>
@@ -658,7 +669,7 @@ atención). Recibirás un <b>número de hoja</b> al instante y te responderemos 
   <div class='radio-row'><span style='font-weight:700;font-size:13px;color:var(--noche)'>¿El consumidor es menor de edad?</span>
     <label><input type='radio' name='c_menor' value='No' checked> No</label>
     <label><input type='radio' name='c_menor' value='Sí'> Sí</label></div>
-  <div id='apoBox' style='display:none'><label for='c_apoderado'>Nombre del padre, madre o tutor que presenta el reclamo</label><input id='c_apoderado' name='c_apoderado'></div>
+  <div id='apoBox' style='display:none'><label for='c_apoderado'>Nombre del padre, madre o tutor que presenta el reclamo *</label><input id='c_apoderado' name='c_apoderado'></div>
 
   <h3>2. Identificación del bien contratado</h3>
   <div class='row'>
@@ -725,7 +736,7 @@ def libro_de_reclamaciones(request: Request) -> HTMLResponse:
     implementada de forma correcta": ahora hay URL propia y hoja completa.)"""
     from web import sesion, ui
     ses = sesion.de_request(request)
-    cuerpo = f"<style>{_LIBRO_CSS}</style><div style='padding-top:6px'>{_libro_html()}</div>"
+    cuerpo = f"<style>{LIBRO_CSS}</style><div style='padding-top:6px'>{_libro_html()}</div>"
     return ui.shell("Libro de Reclamaciones", cuerpo, sesion=ses, nav=ui.nav_simple(ses, volver="/"),
                     desc=f"Libro de Reclamaciones virtual de {MARCA}: registra tu reclamo o queja y recibe respuesta en 15 días hábiles.")
 

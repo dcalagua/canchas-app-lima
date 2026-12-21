@@ -20,7 +20,7 @@ Fuente: `web/osm_canchas.json.gz` (gzip de [lat, lng, sport, nombre, ciudad,
 osm_id, leisure], generado por `tool/medicion_osm.py` en Actions). La web lo
 lee en memoria; el backend lo siembra en `pichangol_canchas_osm` (para la Edge
 `places-cerca`, que lo sirve al APK con `osm=1`) solo si la tabla está vacía o
-el archivo cambió (`stores.config["osm_semilla_version"]`).
+cambió el archivo o las reglas (`stores.config["osm_semilla_version"]`).
 """
 
 from __future__ import annotations
@@ -70,7 +70,7 @@ GENERICAS = {
     "publica", "publico", "comunal", "vecinal", "de", "del", "la", "el", "los", "las", "y", "e",
     "en", "n", "no", "nro", "num", "numero", "sin", "nombre", "area", "zona", "espacio",
     "uso", "usos", "multiple", "multiples", "polifuncional", "deporte", "deportes", "basloncesto",
-    "s", "sn",
+    "s", "sn", "cemento", "hormigon",
 }
 _ROMANOS = re.compile(r"^(i{1,3}|iv|v|vi{0,3}|ix|x)$")
 
@@ -79,14 +79,33 @@ _ROMANOS = re.compile(r"^(i{1,3}|iv|v|vi{0,3}|ix|x)$")
 EXCLUIDAS_EXTRA = [
     "loza deportiva", "losa deportiva", "loza multideportiva", "losa multideportiva",
     "loza recreativa", "losa recreativa", "loza multiuso", "losa multiuso",
-    "institucion educativa", "i.e.", "i. e.", "iep ", "i.e.p", "colegio",
+    "i.e.", "i. e.", "iep ",
     "fitness", "wellness", "funcional", "baile", "danza", "yoga", "pilates", "karate",
     "taekwondo", "judo", "boxeo", "dojo", "ecuestre", "equitacion", "hipic", "golf",
     "skate", "bmx", "atletismo", "bike", "ciclismo", "piscina", "natacion",
-    "frontón", "fronton", "bochas", "petanca", "beisbol", "béisbol", "baseball", "softbol",
-    "cementerio", "iglesia", "parroquia", "cuartel", "comisaria", "comisaría",
-    "toros", "paintball", "ajedrez", "escalada", "velodromo", "velódromo", "motocross", "karting",
+    "fronton", "bochas", "petanca", "beisbol", "baseball", "softbol",
+    "toros", "paintball", "ajedrez", "escalada", "velodromo", "motocross", "karting",
 ]
+
+# Lugares que NO alquilan canchas al público (colegios, hospitales, iglesias,
+# locales de eventos, dependencias del Estado). Se comparan como PALABRA COMPLETA
+# y sin tildes, para no descartar un club por un trozo de su nombre ("cancha de
+# salón" = futsal, sí se queda).
+NO_DEPORTIVOS = re.compile(
+    r"\b(?:(?<!de )salon(?:es)?|high school|salder|recepcion(?:es)?|recept?ions?|receptiones|eventos?|ferias?|escuelas?|"
+    r"unidad educativa|instituci?on educativa|colegios?|jardin de infantes|hospital(?:es)?|clinica|"
+    r"(?:sub)?alcaldias?|capillas?|iglesias?|parroquias?|mercados?|bibliotecas?|cocheras?|propietarios|"
+    r"saco oliveros|ministerio|mincetur|mtc|suboficiales|militar(?:es)?|cuartel(?:es)?|comisarias?|"
+    r"cementerios?)\b")
+
+# Filas de OSM mal etiquetadas (el nombre no basta para descartarlas o ya se
+# reportaron): nunca se muestran, aunque alguien les cambie el nombre en OSM.
+IDS_EXCLUIDOS = {
+    "w437677690",  # "Salder de Receptiones": local de eventos en Lima
+}
+# Súbelo al cambiar las REGLAS de este módulo: la tabla que lee el APK se vuelve
+# a sembrar aunque el archivo sea el mismo.
+REGLAS = "2"
 
 
 def _sin_tildes(s: str) -> str:
@@ -116,7 +135,7 @@ def _excluido(nombre: str) -> bool:
     s = _sin_tildes(nombre)
     if any(p in n or p in s for p in descubrir.PALABRAS_EXCLUIDAS):
         return True
-    return any(p in n or p in s for p in EXCLUIDAS_EXTRA)
+    return bool(NO_DEPORTIVOS.search(s)) or any(p in s for p in EXCLUIDAS_EXTRA)
 
 
 def deporte_osm(sport: str, nombre: str) -> str | None:
@@ -154,7 +173,7 @@ def procesar(filas: list) -> list[dict]:
         except (TypeError, ValueError, IndexError):
             continue
         nombre = re.sub(r"\s+", " ", nombre).strip()[:80]
-        if not osm_id or not re.fullmatch(r"[nwr]\d+", osm_id) or not nombre_util(nombre):
+        if not re.fullmatch(r"[nwr]\d+", osm_id) or osm_id in IDS_EXCLUIDOS or not nombre_util(nombre):
             continue
         dep = deporte_osm(sport, nombre)
         if not dep:
@@ -190,10 +209,15 @@ _lock = threading.Lock()
 _datos: tuple[str, list[dict]] | None = None
 
 
+def _version(crudo: bytes) -> str:
+    """Cambia con el archivo Y con las reglas de filtrado."""
+    return hashlib.sha256(REGLAS.encode() + crudo).hexdigest()[:16]
+
+
 def version_archivo(ruta: str | None = None) -> str:
     try:
         with open(ruta or ARCHIVO, "rb") as fh:
-            return hashlib.sha256(fh.read()).hexdigest()[:16]
+            return _version(fh.read())
     except OSError:
         return ""
 
@@ -210,7 +234,7 @@ def cargar(ruta: str | None = None) -> tuple[str, list[dict]]:
             with open(ruta or ARCHIVO, "rb") as fh:
                 crudo = fh.read()
             filas = json.loads(gzip.decompress(crudo).decode("utf-8"))
-            res = (hashlib.sha256(crudo).hexdigest()[:16], procesar(filas))
+            res = (_version(crudo), procesar(filas))
         except (OSError, ValueError) as ex:
             if not isinstance(ex, FileNotFoundError):
                 print(f"[osm] no se pudo leer el archivo: {ex}", flush=True)

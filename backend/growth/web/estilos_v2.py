@@ -3,14 +3,13 @@
 Pedido del usuario: "se ve simple y feo". Mantiene la paleta azul del
 diseñador y no cambia ningún flujo; ataca lo que hacía ver pobre la web:
 
-1. portada con imagen (cancha de noche) y mensaje, el buscador encima;
-2. ilustración de cancha POR DEPORTE donde no hay foto (antes un emoji sobre
+1. ilustración de cancha POR DEPORTE donde no hay foto (antes un emoji sobre
    celeste): `comun.sinfoto(dep)` → `.sinfoto[data-dep]`;
-3. tarjetas con la foto a sangre y el precio como dato principal;
-4. páginas de cuenta (`body.pcg-cta`, y `.pcg-msj` en mensajes) y modo anfitrión: fondo suave, sin la
+2. tarjetas con la foto a sangre y el precio como dato principal;
+3. páginas de cuenta (`body.pcg-cta`, y `.pcg-msj` en mensajes) y modo anfitrión: fondo suave, sin la
    franja del buscador y con el pie compacto (los enlaces legales y el Libro
    siguen en `.pie-bajo`);
-5. ficha con galería alta y "Escribir al local" como acción secundaria: la
+4. ficha con galería alta y "Escribir al local" como acción secundaria: la
    principal es reservar.
 
 Las ilustraciones son propias (SVG en `static/brand/cancha_*.svg`).
@@ -27,20 +26,6 @@ CSS = _CANCHAS + r"""
 .sinfoto[data-dep],.lst .fotos .sinfoto[data-dep],#gridDesc .lst .sinfoto[data-dep],.viaje .vfoto .sinfoto[data-dep],.tn-sinfoto[data-dep]{font-size:0;background-size:cover;background-position:center;background-color:#2442C4}
 .lst.pend .foto .sinfoto[data-dep]{filter:none}
 #gridDesc .lst .foto:has(.sinfoto){aspect-ratio:16/10}
-/* ═════════ 2. portada ═════════ */
-.cl-banda.grande{background:#0B1A63 url(/static/brand/portada_noche.svg) center 30%/cover no-repeat;padding:64px 0 40px}
-.cl-banda.grande::before,.cl-banda.grande::after{display:none}
-
-
-
-.cl-banda.grande .busq{max-width:860px;box-shadow:0 18px 50px rgba(7,18,63,.38)}
-.cl-banda.grande .barra-filtros{max-width:860px}
-.cl-banda.grande .barra-filtros .chip{box-shadow:0 2px 10px rgba(7,18,63,.25)}
-.cl-banda.grande .filtros{background:#fff;color:var(--azul-osc)}.cl-banda.grande .filtros:hover{background:var(--azul-tinte)}
-.cl-banda.grande .filtros .n{background:var(--azul);color:#fff}
-@media(min-width:901px){.cl-banda.grande .barra-filtros{flex-wrap:nowrap}.cl-banda.grande .barra-filtros .qchips{flex-wrap:nowrap}.cl-banda.grande .barra-filtros .chip{white-space:nowrap}
-  .cl-banda.grande .barra-filtros .qchips .chip:nth-child(n+6){display:none}}
-.cl-fila-tabs .cab-tabs{padding-top:16px;padding-bottom:16px}
 /* ═════════ 3. tarjetas ═════════ */
 .tit h2{color:#1B2140;font-size:28px;letter-spacing:-.02em}
 .grupo-aca .tit h2,#descubiertas .tit h2{color:#1B2140}
@@ -56,33 +41,13 @@ CSS = _CANCHAS + r"""
 .lst .l3 .app:hover{background:var(--azul-tinte)}
 .lst .badge{top:14px;left:14px;font-size:12.5px}.lst .corazon{top:12px;right:12px;width:38px;height:38px}
 .btn-mapa{box-shadow:0 12px 30px rgba(7,18,63,.35)}
-/* La misma ilustración no se repite idéntica: se alterna el encuadre */
-.lst .foto .fotos:has(>.sinfoto[data-dep]){overflow:hidden}
-.lst:nth-child(4n+2) .sinfoto[data-dep]{transform:scaleX(-1) scale(1.12)}
-.lst:nth-child(4n+3) .sinfoto[data-dep]{transform:rotate(180deg) scale(1.3)}
-.lst:nth-child(4n+4) .sinfoto[data-dep]{transform:scaleY(-1) scale(1.5)}
 .lst .l2:has(.dist){white-space:normal}.lst .dist{white-space:nowrap}
 .lst .app svg,.lst .badge.aca svg{vertical-align:-3px}.lst .badge.aca{display:inline-flex;align-items:center;gap:5px}
-.ubic-mini{align-items:center;padding-top:20px}.ubic-mini>span:first-child{display:inline-flex;color:var(--azul)}
 /* Una sola academia: tarjeta horizontal a todo el ancho (antes dejaba dos tercios de la fila vacíos) */
 @media(min-width:901px){#gridAca:has(>.lst:only-child){grid-template-columns:minmax(0,1fr)}
   #gridAca>.lst:only-child{display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);padding:0;align-items:center}
   #gridAca>.lst:only-child .lb{padding:26px 34px}#gridAca>.lst:only-child .l1 b{font-size:24px}}
 .lst.aca .foto img{object-fit:contain;background:var(--azul-suave)}
-/* ═════════ secciones comerciales de la portada (`main .marca`: le gana al <style> de legal/home.html) ═════════ */
-main .marca .card,main .marca .prod,main .marca .lg-card{border-radius:18px}
-main .marca .prod{border:1px solid #E8ECF8;box-shadow:0 1px 2px rgba(20,33,90,.05);padding:26px 26px 24px;transition:box-shadow var(--dur),transform var(--dur)}
-main .marca .prod:hover{box-shadow:0 18px 40px rgba(20,33,90,.16);transform:translateY(-3px)}
-main .marca .prod .pic{width:52px;height:52px;border-radius:14px;background:var(--azul-tinte);display:flex;align-items:center;justify-content:center}
-main .marca .prod .pic svg{width:28px;height:28px}
-main .marca .prod[data-tipo=pro]{background:linear-gradient(150deg,#0B1A63,#3056ED);border:0}
-main .marca .prod .cta,main .marca .cta.chico{border-radius:999px;padding:11px 20px}
-main .marca .banda-azul{background:linear-gradient(135deg,#0B1A63,#2442C4 60%,#3056ED)}
-main .marca .banda-azul .card{border-radius:18px;padding:28px 30px;background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.22)}
-main .marca .oscura{background:#0B1440}
-main .marca section h2{letter-spacing:-.02em;font-size:clamp(26px,3.2vw,36px)}
-main .marca .tienes-cancha{background:linear-gradient(90deg,rgba(11,26,99,.94),rgba(11,26,99,.45)),url(/static/brand/portada_noche.svg) center/cover!important;border-radius:28px!important}
-main .marca .tienes-cancha .cta{background:#fff;color:var(--azul-osc)}main .marca .tienes-cancha .cta:hover{background:var(--azul-tinte)}
 /* ═════════ 4. ficha ═════════ */
 .galeria{border-radius:22px;grid-template-rows:215px 215px}
 .galeria.una{grid-template-rows:380px}
@@ -125,7 +90,7 @@ body:is(.pcg-cta,.pcg-msj) .pie-bajo a:hover,body.pcg-anf .pie-bajo a:hover{colo
 .ai-acc-g{grid-template-columns:repeat(2,minmax(0,1fr))}
 .ai-acc-g a{flex-direction:row;text-align:left;background:var(--azul-suave);border-radius:12px;padding:8px;font-weight:700;color:var(--anf-texto);min-height:44px}
 .ai-acc-g a span{width:36px;height:36px;flex:none}
-@media(max-width:900px){.cl-banda.grande{padding:36px 0 18px}.lst-grid{gap:18px}.lst .l1 b{font-size:16.5px}}
+@media(max-width:900px){.lst-grid{gap:18px}.lst .l1 b{font-size:16.5px}}
 @media(max-width:600px){.va-cab h1{font-size:26px}.va-kpi-v b{font-size:24px}
   .ai-acc-g a{font-size:12.5px;gap:6px}}
 """

@@ -110,7 +110,7 @@ from web.comun import (AMENIDAD_NOMBRE, CIUDAD_DEFECTO, DEPORTES, DIAS_ADELANTE,
                        NOMBRE_PAIS, PLAY_URL, _deporte, _deportes_de, _es_osm, _firma, _firma_ok, _foto_card, _fotos,
                        _fotos_crudas, _galeria, _maps, _moneda_de, _no_encontrada, _pago_web_disponible, _pais_de,
                        _pasarela_web, _secreto, _sin_google, _zona)  # noqa: E402,F401
-from web.explorador import (AMENIDAD_ICONO, CATEGORIAS, LEAFLET, _CORAZON, _JS_EXPLORAR, _LUPA, _RECOMENDADAS, _RED_SVG,
+from web.explorador import (CATEGORIAS, LEAFLET, _CORAZON, _JS_EXPLORAR, _LUPA, _RECOMENDADAS, _RED_SVG,
                             _agrupar_locales, _amenidades_de, _barra_filtros, _botones_redes, _explorar, _hm_min,
                             _landing_lista, _modal_filtros, _n_locales, _nav_explorar, _tarjeta, _tarjeta_academia,
                             _url_red, _zonas_sugeridas, descubrir_web, pagina_canchas, pagina_inicio, pagina_zona,

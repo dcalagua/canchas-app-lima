@@ -499,7 +499,7 @@ def test_raiz_es_el_explorador_tipo_airbnb(db):
     r = client.get(f"/?deporte=futbol&fecha={f}").text
     assert "class='cat sel' href='/canchas?deporte=futbol'" in r and f"/reservar/c_gye?fecha={f}" in r
     r = client.get("/?deporte=tenis").text
-    assert "Cancha Central" not in r and "Todavía no hay canchas de este deporte" in r
+    assert "Cancha Central" not in r and r.count("Todavía no hay canchas de") == 1 and "Ver todas las canchas" in r
     ficha = client.get(f"/reservar/c_lima?fecha={f}").text
     assert f'"fecha": "{f}"' in ficha
     assert '"fecha": ""' in client.get("/reservar/c_lima?fecha=2020-01-01").text
@@ -519,7 +519,7 @@ def test_buscador_por_fecha_y_hora_como_airbnb(db, monkeypatch):
     assert "data-ap='" in home and "data-paso='" in home and "data-hora='19:00'" in home
     # Modal de filtros tipo Airbnb (amenidades reales de las canchas, tipo, precio) + chips rápidos.
     for t in ("id='modalFiltros'", "id='btnFiltros'", "Recomendado para ti", "Rango de precios", "id='rMin'", "id='mostrarFiltros'",
-              "class='tile' data-am='estacionamiento'", "class='chip qam' data-am='estacionamiento'", "data-am='estacionamiento vestuarios'",
+              "class='tile' data-am='estacionamiento'", "data-am='estacionamiento vestuarios'",
               "data-mon='S/'", "Limpiar filtros"):
         assert t in home, t
     assert '"hora": ""' in client.get("/?hora=25:99").text
@@ -1027,7 +1027,7 @@ def test_editar_cancha_desde_la_web_como_el_app(db, monkeypatch):
     assert "Guardamos los cambios de <b>Cancha 1 · Grass</b>" in can and "06:00–00:00 · turnos de 90 min" in can
     ficha = cli.get("/reservar/c_lima").text
     assert "Cancha 1 · Grass" in ficha and "Árbitro" in ficha and "Parrilla" in ficha
-    assert "🅿️ Estacionamiento" in cli.get("/").text  # el chip del explorador reconoce la clave del app
+    assert "class='tile' data-am='parking'" in cli.get("/").text  # el chip del explorador reconoce la clave del app
 
 
 def test_calendario_web_reserva_manual_bloqueo_y_marcar_pagado(db, monkeypatch):
@@ -1480,7 +1480,7 @@ def test_academias_en_el_explorador_por_deporte_y_cercania(db, monkeypatch):
     assert "red-instagram" not in t1 and "Web</span>" not in t1 and "otra" not in t1
     assert "href='/academia/ac_f1' data-id='ac:ac_f1'" in home and "Ver academia" in f1 and "red-" not in f1
     assert "data-wa='https://wa.me/51999888777" in home and "data-wa='https://wa.me/51988877766" in home and "<a class='app' href='https://wa.me" not in home and "1 programa · " in home and "Consulta precios" in home
-    assert "data-lat='-12.09'" in home and "class='ir' data-lat='-12.09'" in home
+    assert "data-lat='-12.09'" in home and "class='app ir' data-lat='-12.09'" in home
     # JS: las academias se ordenan por cercanía con las canchas, no entran en filtros de hora/precio y tienen pin propio.
     assert "'.grupo-pais, .grupo-aca'" in home and "c.classList.contains('aca')) return true" in home and "esAca ? 'Ver academia'" in home
     tenis = cli.get("/?deporte=tenis").text
@@ -2362,9 +2362,9 @@ def test_explorador_con_ubicacion_solo_muestra_lo_cercano(db):
     canchas de Perú. Buscar por nombre/zona no aplica el radio."""
     home = client.get("/").text
     assert "var RADIOS = [5, 10, 20, 30], radio = 10;" in home
-    assert "if(yo && !filtro.q && c.dataset.d && parseFloat(c.dataset.d) > radio) return false;" in home
+    assert "if(conRadio() && c.dataset.d && parseFloat(c.dataset.d) > radio) return false;" in home
     assert "id=\"selRadio\"" in home and "pcg_radio" in home
-    assert "No hay canchas a ' + radio + ' km de ti." in home
+    assert "Aún no hay canchas con reserva instantánea a ') + radio + ' km de ti.'" in home
 
 
 def test_academias_ocultas_en_bolivia_y_ecuador(db, monkeypatch):

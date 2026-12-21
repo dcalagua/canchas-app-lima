@@ -565,9 +565,6 @@ footer.pie{margin-top:56px;background:var(--blanco);border-top:1px solid var(--t
 .filtros{flex:none;display:inline-flex;align-items:center;gap:8px;border:1px solid var(--trazo);border-radius:14px;padding:10px 14px;font-weight:700;font-size:13.5px;background:var(--blanco);cursor:pointer;color:var(--noche);font-family:inherit}
 .filtros:hover{border-color:var(--noche)}.filtros.on{border-color:var(--noche);box-shadow:inset 0 0 0 1px var(--noche)}
 .barra-filtros{display:flex;align-items:center;gap:10px;padding:12px 0 4px;min-width:0}
-.barra-filtros .qchips:before{content:"";width:1px;height:28px;background:var(--trazo);flex:none;margin-right:2px}
-.barra-filtros .qchips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;min-width:0;padding:4px 0}
-.barra-filtros .qchips::-webkit-scrollbar{display:none}
 .barra-filtros .chip{font-size:13.5px;padding:10px 14px;border-radius:14px}
 .filtros .n{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;border-radius:999px;background:var(--noche);color:#fff;font-size:12px;margin-left:6px;padding:0 5px}
 body.sin-scroll{overflow:hidden}
@@ -1505,7 +1502,9 @@ JS_NAV = (r"""
       var mas = t.scrollWidth > t.clientWidth + 2;
       t.classList.toggle('mas-izq', mas && t.scrollLeft > 4);
       t.classList.toggle('mas-der', mas && t.scrollLeft + t.clientWidth < t.scrollWidth - 4);
-      if(!t.dataset.bordes){ t.dataset.bordes = '1'; t.addEventListener('scroll', bordesTabs, {passive: true}); }
+      if(!t.dataset.bordes){ t.dataset.bordes = '1'; t.addEventListener('scroll', bordesTabs, {passive: true});
+        var act = t.querySelector('.sel,.on,[aria-current=page]');   // la pestaña activa siempre a la vista (celular)
+        if(act && mas) t.scrollLeft = act.offsetLeft - t.offsetLeft - (t.clientWidth - act.offsetWidth) / 2; }
     });
   }
   document.addEventListener('DOMContentLoaded', bordesTabs); window.addEventListener('resize', bordesTabs);
