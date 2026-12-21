@@ -11,7 +11,7 @@ backends **FastAPI/Python**. Producto de **EBIM** (marca endosante; en la app de
 jugador es 100% Pichangol, EBIM solo aparece discreto como respaldo).
 
 - Director / contacto: Dennis Calagua (dcalagua@ebim.pe).
-- Repo GitHub: `dcalagua/canchas-app-lima`. Paquete Flutter: `canchas_lima`.
+- Repo GitHub ÚNICO y oficial: `dcalagua/canchas-app-lima` (`origin = https://github.com/dcalagua/canchas-app-lima.git`). Paquete Flutter: `canchas_lima`. **PROHIBIDO** trabajar, configurar remotos, pushear o abrir PRs contra el fork obsoleto `edumorenoebim/canchas-app-lima`. Antes de cualquier `git push` o `gh pr`, verificar siempre `git remote -v` apunta exclusivamente a `dcalagua/canchas-app-lima`.
 
 ## Reglas de trabajo
 
