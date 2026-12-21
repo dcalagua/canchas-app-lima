@@ -129,9 +129,10 @@ def pagina_entrar(request: Request, volver: str = "/") -> HTMLResponse:
     # Rediseño v3: pantalla dividida (ilustración sobre azul suave | formulario) con el logo azul oficial.
     logo = f"<div class='ent-logo'>{ui.wordmark(26, '/', color='azul')}</div>"
     cuerpo = ("<div class='ent'><div class='ent-lado' aria-hidden='true'>"
-              "<img src='/static/brand/cl_ilustracion_login.png' alt='' width='300' height='353' loading='lazy'>"
+              "<img src='/static/brand/cl_ilustracion_login.png' alt='' width='300' height='353'>"
               "<b>Reserva, juega, repite.</b><span>Tus reservas, tus pagos y tu comprobante en una sola cuenta.</span></div>"
               "<div class='ent-form'>"
+              "<a class='ent-volver' href='/canchas'>‹ Explorar canchas</a>"
               f"{logo}"
               f"<h1>{e(titulo)}</h1>"
               f"<p class='sub'>{e(sub)}</p>"
@@ -139,20 +140,22 @@ def pagina_entrar(request: Request, volver: str = "/") -> HTMLResponse:
               "<div class='estado bad' id='sesionErr'></div>"
               "<p class='sub' style='font-size:12.5px'>Al continuar aceptas los <a href='/legal/terminos'>términos</a> y la "
               "<a href='/legal/privacidad'>política de privacidad</a>.</p>"
-              + (("<div id='revision' class='ent-rev'>"
-                  "<b style='font-size:14px'>Acceso de revisión</b>"
+              + (("<details id='revision' class='ent-rev'><summary>Acceso de revisión</summary>"
                   f"<div class='sub' style='font-size:12.5px;margin:2px 0 10px'>Para revisores (Culqi, INDECOPI): usa el usuario y la contraseña que te entregó {MARCA}.</div>"
                   "<label for='revUsr' style='font-size:12.5px;font-weight:700'>Usuario</label>"
                   "<input id='revUsr' autocomplete='username' maxlength='120' style='width:100%;margin:4px 0 10px'>"
                   "<label for='revPwd' style='font-size:12.5px;font-weight:700'>Contraseña</label>"
                   "<input id='revPwd' type='password' autocomplete='current-password' maxlength='120' style='width:100%;margin:4px 0 12px'>"
                   "<button type='button' class='btn' style='width:100%' onclick='entrarRevision()'>Entrar como revisor</button>"
-                  "<div class='estado bad' id='revErr'></div></div>") if sesion.revision_activa() else "")
+                  "<div class='estado bad' id='revErr'></div></details>") if sesion.revision_activa() else "")
               + "</div></div>"
-              f"<script>window.alIniciarSesion=function(){{location.href={ui.json_js(v)};}};{sesion.JS_SESION}"
-              "window.entrarRevision=function(){var u=document.getElementById('revUsr').value.trim(),c=document.getElementById('revPwd').value,er=document.getElementById('revErr');er.textContent='';"
+              f"<script>window.alIniciarSesion=function(){{if(window.pcgCargando)pcgCargando('Entrando…');location.href={ui.json_js(v)};}};{sesion.JS_SESION}"
+              "window.entrarRevision=function(){var u=document.getElementById('revUsr').value.trim(),c=document.getElementById('revPwd').value,er=document.getElementById('revErr');er.textContent='';er.style.display='none';"
               "fetch('/web/sesion/prueba',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({usuario:u,clave:c})}).then(function(r){return r.json();})"
               ".then(function(j){if(j&&j.ok){window.alIniciarSesion(j);}else{er.textContent=j&&j.error==='demasiados_intentos'?'Demasiados intentos. Espera 5 minutos.':'Usuario o contraseña incorrectos.';er.style.display='block';}})"
               ".catch(function(){er.textContent='Sin conexión. Inténtalo de nuevo.';er.style.display='block';});};"
-              "var rp=document.getElementById('revPwd');if(rp)rp.addEventListener('keydown',function(e){if(e.key==='Enter')entrarRevision();});</script>")
-    return ui.shell("Iniciar sesión", cuerpo, extra_head=sesion.GIS_SCRIPT, sesion=None)
+              "var rp=document.getElementById('revPwd');if(rp)rp.addEventListener('keydown',function(e){if(e.key==='Enter')entrarRevision();});"
+              # El enlace "Acceso de revisión" de las fichas llega con #revision: se abre solo.
+              "function abrirRev(){var d=document.getElementById('revision');if(d&&location.hash==='#revision'){d.open=true;d.scrollIntoView({block:'center'});}}"
+              "abrirRev();window.addEventListener('hashchange',abrirRev);</script>")
+    return ui.shell("Iniciar sesión", cuerpo, extra_head=sesion.GIS_SCRIPT, sesion=None, canonical="/entrar")

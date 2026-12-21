@@ -52,6 +52,8 @@ CSS = r"""
 .usr-pill .av{width:32px;height:32px;border-radius:50%;overflow:hidden;background:var(--azul);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;flex:none}
 .usr-pill .av img{width:100%;height:100%;object-fit:cover;display:block}
 .usr-pill .av .ini{display:inline-flex;align-items:center;justify-content:center;width:100%;height:100%}
+.menu-panel .yo .ini,.quien .ini,.avatar.ini{background:var(--azul);color:#fff}
+.quien .ini{display:inline-flex;align-items:center;justify-content:center;font-size:16px;font-weight:700}
 .usr-pill .av svg{width:18px!important;height:18px!important}
 .entrar-pill{background:var(--azul);border:0;min-height:40px;font-size:13.5px;padding:0 18px}
 .entrar-pill:hover{background:var(--azul-osc)}
@@ -122,7 +124,7 @@ footer.pie::before{display:none}
 .pie-cols a.libro svg path:first-child{fill:none}
 .pie-bajo{border-top:1px solid var(--borde-fuerte);color:var(--tenue);font-size:13px;padding:18px 0 22px}
 .pie-bajo a{color:var(--tenue)}.pie-bajo a:hover{color:var(--azul)}
-.pie-bajo a.libro-b{color:#B3261E;font-weight:700;gap:5px;margin-right:0}
+.pie-bajo a.libro-b{display:inline-flex;align-items:center;vertical-align:bottom;color:#B3261E;font-weight:700;gap:5px;margin-right:0}
 /* ═════════ 6. explorador: título, tarjetas sin caja y mapa dividido ═════════ */
 .expl-cab{padding:24px 0 0}
 .expl-cab h1{font-size:26px;letter-spacing:-.02em;line-height:1.2}
@@ -198,7 +200,10 @@ footer.pie::before{display:none}
   .cl-fila-in .filtros .tx{display:none}
   .cl-fila-in .filtros .n{position:absolute;margin:-26px 0 0 26px}
 }
-@media(max-width:560px){.pie-cols{grid-template-columns:1fr}.cab-ic{display:none}.usr-pill{padding-left:10px;gap:8px}}
+@media(max-width:560px){.pie-cols{grid-template-columns:1fr}
+  /* en el celular queda la campana con su contador (Mensajes está en el menú de la cuenta) */
+  .cab-ic:not([href='/notificaciones']){display:none}
+  .cl-barra .cab-der{gap:4px}.usr-pill{padding:5px 5px 5px 9px;gap:6px}}
 @media(max-width:899px){body.pcg-chat .tabbar,body.pcg-chat .tabbar-esp{display:none}}
 /* ═════════ 7. ficha del local ═════════ */
 .fx{padding-top:26px}
@@ -210,6 +215,8 @@ footer.pie::before{display:none}
 .galeria.bento{grid-template-columns:2fr 1fr 1fr}
 .galeria.par{grid-template-columns:1fr 1fr;grid-template-rows:350px}.galeria.par>*{grid-row:auto!important}
 .galeria.una{grid-template-columns:1fr;grid-template-rows:350px}
+/* sin fotos: la ilustración ocupa menos y los horarios quedan más arriba */
+.galeria.una:has(>.sinfoto){grid-template-rows:240px}
 .galeria img{transition:filter var(--dur)}.galeria img:hover{filter:brightness(.92)}
 .fx-dos{grid-template-columns:minmax(0,1.55fr) minmax(330px,385px);gap:56px;margin-top:8px;align-items:start}
 .fx-col{min-width:0}.fx-solo{max-width:760px}
@@ -259,6 +266,16 @@ footer.pie::before{display:none}
 .fx-dos .resumen h3{font-size:15px;margin:0 0 2px}
 .fx-dos .resumen .btn.lg{background:var(--azul);border-radius:12px;padding:15px 20px}
 .fx-dos .resumen .btn.lg:hover{background:var(--azul-osc);filter:none}
+.medio-guia{display:flex;gap:8px;align-items:flex-start;margin:0 0 10px;padding:10px 12px;border-radius:12px;background:var(--azul-suave);color:var(--azul-osc);font-size:13px;font-weight:600;line-height:1.4}
+.medio-guia[hidden]{display:none}.medio-guia svg{flex:none;margin-top:1px}
+.en-espera .medio-pago{opacity:.5}.en-espera .medio-pago .chip{cursor:not-allowed}
+.mp-mini[hidden]{display:none}
+.fx-dos .resumen .panel>h2{font-size:19px;margin:0 0 6px}
+.fx-dos .resumen .acciones .btn{flex:1 1 100%}
+.mapa-ficha .pie-mapa>span{display:inline-flex;align-items:center;gap:5px}button.chip{font-family:inherit}
+.mapa-ficha.open .mapa{background:var(--gris)}.mapa-err{padding:20px;margin:0}
+.osm-atrib{font-size:12px;color:var(--tenue);margin:10px 0 0}
+#reservar{scroll-margin-top:84px}
 .fx-reclamo{border:1px solid var(--azul-tinte);background:var(--azul-suave);box-shadow:none}
 .fid-box{border:1px solid var(--azul-tinte);background:var(--azul-suave)}
 .bol-card{border-color:var(--borde-fuerte);box-shadow:none}.bol-card.sel{border-color:var(--azul);box-shadow:0 0 0 1px var(--azul) inset}
@@ -272,7 +289,7 @@ footer.pie::before{display:none}
   .fx-sec>h2,.fx-col .politica summary{font-size:19px}
 }
 @media(max-width:640px){.fx-amen{grid-template-columns:minmax(0,1fr)}
-  .galeria:not(.una)>*{height:250px;border-radius:14px}.galeria.una{grid-template-rows:250px}}
+  .galeria:not(.una)>*{height:250px;border-radius:14px}.galeria:not(.una)>.gal-todas{height:auto;border-radius:10px}.galeria.una{grid-template-rows:250px}.galeria.una:has(>.sinfoto){grid-template-rows:180px}}
 .fx-dos .resumen{margin-top:24px}
 /* ═════════ 8. comprobante y pago dividido ═════════ */
 .cp>.panel,.dv-wrap .panel{border:1px solid var(--trazo);border-radius:18px;box-shadow:var(--sombra-sm)}
@@ -297,7 +314,10 @@ footer.pie::before{display:none}
 .prog:has(.tarifa-fila.sel){border-color:var(--azul);box-shadow:inset 0 0 0 1px var(--azul)}
 .prog-h b{font-size:17px;font-weight:800}
 .tarifa-fila{border-top:1px solid var(--trazo);padding:12px 0}
-.tarifa-fila.sel{background:var(--azul-suave);border-radius:12px;border-top-color:transparent}
+.tarifa-fila.sel{background:var(--azul-suave);border-radius:12px;border-top-color:transparent;margin:0 -12px;padding:12px}
+.galeria.con-logo .principal{object-fit:contain;background:var(--gris);padding:20px}
+#dtoFamBox{margin-top:8px;color:var(--azul)}
+.ac-nota{margin-top:12px;padding:12px 14px;border-radius:14px;background:var(--azul-suave);color:var(--noche);font-size:13px;line-height:1.45}
 .tarifa-fila .tp b{font-size:16px;font-weight:800}
 .tarifa-fila .btn.chico{background:#fff;color:var(--azul);border:1px solid var(--azul);border-radius:999px}
 .tarifa-fila .btn.chico:hover{background:var(--azul-suave);filter:none}

@@ -192,13 +192,7 @@ def accesos(ses: dict | None, ruta: str = "") -> list[tuple[str, str, str, bool]
 
 
 def _logo(ui) -> str:
-    """Logo APILADO azul ("CANCHA / LIBRE" + isotipo); con otra marca o logo
-    propio de la torre, el de siempre."""
-    if ui._logo_propio_cl():
-        from config import MARCA
-        return (f"<a class='wm-cl anf-logo' href='/anfitrion' aria-label='{e(MARCA)} · inicio del modo anfitrión'>"
-                "<img class='wm-ico' src='/static/brand/cl_icono_azul.png' alt='' width='34' height='36'>"
-                f"<img class='anf-logo-txt' src='/static/brand/cl_apilado_azul.png' alt='{e(MARCA)}' width='84' height='36'></a>")
+    """El mismo wordmark azul de la barra pública; lleva al inicio del anfitrión."""
     return ui.wordmark(24, '/anfitrion', color='azul')
 
 
@@ -251,7 +245,6 @@ body.pcg-anf{--anf-top:112px}
 .anf-barra{position:sticky;top:0;z-index:30;background:#fff;border-top:3px solid #3056ED;border-bottom:1px solid #E5E9F5}
 .anf-barra-in{display:flex;align-items:center;gap:16px;min-height:68px;position:relative}
 .anf-barra .cab-logo{flex:none;display:flex;align-items:center}
-.anf-logo{gap:8px}.anf-logo .wm-ico{height:36px;width:auto}.anf-logo-txt{height:34px;width:auto;display:block}
 .anf-nav{flex:1;display:flex;justify-content:center;align-items:center;gap:4px;min-width:0}
 .anf-nav-vacia{flex:1}
 .anf-tab{display:inline-flex;align-items:center;gap:6px;flex:none;padding:0 15px;min-height:40px;border-radius:999px;font-size:14.5px;font-weight:600;color:#5A6278;text-decoration:none;white-space:nowrap;cursor:pointer;user-select:none;list-style:none}
@@ -306,7 +299,6 @@ body.pcg-anf .anf-hola{color:var(--anf-texto);letter-spacing:-.01em}
   .anf-barra .cab-logo{min-height:44px}
   .anf-cab .cab-der{gap:6px}.anf-cab .cab-ic{display:none}
   .anf-modo{padding:0 13px;font-size:13.5px}
-  .anf-logo .wm-ico{height:32px}.anf-logo-txt{height:30px}
   .anf-nav{order:3;flex:1 0 100%;justify-content:flex-start;overflow-x:auto;scrollbar-width:none;padding:6px 0 8px;gap:2px;-webkit-overflow-scrolling:touch}
   .anf-nav::-webkit-scrollbar{display:none}
   .anf-tab{min-height:44px;padding:0 13px;font-size:15px}
@@ -314,6 +306,7 @@ body.pcg-anf .anf-hola{color:var(--anf-texto);letter-spacing:-.01em}
   .anf-mod-grid{grid-template-columns:minmax(0,1fr)}
   .anf-dd-it .tx small{white-space:normal}
 }
+@media(max-width:430px){.anf-barra .wm-cl{gap:6px}.anf-barra .wm-cl .wm-ico{height:26px}.anf-barra .wm-cl .wm-txt{height:11px}.anf-modo{padding:0 11px}}
 @media(max-width:360px){.anf-modo .l{display:none}.anf-modo .c{display:inline}}
 /* v3.5: "Publicar cancha" → "Publicar" en pantallas chicas y aviso de que hay más pestañas a los lados */
 .anf-tab .c{display:none}

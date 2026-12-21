@@ -80,6 +80,11 @@ body.pcg-cta .vacio .btn{width:auto;display:inline-flex}
 .ent-form h1{font-size:24px;margin:0 0 8px;color:#1B2140;letter-spacing:-.2px}
 .ent-form .sub{color:#5A6278}
 .ent-google{display:flex;justify-content:center;margin:22px 0 12px;flex-wrap:wrap;gap:8px}
+.ent-volver{display:flex;align-items:center;min-height:44px;margin:-22px 0 6px;font-size:14px;font-weight:700;color:#3056ED;text-decoration:none}
+.ent-volver:hover{text-decoration:underline}
+.ent-rev summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-size:14px;font-weight:700;color:#5A6278}
+.ent-rev summary::after{content:'+';margin-left:auto;font-size:20px;font-weight:500}.ent-rev[open] summary::after{content:'−'}
+.ent-rev summary::-webkit-details-marker{display:none}
 .ent-rev{margin-top:20px;padding-top:18px;border-top:1px solid #E5E9F5;text-align:left}
 @media(max-width:820px){.ent{grid-template-columns:minmax(0,1fr);margin:20px auto 40px;border-radius:18px}.ent-lado{display:none}.ent-form{padding:28px 20px 24px}}
 

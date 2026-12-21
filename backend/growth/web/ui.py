@@ -727,7 +727,7 @@ label.extra:has(input:checked) select.cant{display:block}
 .login-box{background:var(--tinte);border-radius:var(--r);padding:16px 18px;margin-top:8px}
 .login-box b{font-size:15px}
 .quien{display:flex;align-items:center;gap:12px;margin:10px 0 4px;padding:12px 14px;border:1px solid var(--trazo);border-radius:var(--r);background:var(--blanco)}
-.quien img{width:40px;height:40px;border-radius:50%;object-fit:cover}
+.quien img,.quien .ini{width:40px;height:40px;border-radius:50%;object-fit:cover;flex:none}
 .quien .m{font-size:13px;color:var(--tenue);font-weight:600}
 .quien>div{flex:1;min-width:0}.quien .btn{padding:8px 12px;font-size:13px}
 .marca{margin-top:56px;border-top:0}
@@ -1187,11 +1187,19 @@ _USER_SVG = ("<svg viewBox='0 0 24 24' fill='currentColor' style='width:22px;hei
              "<path d='M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10zm0 2c-4.4 0-8 2.2-8 5v1h16v-1c0-2.8-3.6-5-8-5z'/></svg>")
 
 
-def _avatar(ses: dict | None) -> str:
+def inicial(ses: dict | None) -> str:
+    return ((ses or {}).get("nombre") or (ses or {}).get("email") or "?")[:1].upper()
+
+
+def _avatar(ses: dict | None, clase: str = "") -> str:
+    """Foto de Google (sin referer: `lh3.googleusercontent.com` responde 403 a
+    algunos orígenes) o la inicial. `data-ini` = con qué la cambia `fotoRota()`
+    de JS_NAV si la foto no carga. En JS: `pcgAvatar(u)`."""
     if ses and ses.get("foto"):
-        return f"<img src='{e(ses.get('foto'))}' alt=''>"
+        cls = f" class='{clase}'" if clase else ""
+        return f"<img{cls} src='{e(ses.get('foto'))}' alt='' referrerpolicy='no-referrer' data-ini='{e(inicial(ses))}'>"
     if ses:
-        return f"<span class='ini'>{e((ses.get('nombre') or ses.get('email') or '?')[:1].upper())}</span>"
+        return f"<span class='{(clase + ' ini').strip()}'>{e(inicial(ses))}</span>"
     return _USER_SVG
 
 
@@ -1201,9 +1209,7 @@ def chip_sesion(ses: dict | None, volver: str = "/") -> str:
     llevan la cabecera Airbnb (p. ej. /entrar)."""
     from web import sesion as _s
     if ses:
-        foto = (f"<img class='avatar' src='{e(ses.get('foto'))}' alt=''>" if ses.get("foto")
-                else f"<span class='avatar ini'>{e((ses.get('nombre') or ses.get('email') or '?')[:1].upper())}</span>")
-        return (f"<a class='yo' href='/perfil' title='{e(ses.get('email'))}'>{foto}"
+        return (f"<a class='yo' href='/perfil' title='{e(ses.get('email'))}'>{_avatar(ses, 'avatar')}"
                 f"<span class='nom'>{e((ses.get('nombre') or ses.get('email') or '').split(' ')[0])}</span></a>")
     if not _s.activo():
         return ""
@@ -1482,13 +1488,23 @@ JS_NAV = (r"""
   });
   // FOTOS QUE NUNCA SE VEN ROTAS (W2.2): una URL de Google caducada (o cualquier imagen que falle)
   // se reemplaza por un fondo neutro con el ícono del deporte, en vez del ícono de imagen rota.
-  var FOTO_RESPALDO = "data:image/svg+xml;charset=utf-8," + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 300'><rect width='400' height='300' fill='#E3E8FF'/><rect x='110' y='85' width='180' height='130' rx='10' fill='none' stroke='#B9D9CC' stroke-width='6'/><line x1='200' y1='85' x2='200' y2='215' stroke='#B9D9CC' stroke-width='6'/><circle cx='200' cy='150' r='26' fill='none' stroke='#B9D9CC' stroke-width='6'/></svg>");
+  var FOTO_RESPALDO = "data:image/svg+xml;charset=utf-8," + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 300'><rect width='400' height='300' fill='#E3E8FF'/><rect x='110' y='85' width='180' height='130' rx='10' fill='none' stroke='#9DB0F5' stroke-width='6'/><line x1='200' y1='85' x2='200' y2='215' stroke='#9DB0F5' stroke-width='6'/><circle cx='200' cy='150' r='26' fill='none' stroke='#9DB0F5' stroke-width='6'/></svg>");
   function fotoRota(img){
     if(!img || img.tagName !== 'IMG' || img.dataset.fallo || img.src.indexOf('data:') === 0) return;
     if(img.closest && img.closest('.vch, .pcg-dlg, #pcgDlg')) return;   // vistas previas propias
+    if(img.dataset.ini !== undefined){   // foto de una persona: su inicial, nunca una cancha
+      var i = document.createElement('span'); i.className = (img.className + ' ini').trim(); i.textContent = img.dataset.ini || '?';
+      img.replaceWith(i); return;
+    }
     img.dataset.fallo = '1'; img.removeAttribute('srcset'); img.src = FOTO_RESPALDO; img.classList.add('foto-respaldo');
     if(!img.getAttribute('alt')) img.setAttribute('alt', '');
   }
+  // Avatar de la sesión {nombre, email, foto} (espejo de `ui._avatar`).
+  window.pcgAvatar = function(u){
+    var h = function(s){ return String(s).replace(/[&<>"']/g, function(c){ return '&#' + c.charCodeAt(0) + ';'; }); };
+    var ini = h(((u && (u.nombre || u.email)) || '?').charAt(0).toUpperCase());
+    return u && u.foto ? '<img src="' + h(u.foto) + '" alt="" referrerpolicy="no-referrer" data-ini="' + ini + '">' : '<span class="ini">' + ini + '</span>';
+  };
   document.addEventListener('error', function(ev){ fotoRota(ev.target); }, true);
   document.addEventListener('DOMContentLoaded', function(){
     Array.prototype.forEach.call(document.images, function(i){ if(i.complete && i.naturalWidth === 0 && i.getAttribute('src')) fotoRota(i); });
