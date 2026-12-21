@@ -20,7 +20,7 @@ from fastapi.responses import HTMLResponse, JSONResponse
 
 from config import MARCA
 from db.store import stores
-from web import datos, sesion, ui
+from web import datos, iconos, sesion, ui
 from web.jugador_billetera import _email, _gate
 from web.ui import e
 
@@ -121,7 +121,7 @@ def pagina_favoritos(request: Request) -> HTMLResponse:
         lista = (f"<div class='lst-grid' id='favGrid'>{tarjetas}</div>"
                  "<script>document.querySelectorAll('#favGrid .corazon').forEach(function(b){ b.classList.add('on'); });</script>")
     else:
-        lista = ("<div class='vacio' style='margin-top:24px'><div style='font-size:46px'>♡</div><h3>Aún no guardas canchas</h3>"
+        lista = ("<div class='vacio' style='margin-top:24px'><div class='jg-burb' aria-hidden='true'>" + iconos.svg("corazon", 30) + "</div><h3>Aún no guardas canchas</h3>"
                  "<p class='sub'>Toca el ♡ de cualquier local en el explorador y lo encuentras aquí, en cualquier equipo.</p>"
                  "<div class='acciones' style='justify-content:center'><a class='btn' href='/'>Explorar canchas</a></div></div>")
     cuerpo = ("<div style='padding-top:18px'><h1 class='anf-hola' style='margin-top:6px'>Mis favoritos</h1>"

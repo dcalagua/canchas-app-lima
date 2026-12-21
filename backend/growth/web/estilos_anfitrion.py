@@ -24,12 +24,12 @@ Reglas:
 
 from __future__ import annotations
 
-# Mapa de calor (Ocupación): un solo tono, claro → oscuro. Nivel 0 = sin
+# Mapa de calor (Ocupación): un solo tono AZUL, claro → marca (rediseño v3). Nivel 0 = sin
 # reservas (gris del sistema). `anfitrion_negocio` usa la misma escala.
-RAMPA = ["#E6F4EA", "#BFE3CB", "#8DCBA3", "#52AC77", "#1E8F4E", "#0B6E3A"]
+RAMPA = ["#F6F8FC", "#DDE6FF", "#B7C7FF", "#8DA5FA", "#5E7DF4", "#3056ED"]
 
 # Color de la insignia de segmento en Clientes (los que tienen token lo usan).
-SEG_FONDO = {"vip": "#B8860B", "recurrente": "var(--esmeralda)", "nuevo": "#2F6FDE",
+SEG_FONDO = {"vip": "#B25E09", "recurrente": "var(--esmeralda)", "nuevo": "#3056ED",
              "riesgo": "var(--bad-fg)", "moroso": "var(--warn-fg)"}
 
 # ── Calendario semanal (antes `anfitrion._CSS_CAL`, en línea en cada página) ──
@@ -58,7 +58,7 @@ _MENU = (
     "justify-content:center;font-weight:800}.anf-item:focus-visible{outline:3px solid var(--esmeralda);outline-offset:2px}"
     ".cc-actual{display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:var(--gris);border-radius:14px;padding:12px 14px}"
     ".cc-actual .ico{font-size:22px}.cc-actual>div{flex:1;min-width:200px}.cc-actual small{display:block;color:var(--tenue);font-weight:600;margin-top:2px}"
-    ".cc-actual.sin{background:#FFF3D6}#ccForm label{margin-top:12px}"
+    ".cc-actual.sin{background:#FFF4E5}#ccForm label{margin-top:12px}"
 )
 
 # ── Clases que reemplazan los `style=` repetidos de anfitrion.py ──
@@ -159,7 +159,7 @@ _NG = r"""
 .ng-bono-a{display:flex;gap:6px;flex-wrap:wrap;width:100%}
 .ng-ico{font-size:20px}
 .ng-sw{position:relative;display:inline-block;width:46px;height:28px;flex:none;cursor:pointer}.ng-sw input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
-.ng-sw i{position:absolute;inset:0;background:#CFD8D3;border-radius:999px;transition:.2s}.ng-sw i:after{content:'';position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2);transition:.2s}
+.ng-sw i{position:absolute;inset:0;background:#CFD7EC;border-radius:999px;transition:.2s}.ng-sw i:after{content:'';position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2);transition:.2s}
 .ng-sw input:checked+i{background:var(--esmeralda)}.ng-sw input:checked+i:after{left:21px}.ng-sw input:disabled+i{opacity:.45}
 .ng-sw input:focus-visible+i{outline:2px solid var(--noche);outline-offset:2px}
 .ng-dispo{padding:6px 12px}.ng-dispo .ng-fila{border:0;border-bottom:1px solid var(--trazo);border-radius:0;box-shadow:none}.ng-dispo .ng-fila:last-child{border-bottom:0}
@@ -175,8 +175,8 @@ _NG = r"""
 .hm-d{text-align:center;font-size:12px;font-weight:800;color:var(--tenue)}.hm-h{font-size:12px;color:var(--tenue);display:flex;align-items:center}
 .hm-c{height:20px;border-radius:4px;outline:none}.hm-c:hover,.hm-c:focus{box-shadow:0 0 0 2px var(--noche)}
 .hm-ley{display:flex;align-items:center;gap:3px;justify-content:flex-end;margin-top:10px;font-size:12px;color:var(--tenue)}.hm-ley i{width:16px;height:12px;border-radius:3px;display:inline-block}.hm-ley span{margin:0 4px}
-.ng-rep{display:flex;align-items:baseline;gap:10px}.ng-rep b{font-size:32px}.ng-rep span{color:#E0A100;font-size:18px}.ng-rep small{color:var(--tenue)}
-.ng-resena{padding:8px 0;border-top:1px solid var(--trazo);font-size:14px}.ng-resena b{color:#E0A100}.ng-resena small{display:block;color:var(--tenue)}
+.ng-rep{display:flex;align-items:baseline;gap:10px}.ng-rep b{font-size:32px}.ng-rep span{color:#B25E09;font-size:18px}.ng-rep small{color:var(--tenue)}
+.ng-resena{padding:8px 0;border-top:1px solid var(--trazo);font-size:14px}.ng-resena b{color:#B25E09}.ng-resena small{display:block;color:var(--tenue)}
 .ng-tip{position:fixed;z-index:9999;pointer-events:none;background:var(--noche);color:#fff;font-size:12.5px;font-weight:700;padding:6px 10px;border-radius:8px;box-shadow:0 4px 14px rgba(0,0,0,.2);max-width:240px;display:none}
 """
 

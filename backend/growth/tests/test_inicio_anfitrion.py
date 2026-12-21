@@ -1,7 +1,8 @@
-"""Inicio del modo anfitrión = tablero del diseñador (16-nov-2026, fase F1 de
-`docs/plan/REDISENO_ANFITRION.md`): cifras reales (nada de "—"), cobrado por
-moneda, calendario semanal de una cancha, pendientes, ingresos de 7 días y
-accesos rápidos."""
+"""Inicio del modo anfitrión = tablero (fase F1 de `docs/plan/REDISENO_ANFITRION.md`;
+rediseño v3, dic-2026: saludo en vez del bloque oscuro, comprobantes por
+confirmar arriba y reservas del día en tarjetas): cifras reales (nada de "—"),
+cobrado por moneda, calendario semanal de una cancha, pendientes, ingresos de 7
+días y accesos rápidos."""
 import re
 
 import pytest
@@ -57,13 +58,21 @@ def _main(html):
 
 def test_tablero_con_cifras_reales_y_cobrado_por_moneda(cli):
     h = _main(cli.get("/anfitrion").text)
-    assert "<h1>Modo anfitrión</h1>" in h and "—" not in h
-    kpis = dict(re.findall(r"<span>([^<]+)</span><div class='ai-kpi-v'><b[^>]*>([^<]+)</b>", h))
-    assert kpis["Reservas de hoy"] == "3"            # 2 en Lima + 1 en Quito
-    assert kpis["Pagos por confirmar"] == "2" and "aria-label='2 por revisar'" in h
+    assert "<h1>¡Hola, Don!</h1>" in h and h.count("<h1") == 1 and "—" not in h
+    assert "ai-hero" not in h and "href='/anfitrion/calendario'" in h and "Publicar cancha" in h
+    kpis = dict(re.findall(r"<div class='ai-cifra'><span>([^<]+)</span><b[^>]*>([^<]+)</b>", h))
+    assert list(kpis) == ["Reservas hoy", "Por confirmar", "Cobrado hoy", "Ocupación hoy"]
+    assert kpis["Reservas hoy"] == "3"               # 2 en Lima + 1 en Quito
+    assert kpis["Por confirmar"] == "2" and "aria-label='2 por revisar'" in h
     assert kpis["Cobrado hoy"] == "S/ 90"             # soles y dólares NUNCA se suman…
     assert "<small>+ $ 20</small>" in h               # …el dólar va aparte
-    assert kpis["Ocupación de hoy"].endswith("%")
+    assert kpis["Ocupación hoy"].endswith("%")
+    # Reservas del día en tarjetas: la impaga se cobra desde aquí, la pagada no.
+    tarjetas = re.findall(r"<article class='anf-res-card' data-pagado='(\d)'>(.*?)</article>", h, re.S)
+    assert [p for p, _ in tarjetas].count("0") == 1 and len(tarjetas) == 3
+    impaga = next(t for p, t in tarjetas if p == "0")
+    assert "Lucía Ramírez" in impaga and "data-pagar='r_c_lima_" in impaga and "data-v='1'" in impaga
+    assert not any("data-pagar" in t for p, t in tarjetas if p == "1")
     # Pendientes: comprobantes, próximas reservas (de verdad) y la cancha en verificación.
     assert "2 comprobantes por revisar" in h and "Tenis 1 · Club Quito" not in h.split("Solicitudes nuevas")[1][:10]
     assert "1 cancha en verificación" in h and "/anfitrion/verificacion/c_quito" in h
@@ -85,9 +94,9 @@ def test_calendario_semanal_de_la_cancha_elegida(cli):
 def test_sin_canchas_bienvenida_y_recepcion_sin_plata(cli):
     cli.estado["canchas"] = []
     h = _main(cli.get("/anfitrion").text)
-    assert "Registra tu primera cancha" in h and "href='/anfitrion/nueva'" in h and "ai-kpi" not in h
+    assert "Registra tu primera cancha" in h and "href='/anfitrion/nueva'" in h and "ai-cifra" not in h
     cli.estado["canchas"] = [LIMA]
     cli.estado["solo"] = True
     r = _main(cli.get("/anfitrion").text)
-    assert "Reservas de hoy" in r and "Pagos por confirmar" in r
+    assert "Reservas hoy" in r and "Por confirmar" in r and "Publicar cancha" not in r
     assert "Cobrado hoy" not in r and "Ingresos" not in r and "href='/anfitrion/clientes'" not in r

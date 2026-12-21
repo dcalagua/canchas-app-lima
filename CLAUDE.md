@@ -249,6 +249,42 @@ PDF del diseñador ("Soluciones EBIM", 7 frames). Detalle y pendientes:
   desplegables; el formulario del Libro sigue integrado en la raíz) → Contacto.
 - Test `tests/test_rediseno_azul.py`; barrido e2e en verde (204 pantallas).
 
+## REDISEÑO WEB v3 (21-dic-2026, rama `feat/web-rediseno-v3`)
+
+Aprobado por gerencia. Plan: `docs/plan/PLAN_EJECUCION_REDISENO_V3.md`; capturas
+antes/después: `docs/rediseno-v3/`. Solo web + torre. REEMPLAZA lo visual del
+rediseño azul y del anfitrión donde se contradigan (barra azul, banner, pie azul,
+5 desplegables); las reglas de datos, pagos y permisos de esas secciones siguen.
+- **Paleta** (`ui.TOKENS`): azul `#3056ED` · hover `#2442C4` · tinte `#E3E8FF` ·
+  suave `#F3F5FF` · tinta `#1B2140` · secundario `#5A6278` · bordes `#E5E9F5` /
+  `#CFD7EC` · superficie `#F6F8FC` · verde `#16804A` solo estados · ámbar
+  `#9A4F08` sobre `#FFF4E5` (AA). Cero colores de otras marcas.
+- **Hojas** al FINAL de `ui.CSS`: `web/estilos_v3.py` (cabecera, pie, explorador,
+  ficha, comprobante, academia), `estilos_v3_jugador.py`, `estilos_v3_anfitrion.py`.
+- **Cabecera pública**: barra BLANCA fija con filo azul de 3 px, logo azul,
+  secciones al centro (`ui._cab_links`), pastilla "Modo anfitrión", mensajes y
+  avisos (`a.cab-ic`), pastilla ☰ + avatar (`#btnMenu.usr-pill`). Sin banner:
+  buscador flotante + categorías con subrayado azul + `<h1>` VISIBLE
+  (`.expl-cab`). Las páginas interiores ya no tienen `.cl-banda`.
+- **Celular**: barra inferior fija `ui.barra_movil()` (no en la ficha con
+  `con_barra`, ni en el chat, ni en el anfitrión). El `<body>` NO lleva clase
+  nueva: el espacio lo da `.tabbar-esp`.
+- **Pie** claro en 4 columnas + fila legal (razón social, RUC, Términos,
+  Privacidad, Devoluciones, Libro).
+- **Explorador**: tarjetas sin caja 4/3/2/1 columnas, foto 4:3, mapa dividido.
+- **Ficha** (`web/ficha.py`): `_ficha_cab` (título + galería de mosaico
+  `comun._galeria`: 5 fotos `bento`, 3-4 normal, 2 `par`, 1 `una`) +
+  `_ficha_info` (anfitrión, 3 datos clave, servicios en 2 columnas) + pasos +
+  tarjeta fija `.fx-dos .resumen`; reseñas con barras. Comprobante con código
+  corto + QR. Academia con el mismo esqueleto `.fx`.
+- **Jugador**: íconos de `web/iconos.py` vía `web/jugador_ui.py`; dentro de JS,
+  `<i class=jgi-nombre>`. **Anfitrión** (`nav_anfitrion.py`): Hoy · Calendario ·
+  Ingresos · Publicar cancha · Módulos (panel con `GRUPOS_MENU`). **Torre**:
+  barra lateral blanca 248 px; íconos con el marcador `⟦i:nombre⟧`.
+- **Emojis**: fuera de la interfaz. Se conservan los que son DATO (emoji del
+  catálogo de servicios extra, reacciones de canales, textos de push/WhatsApp).
+- Tests `tests/test_rediseno_v3.py`; barrido e2e en verde (206 pantallas).
+
 ## REDISEÑO DEL MODO ANFITRIÓN (16-nov-2026, rama `feat/web-rediseno-anfitrion`)
 
 40 capturas del diseñador (`Downloads/Soluciones EBIM_2`). Inventario, errores

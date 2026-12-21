@@ -77,6 +77,7 @@ from web import almacen, datos, sesion, ui
 from web.jugador_liga import (_ocultar_correo, email_de_ref, perfiles, ref_de,
                               sin_sesion)
 from web.ui import e
+from web.jugador_ui import ic as _ic  # íconos de línea (rediseño v3)
 from config import MARCA  # noqa: E402 — nombre y dominio de marca (un solo lugar)
 
 router = APIRouter()
@@ -1165,12 +1166,12 @@ _CSS = """
 .mj-top h1{font-size:28px;margin:0}
 .mj-top .acc{display:flex;gap:8px;flex-wrap:wrap}.mj-top .acc .btn{padding:10px 14px;font-size:14px}
 .mj-chips{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 12px;scrollbar-width:none}.mj-chips::-webkit-scrollbar{display:none}
-.mj-chip{flex:none;border:1px solid #E4E4E4;background:#fff;border-radius:999px;padding:8px 14px;font:inherit;font-size:14px;font-weight:600;color:var(--noche);cursor:pointer;box-shadow:0 1px 2px rgba(0,0,0,.06)}
-.mj-chip.sel{background:#EBEBEB;border-color:#EBEBEB}.mj-chip small{color:var(--tenue);font-weight:700;margin-left:4px}
-.mj-busca{margin:0 0 12px}.mj-busca input{border-radius:999px;padding:11px 16px;border:1px solid var(--trazo);font:inherit;font-size:15px;width:100%;background:#F7F7F7}
+.mj-chip{flex:none;border:1px solid #E5E9F5;background:#fff;border-radius:999px;padding:8px 14px;font:inherit;font-size:14px;font-weight:600;color:var(--noche);cursor:pointer;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+.mj-chip.sel{background:#E5E9F5;border-color:#E5E9F5}.mj-chip small{color:var(--tenue);font-weight:700;margin-left:4px}
+.mj-busca{margin:0 0 12px}.mj-busca input{border-radius:999px;padding:11px 16px;border:1px solid var(--trazo);font:inherit;font-size:15px;width:100%;background:#F6F8FC}
 .mj-filas{display:flex;flex-direction:column}
 .mj-fila{display:flex;align-items:center;gap:12px;padding:12px 10px;border-radius:14px;text-decoration:none;color:inherit;position:relative;min-width:0}
-.mj-fila:hover{background:#F7F7F7}.mj-fila.act{background:#EBEBEB}
+.mj-fila:hover{background:#F6F8FC}.mj-fila.act{background:#E5E9F5}
 .mj-av{width:52px;height:52px;border-radius:50%;object-fit:cover;flex:none;background:var(--tinte);display:inline-flex;align-items:center;justify-content:center;font-weight:800;color:var(--teal);font-size:20px}
 .mj-av.sm{width:40px;height:40px;font-size:16px}
 .mj-fila .cuerpo{flex:1;min-width:0}
@@ -1180,14 +1181,14 @@ _CSS = """
 .mj-fila .l2 span.pv{flex:1;min-width:0;color:var(--tenue);font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mj-fila.nl .l2 span.pv{color:var(--noche);font-weight:600}
 .mj-n{background:var(--esmeralda);color:#fff;border-radius:999px;font-size:12px;font-weight:800;min-width:20px;height:20px;padding:0 6px;display:inline-flex;align-items:center;justify-content:center}
 .mj-ic{font-size:13px;opacity:.7}
-.mj-mas{border:0;background:transparent;font-size:20px;line-height:1;padding:6px 8px;border-radius:50%;cursor:pointer;color:var(--tenue);flex:none}.mj-mas:hover{background:#EBEBEB}
+.mj-mas{border:0;background:transparent;font-size:20px;line-height:1;padding:6px 8px;border-radius:50%;cursor:pointer;color:var(--tenue);flex:none}.mj-mas:hover{background:#E5E9F5}
 .mj-menu{position:fixed;z-index:60;background:#fff;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.16);padding:6px;min-width:200px;display:none}
 .mj-menu.open{display:block}.mj-menu button{display:flex;gap:10px;align-items:center;width:100%;border:0;background:transparent;padding:11px 12px;border-radius:10px;font:inherit;font-size:15px;cursor:pointer;text-align:left;color:var(--noche)}
-.mj-menu button:hover{background:#F2F2F2}.mj-menu button.mal{color:var(--rojo)}
+.mj-menu button:hover{background:#F6F8FC}.mj-menu button.mal{color:var(--rojo)}
 .mj-vacio{text-align:center;padding:40px 16px;color:var(--tenue)}.mj-vacio .em{font-size:44px}
 .mj-vacio h2{color:var(--noche);font-size:20px;margin:8px 0 6px}
 .mj-arch{display:flex;align-items:center;gap:10px;padding:12px 10px;border-radius:14px;cursor:pointer;font-weight:700;border:0;background:transparent;font:inherit;width:100%;text-align:left;color:var(--noche)}
-.mj-arch:hover{background:#F7F7F7}
+.mj-arch:hover{background:#F6F8FC}
 /* ── chat ── */
 .mj-chat{display:flex;flex-direction:column;background:#fff;min-width:0;min-height:0}
 /* MÓVIL = pantalla completa tipo WhatsApp (shell pantalla="chat" quita cabecera y pie del sitio): cabecera del
@@ -1198,12 +1199,12 @@ _CSS = """
   .mj-cab{padding-top:calc(8px + env(safe-area-inset-top));background:#fff}
 }
 .mj-cab{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--trazo);min-width:0;flex:none}
-.mj-cab .vol{text-decoration:none;font-size:22px;color:var(--noche);padding:4px 8px;border-radius:50%}.mj-cab .vol:hover{background:#F2F2F2}
+.mj-cab .vol{text-decoration:none;font-size:22px;color:var(--noche);padding:4px 8px;border-radius:50%}.mj-cab .vol:hover{background:#F6F8FC}
 @media(min-width:900px){.mj.dos .mj-cab .vol{display:none}}
 .mj-cab .who{flex:1;min-width:0;text-decoration:none;color:inherit;display:flex;align-items:center;gap:10px}
 .mj-cab .mj-h1{margin:0;font:inherit;min-width:0}.mj-cab .who b{display:block;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mj-cab .who small{display:block;color:var(--tenue);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.mj-cab .ib{border:0;background:transparent;font-size:19px;padding:8px;border-radius:50%;cursor:pointer}.mj-cab .ib:hover{background:#F2F2F2}
-.mj-msgs{flex:1;min-height:0;overflow-y:auto;padding:14px 14px 8px;background:#F7F7F7;display:flex;flex-direction:column;gap:3px;overscroll-behavior:contain}
+.mj-cab .ib{border:0;background:transparent;font-size:19px;padding:8px;border-radius:50%;cursor:pointer}.mj-cab .ib:hover{background:#F6F8FC}
+.mj-msgs{flex:1;min-height:0;overflow-y:auto;padding:14px 14px 8px;background:#F6F8FC;display:flex;flex-direction:column;gap:3px;overscroll-behavior:contain}
 .mj-msgs>:first-child{margin-top:auto}
 .mj-dia{align-self:center;background:#fff;border-radius:999px;padding:4px 12px;font-size:12px;font-weight:700;color:var(--tenue);margin:10px 0 6px;box-shadow:0 1px 2px rgba(0,0,0,.06)}
 .mj-b{max-width:min(78%,560px);padding:8px 11px 6px;border-radius:16px;background:#fff;box-shadow:0 1px 1.5px rgba(0,0,0,.08);align-self:flex-start;position:relative;overflow-wrap:anywhere;font-size:15px;line-height:1.38}
@@ -1211,8 +1212,8 @@ _CSS = """
 .mj-b .au{font-size:12.5px;font-weight:800;color:var(--teal);margin-bottom:2px}
 .mj-b .tx{white-space:pre-wrap}.mj-b .tx a{color:var(--teal);word-break:break-all}
 .mj-b .pie{display:flex;justify-content:flex-end;align-items:center;gap:4px;font-size:12px;color:var(--tenue);margin-top:2px}
-.mj-b .ck{font-size:12px;letter-spacing:-3px;color:#8A9AA5}.mj-b .ck.azul{color:#34B7F1}
-.mj-b img.ft{display:block;max-width:100%;width:280px;max-height:340px;object-fit:cover;border-radius:12px;margin:2px 0 4px;cursor:zoom-in;background:#eee}
+.mj-b .ck{font-size:12px;letter-spacing:-3px;color:#5A6278}.mj-b .ck.azul{color:#34B7F1}
+.mj-b img.ft{display:block;max-width:100%;width:280px;max-height:340px;object-fit:cover;border-radius:12px;margin:2px 0 4px;cursor:zoom-in;background:#E5E9F5}
 .mj-b img.gif{max-width:200px;border-radius:10px;background:transparent}
 .mj-b audio{width:240px;max-width:100%}
 .mj-b .cita{border-left:3px solid var(--esmeralda);background:rgba(0,0,0,.04);border-radius:8px;padding:5px 8px;margin-bottom:5px;font-size:13px;display:flex;gap:8px;align-items:center}
@@ -1225,11 +1226,11 @@ _CSS = """
 .mj-b.pend{opacity:.7}
 .mj-mas-ant{align-self:center;border:1px solid var(--trazo);background:#fff;border-radius:999px;padding:7px 14px;font:inherit;font-size:13px;font-weight:700;cursor:pointer;margin:4px 0 8px}
 .mj-comp{border-top:1px solid var(--trazo);padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:#fff;flex:none}
-.mj-cit{display:none;align-items:center;gap:8px;background:#F2F2F2;border-left:3px solid var(--esmeralda);border-radius:10px;padding:6px 10px;margin-bottom:6px;font-size:13px}
+.mj-cit{display:none;align-items:center;gap:8px;background:#F6F8FC;border-left:3px solid var(--esmeralda);border-radius:10px;padding:6px 10px;margin-bottom:6px;font-size:13px}
 .mj-cit.on{display:flex}.mj-cit div{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mj-cit button{border:0;background:transparent;font-size:18px;cursor:pointer}
 .mj-fila2{display:flex;align-items:flex-end;gap:8px}
-.mj-fila2 textarea{flex:1;min-width:0;resize:none;border:1px solid var(--trazo);border-radius:22px;padding:11px 16px;font:inherit;font-size:15px;max-height:140px;line-height:1.35;background:#F7F7F7}
-.mj-fila2 .ib{flex:none;width:44px;height:44px;border-radius:50%;border:0;background:#F2F2F2;font-size:19px;cursor:pointer}
+.mj-fila2 textarea{flex:1;min-width:0;resize:none;border:1px solid var(--trazo);border-radius:22px;padding:11px 16px;font:inherit;font-size:15px;max-height:140px;line-height:1.35;background:#F6F8FC}
+.mj-fila2 .ib{flex:none;width:44px;height:44px;border-radius:50%;border:0;background:#F6F8FC;font-size:19px;cursor:pointer}
 .mj-fila2 .env{background:var(--esmeralda);color:#fff;font-size:18px}.mj-fila2 .env:disabled{opacity:.45}
 .mj-bloq{padding:14px;text-align:center;color:var(--tenue);font-size:14px}
 .mj-foto-grande{position:fixed;inset:0;background:rgba(0,0,0,.88);z-index:80;display:none;align-items:center;justify-content:center;padding:16px}
@@ -1238,7 +1239,7 @@ _CSS = """
 .mj-panel{max-width:640px;margin:0 auto}
 .mj-res{display:flex;flex-direction:column;gap:2px;margin-top:10px}
 .mj-per{display:flex;align-items:center;gap:12px;padding:10px;border-radius:14px;border:0;background:transparent;font:inherit;text-align:left;cursor:pointer;width:100%;color:inherit;text-decoration:none;min-width:0}
-.mj-per:hover{background:#F7F7F7}.mj-per .cuerpo{flex:1;min-width:0}.mj-per b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mj-per small{color:var(--tenue)}
+.mj-per:hover{background:#F6F8FC}.mj-per .cuerpo{flex:1;min-width:0}.mj-per b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mj-per small{color:var(--tenue)}
 .mj-per .sel{font-size:20px}
 .mj-elegidos{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.mj-elegidos .mj-chip{display:inline-flex;gap:6px;align-items:center}
 .mj-sec{font-size:13px;font-weight:800;color:var(--tenue);text-transform:uppercase;letter-spacing:.04em;margin:18px 0 4px}
@@ -1278,12 +1279,12 @@ document.addEventListener('DOMContentLoaded', function(){ document.querySelector
 
 def _fila_html(f: dict, activa: set | None = None) -> str:
     j = fila_json(f)
-    iconos = ("<span class='mj-ic' title='Fijado'>📌</span>" if j["fijado"] else "") + \
-             ("<span class='mj-ic' title='Silenciado'>🔕</span>" if j["silenciado"] else "")
+    iconos = (f"<span class='mj-ic' title='Fijado'>{_ic('fijar')}</span>" if j["fijado"] else "") + \
+             (f"<span class='mj-ic' title='Silenciado'>{_ic('silencio')}</span>" if j["silenciado"] else "")
     nl = j["n"] > 0
     av = ui.e(j["titulo"])
     foto = (f"<img class='mj-av' src='{e(j['foto'])}' alt='' loading='lazy' referrerpolicy='no-referrer'>" if j["foto"]
-            else f"<span class='mj-av'>{'👥' if j['tipo'] == 'grupo' else e((j['titulo'].strip() or '?')[:1].upper())}</span>")
+            else f"<span class='mj-av'>{_ic('usuarios') if j['tipo'] == 'grupo' else e((j['titulo'].strip() or '?')[:1].upper())}</span>")
     act = " act" if activa and set(f["hilos"]) & activa else ""
     return (f"<a class='mj-fila{' nl' if nl else ''}{act}' href='/mensajes/{quote(j['k'], safe='')}' data-k='{e(j['k'])}' "
             f"data-tipo='{e(j['tipo'])}' data-n='{j['n']}' data-fijado='{1 if j['fijado'] else 0}' data-arch='{1 if j['archivado'] else 0}' "
@@ -1307,14 +1308,14 @@ def _lista_html(b: dict, activa: set | None = None) -> str:
                  + (f"<small>{n}</small>" if n else "") + "</button>")
     h.append("</div>")
     if b["archivadas"]:
-        h.append(f"<button type='button' class='mj-arch' id='mjVerArch'>🗄️ Archivados <small class='sub' style='margin:0'>{len(b['archivadas'])}</small></button>")
+        h.append(f"<button type='button' class='mj-arch' id='mjVerArch'>{_ic('archivo')} Archivados <small class='sub' style='margin:0'>{len(b['archivadas'])}</small></button>")
     h.append("<div class='mj-filas' id='mjFilas'>")
     h.extend(_fila_html(f, activa) for f in filas)
     h.append("</div><div class='mj-filas' id='mjFilasArch' hidden>")
     h.extend(_fila_html(f, activa) for f in b["archivadas"])
     h.append("</div>")
     vacio = ("<div class='mj-vacio' id='mjVacio'" + ("" if not filas and not b["archivadas"] else " hidden") + ">"
-             "<div class='em'>💬</div><h2>Aún no tienes mensajes</h2>"
+             f"<div class='em'>{_ic('chat')}</div><h2>Aún no tienes mensajes</h2>"
              "<p>Escríbele a una cancha o academia desde su ficha, o empieza un chat con otro jugador.</p>"
              "<a class='btn' href='/mensajes/nuevo'>Nuevo chat</a></div>")
     h.append(vacio)
@@ -1337,7 +1338,7 @@ function aplicar(){ var q = ($('mjBusca') ? $('mjBusca').value : '').trim().toLo
     a.style.display = ok ? '' : 'none'; if(ok) vis++; });
   var tot = cont.querySelectorAll('.mj-fila').length;
   if($('mjNada')) $('mjNada').hidden = !(tot && !vis);
-  if($('mjVerArch')) $('mjVerArch').innerHTML = verArch ? '‹ Volver a tus chats' : ('🗄️ Archivados <small class="sub" style="margin:0">' + $('mjFilasArch').querySelectorAll('.mj-fila').length + '</small>');
+  if($('mjVerArch')) $('mjVerArch').innerHTML = verArch ? '‹ Volver a tus chats' : ('<i class=jgi-archivo></i> Archivados <small class="sub" style="margin:0">' + $('mjFilasArch').querySelectorAll('.mj-fila').length + '</small>');
 }
 if($('mjChips')) $('mjChips').addEventListener('click', function(ev){ var b = ev.target.closest('[data-f]'); if(!b) return; filtro = b.dataset.f; verArch = false;
   this.querySelectorAll('.mj-chip').forEach(function(x){ x.classList.toggle('sel', x === b); }); aplicar(); });
@@ -1348,10 +1349,10 @@ var menu = $('mjMenu'), filaMenu = null;
 function cerrar(){ menu.classList.remove('open'); filaMenu = null; }
 document.addEventListener('click', function(ev){ var b = ev.target.closest('.mj-mas');
   if(b){ ev.preventDefault(); ev.stopPropagation(); var a = b.closest('.mj-fila'); filaMenu = a; var d = a.dataset;
-    menu.innerHTML = (d.arch === '1' ? '' : "<button data-a='" + (d.fijado === '1' ? 'desfijar' : 'fijar') + "'>📌 " + (d.fijado === '1' ? 'Desfijar' : 'Fijar chat') + "</button>")
-      + "<button data-a='" + (d.arch === '1' ? 'desarchivar' : 'archivar') + "'>🗄️ " + (d.arch === '1' ? 'Desarchivar' : 'Archivar chat') + "</button>"
-      + "<button data-a='" + (d.sil === '1' ? 'activar' : 'silenciar') + "'>" + (d.sil === '1' ? '🔔 Activar avisos' : '🔕 Silenciar') + "</button>"
-      + "<button class='mal' data-a='eliminar'>🗑 Eliminar chat</button>";
+    menu.innerHTML = (d.arch === '1' ? '' : "<button data-a='" + (d.fijado === '1' ? 'desfijar' : 'fijar') + "'><i class=jgi-fijar></i> " + (d.fijado === '1' ? 'Desfijar' : 'Fijar chat') + "</button>")
+      + "<button data-a='" + (d.arch === '1' ? 'desarchivar' : 'archivar') + "'><i class=jgi-archivo></i> " + (d.arch === '1' ? 'Desarchivar' : 'Archivar chat') + "</button>"
+      + "<button data-a='" + (d.sil === '1' ? 'activar' : 'silenciar') + "'>" + (d.sil === '1' ? '<i class=jgi-campana></i> Activar avisos' : '<i class=jgi-silencio></i> Silenciar') + "</button>"
+      + "<button class='mal' data-a='eliminar'><i class=jgi-basura></i> Eliminar chat</button>";
     var r = b.getBoundingClientRect(); menu.classList.add('open'); var w = menu.offsetWidth, hgt = menu.offsetHeight;
     menu.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, r.right - w)) + 'px';
     menu.style.top = (r.bottom + hgt + 8 > window.innerHeight ? Math.max(8, r.top - hgt - 4) : r.bottom + 4) + 'px'; return; }
@@ -1368,11 +1369,11 @@ window.mjAccion = function(k, acc){ return fetch('/web/mensajes/accion', {method
 aplicar();
 // ── Refresco en silencio (solo con la pestaña visible) + caché local para pintar al instante ──
 function pintar(filas, arch){ var act = window.MJ_ABIERTA || '';
-  function fila(f){ var nl = f.n > 0, ini = f.tipo === 'grupo' ? '👥' : mjEsc((String(f.titulo).trim() || '?').charAt(0).toUpperCase());
+  function fila(f){ var nl = f.n > 0, ini = f.tipo === 'grupo' ? '<i class=jgi-usuarios></i>' : mjEsc((String(f.titulo).trim() || '?').charAt(0).toUpperCase());
     return "<a class='mj-fila" + (nl ? ' nl' : '') + (f.k === act ? ' act' : '') + "' href='/mensajes/" + encodeURIComponent(f.k) + "' data-k='" + mjEsc(f.k) + "' data-tipo='" + f.tipo + "' data-n='" + f.n + "' data-fijado='" + (f.fijado ? 1 : 0) + "' data-arch='" + (f.archivado ? 1 : 0) + "' data-sil='" + (f.silenciado ? 1 : 0) + "' data-tit='" + mjEsc(String(f.titulo).toLowerCase()) + "'>"
       + (f.foto ? "<img class='mj-av' src='" + mjEsc(f.foto) + "' alt='' loading='lazy' referrerpolicy='no-referrer'>" : "<span class='mj-av'>" + ini + "</span>")
       + "<div class='cuerpo'><div class='l1'><b>" + mjEsc(f.titulo) + "</b><time>" + mjCuando(f.t) + "</time></div><div class='l2'><span class='pv'>" + mjEsc(f.preview) + "</span>"
-      + (f.fijado ? "<span class='mj-ic'>📌</span>" : '') + (f.silenciado ? "<span class='mj-ic'>🔕</span>" : '') + (nl ? "<span class='mj-n'>" + f.n + "</span>" : '')
+      + (f.fijado ? "<span class='mj-ic'><i class=jgi-fijar></i></span>" : '') + (f.silenciado ? "<span class='mj-ic'><i class=jgi-silencio></i></span>" : '') + (nl ? "<span class='mj-n'>" + f.n + "</span>" : '')
       + "</div></div><button type='button' class='mj-mas' aria-label='Opciones' data-menu='1'>⋯</button></a>"; }
   if($('mjFilas')) $('mjFilas').innerHTML = filas.map(fila).join(''); if($('mjFilasArch')) $('mjFilasArch').innerHTML = arch.map(fila).join('');
   if($('mjVacio')) $('mjVacio').hidden = !!(filas.length || arch.length);
@@ -1399,8 +1400,8 @@ def _clave_cache(email: str) -> str:
 
 def _cabecera_bandeja() -> str:
     return ("<div class='mj-top'><h1>Mensajes</h1><div class='acc'>"
-            "<a class='btn sec' href='/mensajes/grupo/nuevo'>👥 Nuevo grupo</a>"
-            "<a class='btn' href='/mensajes/nuevo'>✏️ Nuevo chat</a></div></div>")
+            f"<a class='btn sec' href='/mensajes/grupo/nuevo'>{_ic('usuarios')} Nuevo grupo</a>"
+            f"<a class='btn' href='/mensajes/nuevo'>{_ic('lapiz')} Nuevo chat</a></div></div>")
 
 
 @router.get("/mensajes", response_class=HTMLResponse)
@@ -1425,7 +1426,7 @@ _JS_CHAT = r"""
 var C = window.MJC, $ = function(i){ return document.getElementById(i); }, caja = $('mjMsgs');
 var vistos = {}, msgs = [], lect = C.lecturas || {}, resp = null, enviando = false, ultimoLeer = 0;
 function linkify(t){ return mjEsc(t).replace(/(https?:\/\/[^\s<]+)/g, function(u){ return "<a href='" + u + "' target='_blank' rel='noopener nofollow'>" + u + "</a>"; }); }
-function checks(m){ if(!m.mio || C.grupo) return ''; if(m.pend) return "<span class='ck'>🕓</span>"; var l = lect[m.h] || {};
+function checks(m){ if(!m.mio || C.grupo) return ''; if(m.pend) return "<span class='ck'><i class=jgi-reloj></i></span>"; var l = lect[m.h] || {};
   if(l.l && l.l >= m.t) return "<span class='ck azul'>✓✓</span>"; if(l.e && l.e >= m.t) return "<span class='ck'>✓✓</span>"; return "<span class='ck'>✓</span>"; }
 function burbuja(m){ var h = "<div class='mj-b" + (m.mio ? ' mio' : '') + (m.pend ? ' pend' : '') + "' data-id='" + mjEsc(m.id) + "'>";
   if(C.grupo && !m.mio && m.autor) h += "<div class='au'>" + mjEsc(m.autor) + "</div>";
@@ -1434,18 +1435,18 @@ function burbuja(m){ var h = "<div class='mj-b" + (m.mio ? ' mio' : '') + (m.pen
   if(m.c === 'foto') h += "<img class='ft' src='" + mjEsc(m.media) + "' alt='Foto' loading='lazy'>" + (m.texto && m.texto !== '📷 Foto' ? "<div class='tx'>" + linkify(m.texto) + "</div>" : '');
   else if(m.c === 'gif') h += "<img class='gif' src='" + mjEsc(m.media) + "' alt='GIF' loading='lazy'>";
   else if(m.c === 'audio') h += "<audio controls preload='none' src='" + mjEsc(m.media) + "'></audio>";
-  else if(m.c === 'doc') h += "<a class='doc' href='" + mjEsc(m.media) + "' target='_blank' rel='noopener'>📄 " + mjEsc((m.texto || '').replace(/^📄\s*/, '') || 'Documento') + "</a>";
-  else if(m.c === 'geo') h += "<a class='geo' href='https://www.google.com/maps?q=" + encodeURIComponent(m.geo) + "' target='_blank' rel='noopener'>📍 Ubicación · ver en el mapa</a>";
-  else if(m.c === 'geolive') h += "<div class='geo'>📍 Ubicación en tiempo real · se ve en la app</div>";
+  else if(m.c === 'doc') h += "<a class='doc' href='" + mjEsc(m.media) + "' target='_blank' rel='noopener'><i class=jgi-documento></i> " + mjEsc((m.texto || '').replace(/^📄\s*/, '') || 'Documento') + "</a>";
+  else if(m.c === 'geo') h += "<a class='geo' href='https://www.google.com/maps?q=" + encodeURIComponent(m.geo) + "' target='_blank' rel='noopener'><i class=jgi-pin></i> Ubicación · ver en el mapa</a>";
+  else if(m.c === 'geolive') h += "<div class='geo'><i class=jgi-pin></i> Ubicación en tiempo real · se ve en la app</div>";
   else if(m.c === 'llamada') h += "<div class='geo'>" + mjEsc(m.texto) + " · desde la app</div>";
   else h += "<div class='tx'>" + linkify(m.texto) + "</div>";
   h += "<div class='pie'>" + mjHora(m.t) + checks(m) + "</div>";
-  if(!m.pend && C.puedeEscribir) h += "<button type='button' class='resp' title='Responder' aria-label='Responder' data-r='" + mjEsc(m.id) + "'>↩</button>";
+  if(!m.pend && C.puedeEscribir) h += "<button type='button' class='resp' title='Responder' aria-label='Responder' data-r='" + mjEsc(m.id) + "'><i class=jgi-deshacer></i></button>";
   return h + "</div>"; }
 function pintar(abajo){ var cerca = caja.scrollHeight - caja.scrollTop - caja.clientHeight < 120, top = caja.scrollTop, alto = caja.scrollHeight;
   msgs.sort(function(a, b){ return a.t < b.t ? -1 : (a.t > b.t ? 1 : 0); });
   var h = C.hayMas ? "<button type='button' class='mj-mas-ant' id='mjAnt'>Cargar mensajes anteriores</button>" : '', dia = '';
-  if(!msgs.length) h += "<div class='mj-vacio'><div class='em'>👋</div><p>" + mjEsc(C.vacio) + "</p></div>";
+  if(!msgs.length) h += "<div class='mj-vacio'><div class='em'><i class=jgi-saludo></i></div><p>" + mjEsc(C.vacio) + "</p></div>";
   msgs.forEach(function(m){ var d = mjDia(m.t); if(d !== dia){ dia = d; h += "<div class='mj-dia'>" + d + "</div>"; } h += burbuja(m); });
   caja.innerHTML = h;
   if(abajo === 'mantener') caja.scrollTop = top + (caja.scrollHeight - alto); else if(abajo || cerca) caja.scrollTop = caja.scrollHeight; }
@@ -1520,10 +1521,10 @@ if($('mjArchivo')) $('mjArchivo').onchange = function(){ var f = this.files && t
 if($('mjOpc')) $('mjOpc').addEventListener('click', function(ev){ ev.preventDefault(); ev.stopPropagation();
   var menu = $('mjMenu'), d = C.estado; window.MJ_MENU_K = C.k;
   menu.innerHTML = (C.grupo ? "<button data-x='info'>ℹ️ Info del grupo</button>" : '')
-    + (d.archivado ? '' : "<button data-a='" + (d.fijado ? 'desfijar' : 'fijar') + "'>📌 " + (d.fijado ? 'Desfijar' : 'Fijar chat') + "</button>")
-    + "<button data-a='" + (d.archivado ? 'desarchivar' : 'archivar') + "'>🗄️ " + (d.archivado ? 'Desarchivar' : 'Archivar chat') + "</button>"
-    + "<button data-a='" + (d.silenciado ? 'activar' : 'silenciar') + "'>" + (d.silenciado ? '🔔 Activar avisos' : '🔕 Silenciar') + "</button>"
-    + "<button class='mal' data-a='eliminar'>🗑 Eliminar chat</button>";
+    + (d.archivado ? '' : "<button data-a='" + (d.fijado ? 'desfijar' : 'fijar') + "'><i class=jgi-fijar></i> " + (d.fijado ? 'Desfijar' : 'Fijar chat') + "</button>")
+    + "<button data-a='" + (d.archivado ? 'desarchivar' : 'archivar') + "'><i class=jgi-archivo></i> " + (d.archivado ? 'Desarchivar' : 'Archivar chat') + "</button>"
+    + "<button data-a='" + (d.silenciado ? 'activar' : 'silenciar') + "'>" + (d.silenciado ? '<i class=jgi-campana></i> Activar avisos' : '<i class=jgi-silencio></i> Silenciar') + "</button>"
+    + "<button class='mal' data-a='eliminar'><i class=jgi-basura></i> Eliminar chat</button>";
   var r = this.getBoundingClientRect(); menu.classList.add('open'); menu.style.left = Math.max(8, r.right - menu.offsetWidth) + 'px'; menu.style.top = (r.bottom + 4) + 'px'; });
 document.addEventListener('click', function(ev){ var menu = $('mjMenu'); if(!menu || !window.MJ_MENU_K) return; var b = ev.target.closest('#mjMenu [data-a], #mjMenu [data-x]');
   if(!b){ if(!ev.target.closest('#mjMenu')){ menu.classList.remove('open'); window.MJ_MENU_K = null; } return; }
@@ -1538,12 +1539,12 @@ document.addEventListener('click', function(ev){ var menu = $('mjMenu'); if(!men
 
 def _cabecera_chat(conv: dict, tit: dict) -> str:
     foto = (f"<img class='mj-av sm' src='{e(tit['foto'])}' alt='' referrerpolicy='no-referrer'>" if tit["foto"]
-            else f"<span class='mj-av sm'>{'👥' if tit['grupo'] else e((tit['titulo'].strip() or '?')[:1].upper())}</span>")
+            else f"<span class='mj-av sm'>{_ic('usuarios') if tit['grupo'] else e((tit['titulo'].strip() or '?')[:1].upper())}</span>")
     who_href = f"/mensajes/grupo/{quote(tit['grupo'], safe='')}" if tit["grupo"] else "#"
     return ("<div class='mj-cab'><a class='vol' href='/mensajes' aria-label='Volver a Mensajes'>‹</a>"
             f"<a class='who' href='{who_href}'" + ("" if tit["grupo"] else " onclick='return false'") + f">{foto}"
             f"<span style='min-width:0'><h1 class='mj-h1'><b>{e(tit['titulo'])}</b></h1><small>{e(tit['sub'])}</small></span></a>"
-            "<button type='button' class='ib' onclick='mjLlamadas()' title='Llamar' aria-label='Llamar'>📞</button>"
+            f"<button type='button' class='ib' onclick='mjLlamadas()' title='Llamar' aria-label='Llamar'>{_ic('telefono')}</button>"
             "<button type='button' class='ib' id='mjOpc' title='Opciones' aria-label='Opciones'>⋯</button></div>")
 
 
@@ -1571,7 +1572,7 @@ def pagina_nuevo(request: Request, cancha: str = "", academia: str = "", persona
     filas.sort()
     cuerpo = (_CSS + "<div class='mj-panel'><div class='mj-top'><h1>Nuevo chat</h1><div class='acc'>"
               "<a class='btn sec' href='/mensajes'>‹ Mensajes</a></div></div>"
-              "<a class='mj-per' href='/mensajes/grupo/nuevo'><span class='mj-av'>👥</span><span class='cuerpo'><b>Nuevo grupo</b>"
+              f"<a class='mj-per' href='/mensajes/grupo/nuevo'><span class='mj-av'>{_ic('usuarios')}</span><span class='cuerpo'><b>Nuevo grupo</b>"
               "<small>Chatea con varios jugadores a la vez</small></span></a>"
               "<div class='mj-busca' style='margin-top:12px'><input id='mjQ' type='search' placeholder='Busca por nombre o correo' autocomplete='off' aria-label='Buscar jugadores'></div>"
               "<div class='mj-res' id='mjRes'></div>"
@@ -1741,7 +1742,7 @@ def pagina_info_grupo(request: Request, grupo_id: str):
     cuerpo = (_CSS + "<div class='mj-panel'><div class='mj-top'><h1>Info del grupo</h1><div class='acc'>"
               f"<a class='btn sec' href='/mensajes/{quote(k, safe='')}'>‹ Volver al chat</a></div></div>"
               "<div class='panel'><div class='mj-gfoto'>" + _av_html(g["nombre"], g["foto"]).replace("class='mj-av'", "class='mj-av' id='mjGFoto'")
-              + "<button type='button' class='btn sec' id='mjGCam' style='padding:8px 14px;font-size:14px'>📷 Cambiar foto</button>"
+              + f"<button type='button' class='btn sec' id='mjGCam' style='padding:8px 14px;font-size:14px'>{_ic('camara')} Cambiar foto</button>"
               "<input type='file' id='mjGArch' accept='image/*' hidden></div>"
               f"<label style='font-weight:700;font-size:14px'>Nombre del grupo</label><div style='display:flex;gap:8px;margin-top:6px'>"
               f"<input id='mjGNom' aria-label='Nombre del grupo' maxlength='60' value='{e(g['nombre'])}'><button type='button' class='btn' id='mjGGuardar'>Guardar</button></div>"
@@ -1749,8 +1750,8 @@ def pagina_info_grupo(request: Request, grupo_id: str):
               "<div class='mj-sec'>Añadir integrante</div>"
               "<div class='mj-busca'><input id='mjQ' type='search' placeholder='Busca por nombre o correo' autocomplete='off' aria-label='Buscar integrante'></div>"
               "<div class='mj-res' id='mjRes'></div>" + (f"<div class='mj-res'>{cand}</div>" if cand else "")
-              + "<div class='acciones' style='margin-top:18px'><button type='button' class='btn sec' id='mjGLlamar' onclick='mjLlamadas()'>📹 Llamada grupal (en la app)</button>"
-              "<button type='button' class='btn sec' id='mjGSalir' style='color:var(--rojo)'>🚪 Salir del grupo</button></div></div></div>"
+              + f"<div class='acciones' style='margin-top:18px'><button type='button' class='btn sec' id='mjGLlamar' onclick='mjLlamadas()'>{_ic('video')} Llamada grupal (en la app)</button>"
+              f"<button type='button' class='btn sec' id='mjGSalir' style='color:var(--rojo)'>{_ic('salir')} Salir del grupo</button></div></div></div>"
               f"<script>window.MJG = {ui.json_js(cfg)};</script>" + _JS_COMUN + _JS_BUSCAR.replace("__MODO__", "grupo") + _JS_GRUPO_INFO)
     return ui.shell("Info del grupo", cuerpo, sesion=ses, titulo_tab=f"{g['nombre'] or 'Grupo'} · {MARCA}", pantalla="mensajes")
 
@@ -1812,12 +1813,12 @@ def pagina_chat(request: Request, clave: str):
               "silenciado": bool(fila and fila.get("silenciado"))}
     puede = not tit["bloqueado"]
     vacio = ("Escríbele tus dudas de horarios, precios o disponibilidad." if conv["principal"].get("negocio")
-             else ("Saluda al grupo 👋" if tit["grupo"] else "Aún no hay mensajes. ¡Saluda!"))
+             else ("Saluda al grupo" if tit["grupo"] else "Aún no hay mensajes. ¡Saluda!"))
     cfg = {"k": k, "titulo": tit["titulo"], "grupo": tit["grupo"], "mensajes": _msgs_para(mm, hilos, yo),
            "lecturas": _lecturas_para(hilos, yo, conv["principal"]["tipo"]), "hayMas": len(mm) >= LIMITE, "limite": LIMITE,
            "subida": almacen.disponible(), "max": TEXTO_MAX, "estado": estado, "puedeEscribir": puede, "vacio": vacio}
     comp = ("<div class='mj-comp'><div class='mj-cit' id='mjCit'><div id='mjCitT'></div><button type='button' id='mjCitX' aria-label='Quitar cita'>✕</button></div>"
-            "<div class='mj-fila2'><button type='button' class='ib' id='mjClip' title='Enviar foto' aria-label='Enviar foto'>📷</button>"
+            f"<div class='mj-fila2'><button type='button' class='ib' id='mjClip' title='Enviar foto' aria-label='Enviar foto'>{_ic('camara')}</button>"
             "<input type='file' id='mjArchivo' accept='image/*' hidden>"
             f"<textarea id='mjTexto' rows='1' maxlength='{TEXTO_MAX}' placeholder='Escribe un mensaje' aria-label='Mensaje'></textarea>"
             "<button type='button' class='ib env' id='mjEnv' aria-label='Enviar' disabled>➤</button></div></div>") if puede else (

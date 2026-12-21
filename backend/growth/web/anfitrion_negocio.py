@@ -676,7 +676,7 @@ def _tabs_rep(activo: str) -> str:
 def _grafico(valores: list[float], etiquetas: list[str], sim: str, titulo: str, *, hoy_idx: int = -1, cada: int = 1,
              col: str = "Día") -> str:
     """Barras verticales de UNA serie con líneas guía: rótulo con el monto en la
-    barra más alta y en la de hoy (la de hoy en azul claro, como el diseño),
+    barra más alta y en la de hoy (barras neutras; la más alta —el día pico— en azul),
     tooltip por barra y "Ver como tabla ›" (tabla accesible desplegable).
     [cada] = cada cuántas barras se escribe la etiqueta del eje (30 días)."""
     mx = max(valores) if valores else 0
@@ -692,7 +692,7 @@ def _grafico(valores: list[float], etiquetas: list[str], sim: str, titulo: str, 
     for i, (v, t) in enumerate(zip(valores, etiquetas)):
         rot = v > 0 and (i == i_max or i == hoy_idx)
         etq = t if (i == hoy_idx or i % cada == 0) else ""
-        barras += (f"<div class='vn-bar{' hoy' if i == hoy_idx else ''}' data-tip='{e(t)} · {e(_m(v, sim))}' tabindex='0'>"
+        barras += (f"<div class='vn-bar{' hoy' if i == hoy_idx else ''}{' pico' if i == i_max else ''}' data-tip='{e(t)} · {e(_m(v, sim))}' tabindex='0'>"
                    f"<div class='vn-bar-c'>" + (f"<small>{e(_m(v, sim, 0))}</small>" if rot else "")
                    + f"<i style='height:{0 if techo <= 0 else round(v * 100 / techo, 2)}%'></i></div>"
                    f"<span>{e(etq)}</span></div>")

@@ -105,7 +105,7 @@ def bloque_ficha(c: dict, directo: dict | None, sim: str, ses: dict | None) -> s
         return ""
     return (f"<div class='div-box' id='divBox' hidden data-min='{dv.MIN_PARTE_CENTIMOS}' data-mon='{e(sim)}' "
             f"data-horas='{e(_horas_txt())}' data-margen='{e(_margen_txt())}' role='group' aria-labelledby='divTit'>"
-            "<div class='dv-t' id='divTit'>👥 ¿Dividen el pago entre amigos?</div>"
+            "<div class='dv-t' id='divTit'>¿Dividen el pago entre amigos?</div>"
             "<div class='chips' id='divChips'></div><p class='dv-r' id='divNota' aria-live='polite'></p></div>"
             f"<style>{_CSS_FICHA}</style><script>{_JS_FICHA}</script>")
 
@@ -135,18 +135,18 @@ def _estado_json(div: dict, email: str) -> dict:
 _CSS_PAG = """
 .dv-wrap{max-width:720px;margin:0 auto;padding:22px 0 40px;display:grid;gap:16px}
 .dv-wrap .panel h1{font-size:22px;margin:0 0 4px}
-.dv-k{font-size:12px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--esmeralda)}
+.dv-k{font-size:12px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--azul)}
 .dv-res{display:grid;gap:4px;margin-top:8px;font-size:14px}.dv-res b{font-weight:800}
 .dv-prog{margin-top:14px}.dv-prog .dv-num{font-size:20px;font-weight:800}
-.dv-barra{height:10px;border-radius:999px;background:var(--gris);overflow:hidden;margin-top:8px}
-.dv-barra i{display:block;height:100%;background:var(--esmeralda);border-radius:999px;transition:width .4s}
+.dv-barra{height:8px;border-radius:999px;background:var(--trazo);overflow:hidden;margin-top:8px}
+.dv-barra i{display:block;height:100%;background:var(--azul);border-radius:999px;transition:width .4s}
 .dv-reloj{font-size:13px;margin-top:8px;color:var(--tenue)}.dv-reloj b{color:var(--noche)}
 .dv-partes{display:grid;gap:8px;margin-top:6px}
 .dv-p{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--trazo);border-radius:14px;min-width:0}
-.dv-p .av{flex:none;width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;background:var(--tinte);color:var(--teal)}
+.dv-p .av{flex:none;width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;background:var(--azul-suave);color:var(--azul-osc)}
 .dv-p .q{flex:1;min-width:0}.dv-p .q b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dv-p .q small{color:var(--tenue)}.dv-p .m{font-weight:800;white-space:nowrap}
-.dv-p.yo{border-color:var(--esmeralda)}
+.dv-p.yo{border-color:var(--azul)}
 .dv-acc{display:grid;gap:10px;margin-top:14px}
 .dv-link{display:flex;gap:8px;align-items:center;margin-top:10px;min-width:0}
 .dv-link input{flex:1;min-width:0;font-size:13px}
@@ -372,7 +372,7 @@ def _resumen_html(div: dict, c: dict, filas: list[dict]) -> str:
                   + (f" · {len(filas)} turnos" if len(filas) > 1 else ""))
     return (f"<div class='dv-k'>Cada uno paga su parte</div><h1>{e(lugar)}</h1>"
             f"<div class='dv-res'><span>{e(c.get('nombre') or '')}</span>"
-            + (f"<span>📅 <b>{e(cuando)}</b></span>" if cuando else "")
+            + (f"<span><b>{e(cuando)}</b></span>" if cuando else "")
             + f"<span>Organiza <b>{e(dv._nombre_corto(div['organizador_nombre'], ''))}</b> · total "
               f"<b>{e(_plata(div['total_centimos'], div['moneda']))}</b> entre {div['partes']}</span></div>")
 
@@ -412,7 +412,7 @@ def pagina_dividir(request: Request, token: str) -> HTMLResponse:
         "<p class='sub' style='margin:4px 0 0;font-size:13px'>Cada amigo entra con su cuenta de Google y paga su parte directo al club.</p>"
         f"<div class='dv-link'><input id='dvUrl' readonly value='{e(url)}' aria-label='Enlace para tus amigos'>"
         "<button type='button' class='btn sec' id='dvCopiar'>Copiar</button></div>"
-        f"<div class='dv-wa'>{ui.boton_whatsapp(texto_wa, etiqueta='💬 Enviar por WhatsApp')}</div></section>"
+        f"<div class='dv-wa'>{ui.boton_whatsapp(texto_wa, etiqueta='Enviar por WhatsApp')}</div></section>"
         "<section class='panel'><h2 style='font-size:17px;margin:0 0 6px'>Partes</h2><div class='dv-partes' id='dvPartes'></div>"
         "<p class='sub' style='font-size:12.5px;margin:10px 0 0'>La reserva se confirma cuando TODAS las partes están pagadas. Si el plazo "
         "vence antes, el horario se libera y a cada uno se le devuelve lo que pagó (con tarjeta o Yape, al mismo medio; con comprobante, "

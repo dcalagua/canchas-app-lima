@@ -38,13 +38,27 @@ def e(s) -> str:
     return _html.escape(str(s if s is not None else ""), quote=True)
 
 
+_POR_VALOR = {v: k for k, v in COLORES.items()}
+
+
+def attrs_color(color: str) -> tuple[str, str]:
+    """(clase, atributo style) del cuadrado de un ícono. Los colores del kit
+    van por CLASE (`.va-ic.c-<color>`: fondo suave + ícono del tono, rediseño
+    v3); un color suelto sigue en línea."""
+    k = color if color in COLORES else _POR_VALOR.get(color)
+    if k:
+        return f" c-{k}", ""
+    return "", f" style='background:{color}'"
+
+
 def icono(clave: str, color: str = "azul", tam: int = 18, suave: bool = False) -> str:
     """Ícono de línea (`web/iconos.py`) en un cuadrado de color. [suave] =
     fondo celeste con el ícono azul (las tarjetas de "pasos")."""
     from web import iconos
     if suave:
         return f"<span class='va-ic suave'>{iconos.svg(clave, tam, grueso=2.2)}</span>"
-    return f"<span class='va-ic' style='background:{COLORES.get(color, color)}'>{iconos.svg(clave, tam, grueso=2.2)}</span>"
+    clase, estilo = attrs_color(color)
+    return f"<span class='va-ic{clase}'{estilo}>{iconos.svg(clave, tam, grueso=2.2)}</span>"
 
 
 def cabecera(titulo: str, sub: str = "", *, volver: str = "/anfitrion", volver_txt: str = "", acciones: str = "") -> str:

@@ -39,8 +39,8 @@ insert into pichangol_canchas (id, nombre, club, distrito, deporte, deportes, pr
   servicios_extra, sena_pct, descuento_valle, valle_desde, valle_hasta, reglas_reserva, permite_boleadores)
 values
  ('demo_arena_f7', 'Fútbol 7', 'CanchaLibre Arena Miraflores', '', 'futbol', '["futbol"]', 150, -12.1189, -77.0342,
-  'Av. Arequipa 4820, Miraflores', true, '{{BASE}}/static/brand/portada_facebook_820.png',
-  '["{{BASE}}/static/brand/portada_facebook_820.png", "{{BASE}}/static/brand/portada_facebook.png"]',
+  'Av. Arequipa 4820, Miraflores', true, '{{BASE}}/static/brand/cancha_futbol.svg',
+  '["{{BASE}}/static/brand/cancha_futbol.svg", "{{BASE}}/static/brand/cancha_futbol.svg"]',
   'dueno@e2e.canchalibre.test', true, '07:00', '23:00', 60, '["vestuario","duchas","parking","luces","cafeteria"]',
   'Grass sintético', 'S/', 'Miraflores',
   '[{"clave":"arbitro","precio":30,"nombre":"Árbitro","emoji":"🧑‍⚖️","tipo":"reserva","ambito":"cancha"},
@@ -48,17 +48,17 @@ values
   0, 15, '07:00', '12:00',
   '{"cancelacion_horas": 12, "min_turnos": 1, "max_turnos": 3, "recargo_luz": {"desde": "18:00", "monto": 15}}', true),
  ('demo_arena_f5', 'Fútbol 5', 'CanchaLibre Arena Miraflores', '', 'futbol', '["futbol"]', 100, -12.1190, -77.0340,
-  'Av. Arequipa 4820, Miraflores', true, '{{BASE}}/static/brand/portada_facebook.png', '["{{BASE}}/static/brand/portada_facebook.png"]',
+  'Av. Arequipa 4820, Miraflores', true, '{{BASE}}/static/brand/cancha_futbol.svg', '["{{BASE}}/static/brand/cancha_futbol.svg"]',
   'dueno@e2e.canchalibre.test', true, '07:00', '23:00', 60, '["vestuario","parking","luces"]', 'Grass sintético', 'S/',
   'Miraflores', '[]', 0, 0, '', '', '{}', true),
  ('demo_raqueta_t1', 'Tenis 1', 'Club Raqueta San Isidro', '', 'tenis', '["tenis"]', 70, -12.0975, -77.0365,
-  'Calle Los Laureles 365, San Isidro', true, '{{BASE}}/static/brand/portada_facebook_820.png',
-  '["{{BASE}}/static/brand/portada_facebook_820.png"]', 'dueno@e2e.canchalibre.test', true, '06:00', '22:00', 60,
+  'Calle Los Laureles 365, San Isidro', true, '{{BASE}}/static/brand/cancha_tenis.svg',
+  '["{{BASE}}/static/brand/cancha_tenis.svg"]', 'dueno@e2e.canchalibre.test', true, '06:00', '22:00', 60,
   '["vestuario","luces","alquiler"]', 'Arcilla', 'S/', 'San Isidro',
   '[{"clave":"pelotero","precio":25,"nombre":"Pelotero","emoji":"🎾","tipo":"turno","ambito":"cancha"}]', 30, 10,
   '06:00', '09:00', '{}', true),
  ('demo_bombo_f1', 'Cancha Principal', 'Complejo La Bombonera', '', 'futbol', '["futbol"]', 120, -12.0890, -77.0010,
-  'Av. San Luis 2150, San Borja', true, '{{BASE}}/static/brand/portada_facebook.png', '["{{BASE}}/static/brand/portada_facebook.png"]',
+  'Av. San Luis 2150, San Borja', true, '{{BASE}}/static/brand/cancha_futbol.svg', '["{{BASE}}/static/brand/cancha_futbol.svg"]',
   'club.bombonera@e2e.canchalibre.test', true, '08:00', '23:00', 60, '["vestuario","parking","luces"]', 'Grass sintético',
   'S/', 'San Borja', '[]', 0, 0, '', '', '{}', true);
 
@@ -135,7 +135,7 @@ insert into pichangol_resenas (id, cancha_id, autor_email, autor_nombre, estrell
 insert into pichangol_productos (id, vendedor_email, vendedor_nombre, nombre, descripcion, precio, moneda, categoria, foto_url,
   stock, activo) values
  ('demo_prod_1', 'dueno@e2e.canchalibre.test', 'Dueño E2E', 'Pelota talla 5', 'Pelota de fútbol para grass sintético.', 89,
-  'S/', 'pelotas', '{{BASE}}/static/brand/logo_pichangol.png', 12, true),
+  'S/', 'pelotas', '{{BASE}}/static/brand/cancha_tenis.svg', 12, true),
  ('demo_prod_2', 'dueno@e2e.canchalibre.test', 'Dueño E2E', 'Tubo de pelotas x3', 'Pelotas de tenis.', 25, 'S/', 'pelotas',
   null, null, true);
 insert into pichangol_bonos (id, dueno, club, nombre, horas, precio, activo) values
@@ -155,8 +155,8 @@ insert into pichangol_partidos (id, creador_email, creador_nombre, deporte, titu
 insert into pichangol_academias (id, dueno, data) values ('demo_ac_raqueta', 'dueno@e2e.canchalibre.test', jsonb_build_object(
   'id', 'demo_ac_raqueta', 'nombre', 'Academia Raqueta San Isidro', 'deporte', 'tenis', 'dueno', 'dueno@e2e.canchalibre.test',
   'descripcion', 'Tenis para niños y adultos.', 'sedeClub', 'Club Raqueta San Isidro', 'lat', -12.0975, 'lng', -77.0365,
-  'zona', 'San Isidro', 'whatsapp', '987654321', 'moneda', 'S/', 'logoUrl', '{{BASE}}/static/brand/logo_pin.png',
-  'fotos', jsonb_build_array('{{BASE}}/static/brand/portada_facebook_820.png'),
+  'zona', 'San Isidro', 'whatsapp', '987654321', 'moneda', 'S/', 'logoUrl', '{{BASE}}/static/brand/cancha_tenis.svg',
+  'fotos', jsonb_build_array('{{BASE}}/static/brand/cancha_futbol.svg'),
   'redes', jsonb_build_object('instagram', '@raqueta.e2e'),
   'planes', jsonb_build_array(
     jsonb_build_object('id', 'Bola Roja | 2x', 'nombre', 'Bola Roja · 2x/sem', 'tipo', 'mensual', 'precioMes', 220, 'meses', 1,

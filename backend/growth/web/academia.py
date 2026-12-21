@@ -44,6 +44,8 @@ from pagos import culqi
 from pagos import cargo_servicio as _cs
 from paises import moneda_de_pais, pais_de_coordenadas, simbolo_de_moneda
 from web import catalogos, datos, miniaturas, sesion, ui
+from web import iconos  # noqa: E402 — íconos de línea del rediseño v3
+from web.comun import dep_attr
 from web.router import (PLAY_URL, _RED_SVG, _deporte, _maps, _no_encontrada, _pago_web_disponible,
                         _pasarela_web, _url_red, e)
 from config import MARCA  # noqa: E402 — nombre y dominio de marca (un solo lugar)
@@ -188,13 +190,15 @@ def _galeria(a: dict) -> str:
     fs = _fotos_academia(a)
     emoji = _deporte(a.get("deporte"))[1] if a.get("deporte") else "🎓"
     if not fs:
-        return f"<div class='galeria una'><div class='sinfoto principal'>{emoji}</div></div>"
+        return f"<div class='galeria una'><div class='sinfoto principal'{dep_attr(a.get('deporte'))}>{emoji}</div></div>"
     principal = miniaturas.img(fs[0], a.get("nombre", "") or "", w=960, sizes=miniaturas.SIZES_PRINCIPAL,
                                clase="principal", prioridad=True)
     if len(fs) == 1:
         return f"<div class='galeria una'>{principal}</div>"
-    return ("<div class='galeria'>" + principal
-            + "".join(miniaturas.img(u, sizes=miniaturas.SIZES_CHICA) for u in fs[1:3]) + "</div>")
+    n = 5 if len(fs) >= 5 else (3 if len(fs) >= 3 else 2)   # mosaico como la ficha de cancha
+    clase = "galeria bento" if n == 5 else ("galeria par" if n == 2 else "galeria")
+    return (f"<div class='{clase}'>" + principal
+            + "".join(miniaturas.img(u, sizes=miniaturas.SIZES_CHICA) for u in fs[1:n]) + "</div>")
 
 
 def _redes_html(a: dict) -> str:
@@ -291,26 +295,31 @@ def pagina_academia(request: Request, academia_id: str) -> HTMLResponse:
         pass
     datos_li = ""
     if lugar or con_mapa:
-        datos_li += (f"<li>📍 <span>{e(lugar or 'Sede en la app')}"
-                     + (f" · <a href='#mapaFicha' id='btnLlegar'>Cómo llegar</a>" if con_mapa else "") + "</span></li>")
+        datos_li += f"<li>{iconos.svg('pin', 18)} <span>{e(lugar or 'Sede en la app')}</span></li>"
     if tel:
-        datos_li += f"<li>💬 <span><a href='https://wa.me/{tel}?text={quote(f'Hola, vi tu academia en {MARCA}')}' target='_blank' rel='noopener'>WhatsApp de la academia</a></span></li>"
+        datos_li += f"<li>{iconos.svg('auricular', 18)} <span><a href='https://wa.me/{tel}?text={quote(f'Hola, vi tu academia en {MARCA}')}' target='_blank' rel='noopener'>WhatsApp de la academia</a></span></li>"
     if (a.get("dueno") or "").strip().lower() and (a.get("dueno") or "").strip().lower() != ((ses or {}).get("email") or "").lower():
-        datos_li += f"<li>✉️ <span><a href='/mensajes/nuevo?academia={e(academia_id)}'>Escribir al profe por {MARCA}</a></span></li>"
+        datos_li += f"<li>{iconos.svg('chat', 18)} <span><a href='/mensajes/nuevo?academia={e(academia_id)}'>Escribir al profe por {MARCA}</a></span></li>"
     if a.get("horarioTexto"):
-        datos_li += f"<li>🕒 <span>{e(a['horarioTexto'])}</span></li>"
+        datos_li += f"<li>{iconos.svg('reloj', 18)} <span>{e(a['horarioTexto'])}</span></li>"
     mapa = ""
     if con_mapa:
         mapa = (f"<div class='mapa-ficha' id='mapaFicha'><div class='mapa' id='mapaFichaMapa' aria-label='Mapa de la sede'></div>"
-                f"<div class='pie-mapa'><span>📍 {e(lugar or a['nombre'])}</span><a href='{_maps(a)}' target='_blank' rel='noopener'>Abrir en Google Maps</a>"
+                f"<div class='pie-mapa'><span>{iconos.svg('pin', 16)} {e(lugar or a['nombre'])}</span><a href='{_maps(a)}' target='_blank' rel='noopener'>Abrir en Google Maps</a>"
                 f"<a href='https://www.google.com/maps/dir/?api=1&destination={a.get('lat')},{a.get('lng')}' target='_blank' rel='noopener'>Indicaciones paso a paso</a></div></div>")
-    ficha = (f"{_galeria(a)}"
-             "<div style='display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap;margin-top:16px'>"
-             f"<div><div style='display:flex;gap:8px;align-items:center;flex-wrap:wrap'><span class='pill gris'>{ui.bandera(pais)} {emoji} {e(dep_nombre)}</span><span class='pill gris'>🎓 Academia</span></div>"
-             f"<h1 style='margin-top:8px'>{e(a['nombre'])}</h1><p class='sub'>{e(lugar)}</p></div></div>"
-             + (f"<p style='margin-top:10px;line-height:1.55'>{e(a.get('descripcion'))}</p>" if a.get("descripcion") else "")
-             + (f"<ul class='datos'>{datos_li}</ul>" if datos_li else "") + mapa
-             + (f"<div class='acciones' style='margin-top:12px'>{_redes_html(a)}{landing}</div>" if (_redes_html(a) or landing) else ""))
+    # Rediseño v3: título primero, luego la galería y la información en columna.
+    cab = ("<div class='fx-cab'>"
+           f"<h1>{e(a['nombre'])}</h1>"
+           f"<div class='fx-meta'><span class='pill gris'>{ui.bandera(pais)} {e(dep_nombre)}</span>"
+           f"<span class='pill'>{iconos.svg('academias', 14)} Academia</span>"
+           + (f"<span class='fx-lugar'>{iconos.svg('pin', 16)} {e(lugar)}</span>" if lugar else "")
+           + ("<a href='#mapaFicha' id='btnLlegar'>Cómo llegar</a>" if con_mapa else "")
+           + f"</div></div>{_galeria(a)}")
+    info = ("<div class='fx-sec'><h2>Sobre la academia</h2>"
+            + (f"<p style='margin:0 0 12px;line-height:1.6'>{e(a.get('descripcion'))}</p>" if a.get("descripcion") else "")
+            + (f"<ul class='datos'>{datos_li}</ul>" if datos_li else "") + mapa
+            + (f"<div class='acciones' style='margin-top:12px'>{_redes_html(a)}{landing}</div>" if (_redes_html(a) or landing) else "")
+            + "</div>")
     tarifario = _tarifario(a, sim, puede)
 
     # Panel de matrícula (mismo flujo que el app) o "desde la app".
@@ -324,7 +333,7 @@ def pagina_academia(request: Request, academia_id: str) -> HTMLResponse:
                  + (f"<a class='btn' href='{e(wa_url)}' target='_blank' rel='noopener'>💬 Escribir por WhatsApp</a>" if wa_url else "")
                  + (f"<a class='btn{' sec' if wa_url else ''}' href='/mensajes/nuevo?academia={e(academia_id)}'>✉️ Escribir al profe</a>" if (a.get("dueno") and es_otro) else "")
                  + "</div></div>")
-        cuerpo = f"<div style='padding-top:22px'>{ficha}</div>{tarifario}{panel}"
+        cuerpo = f"<div class='fx'>{cab}<div class='fx-col fx-solo'>{info}{tarifario}{panel}</div></div>"
         return ui.shell(a["nombre"], cuerpo, desc=f"{a['nombre']} · academia de {dep_nombre.lower()} · {lugar}", sesion=ses,
                         og_image=(_fotos_academia(a) or ["/marca/logo-og.png"])[0], extra_head=_LEAFLET if con_mapa else "")
     if not puede:
@@ -335,7 +344,7 @@ def pagina_academia(request: Request, academia_id: str) -> HTMLResponse:
         panel = (f"<div class='panel' style='margin-top:20px'><h2>Matricúlate desde la app</h2><p class='sub'>{motivo} En la app {MARCA} te matriculas y pagas con los medios de tu país.</p>"
                  f"<div class='acciones'><a class='btn' href='{PLAY_URL}'>Abrir {MARCA} en Google Play</a>"
                  + (f"<a class='btn sec' href='https://wa.me/{tel}' target='_blank' rel='noopener'>💬 Escribir a la academia</a>" if tel else "") + "</div></div>")
-        cuerpo = f"<div style='padding-top:22px'>{ficha}</div>{tarifario}{panel}"
+        cuerpo = f"<div class='fx'>{cab}<div class='fx-col fx-solo'>{info}{tarifario}{panel}</div></div>"
         return ui.shell(a["nombre"], cuerpo, desc=f"{a['nombre']} · academia de {dep_nombre.lower()} · {lugar}", sesion=ses,
                         og_image=(_fotos_academia(a) or ["/marca/logo-og.png"])[0], extra_head=_LEAFLET if con_mapa else "")
 
@@ -351,8 +360,7 @@ def pagina_academia(request: Request, academia_id: str) -> HTMLResponse:
     else:
         quien, login, datos_box_ini = "", "", ""
     panel = (
-        "<div class='dos' style='margin-top:22px' id='matricula'>"
-        "<div class='panel'>"
+        "<div class='panel fx-mat' id='matricula'><h2>Tu matrícula</h2>"
         "<div class='paso' style='margin-top:0'><span>1</span> Elige tu programa</div>"
         "<div class='sub' id='planElegido'>Toca «Matricularme» en el tarifario de arriba.</div>"
         "<div class='paso'><span>2</span> ¿Para quién es?</div>"
@@ -374,20 +382,21 @@ def pagina_academia(request: Request, academia_id: str) -> HTMLResponse:
         + ("<div class='sub' style='margin-top:4px'>Tu pareja, tus hijos… cada uno con su programa y su forma de pago. Se registran juntos y el descuento familiar se aplica solo por orden (1.º completo, 2.º y 3.º con descuento).</div>"
            if directo else
            "<div class='sub' style='margin-top:4px'>Tu pareja, tus hijos… cada uno con su programa y su forma de pago. Todo se paga en un solo cobro y el descuento familiar se aplica solo por orden (1.º completo, 2.º y 3.º con descuento).</div>")
-        + "<div style='margin-top:10px'><button type='button' class='btn sec' id='btnAgregar' hidden>➕ Guardar a esta persona y agregar otra</button></div>"
-        "<div class='estado bad' id='err'></div></div>"
+        + "<div style='margin-top:10px'><button type='button' class='btn sec' id='btnAgregar' hidden>Guardar a esta persona y agregar otra</button></div>"
+        "<div class='estado bad' id='err'></div></div>")
+    lateral = (
         "<aside class='resumen'><div class='panel'><h3>Tu matrícula <span class='sub' id='nPersonas' style='font-weight:600;font-size:13px'></span></h3>"
         f"<div class='sub' style='margin-bottom:10px'>{e(a['nombre'])}</div><div id='lineas'><div class='sub'>Sin programa elegido.</div></div>"
         f"<div class='total'><span>{'A pagar a la academia' if directo else 'Pagas hoy'}</span><span id='tot'>—</span></div>"
         "<div class='sub' id='notaModo' style='font-size:12.5px;margin-top:6px'></div>"
-        + ("<div class='aviso' style='margin-top:12px;background:#F6EEF8;color:#4A1257;border-radius:14px;padding:12px 14px;font-size:13px'>💜 Aquí no pagas nada. "
+        + ("<div class='aviso' style='margin-top:12px;background:#F6EEF8;color:#4A1257;border-radius:14px;padding:12px 14px;font-size:13px'>Aquí no pagas nada. "
            f"Al matricularte ves el <b>Yape de la academia</b>: le yapeas directo y reportas el código de seguridad de tu comprobante. {MARCA} no cobra comisión.</div>"
            if directo else f"<div style='margin-top:14px'>{ph.selector(pasarela) if hosp else ui.selector_medio_pago()}</div>")
         + "<div style='margin-top:14px'><button class='btn lg' id='btnPagar' disabled>Elige un programa</button></div>"
         + ("<div class='sub' style='font-size:12.5px;margin-top:12px'>La matrícula queda registrada en la academia y en tu app (Mis clases). " if directo else
            "<div class='sub' style='font-size:12.5px;margin-top:12px'>Al pagar, la matrícula queda registrada en la academia y en tu app (Mis academias). ")
         + f"Dudas: <a href='mailto:{e(empresa.valores()['empresa_correo'])}'>{e(empresa.valores()['empresa_correo'])}</a>.</div>"
-        "</div></aside></div>"
+        "</div></aside>"
         f"<div class='barra-fija'><div><div class='sub' style='font-size:12px;margin:0'>{'A pagar a la academia' if directo else 'Pagas hoy'}</div><div class='t' id='totBarra'>—</div></div>"
         f"{'' if directo else ui.medio_pago_mini(pasarela)}<button class='btn' id='btnPagarBarra' disabled>Elige un programa</button></div>")
     cfg = ui.json_js({"id": academia_id, "moneda": sim, "pk": "" if (hosp or directo) else config.CULQI_PUBLIC_KEY, "planes": _planes(a),
@@ -401,7 +410,9 @@ def pagina_academia(request: Request, academia_id: str) -> HTMLResponse:
                       # Cargo por servicio (fase 2): con el flag apagado el JS no cotiza ni pinta la línea.
                       "cargo": (not directo) and _cs.activo("academias"), "deporte": str(a.get("deporte") or ""),
                       "login": sesion.activo(), "sesion": ses}, ensure_ascii=False)
-    cuerpo = (f"<div style='padding-top:22px'>{ficha}</div>{tarifario}{panel}"
+    barra_i = lateral.index("<div class='barra-fija'>")
+    cuerpo = (f"<div class='fx'>{cab}<div class='dos fx-dos'><div class='fx-col'>{info}{tarifario}{panel}</div>"
+              f"{lateral[:barra_i]}</div></div>{lateral[barra_i:]}"
               f"<script>window.__academia={cfg};</script>"
               + ("" if (hosp or directo) else "<script src='https://checkout.culqi.com/js/v4'></script>")
               + f"<script>{sesion.JS_SESION if sesion.activo() else ''}{ph.JS_IR_PASARELA if hosp else ''}{_JS_ACADEMIA}</script>")

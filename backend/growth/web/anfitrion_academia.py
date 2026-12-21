@@ -39,6 +39,12 @@ import config
 import paises
 from web import almacen, catalogos, datos, sesion, ui
 from web import vista_anfitrion as _va
+
+
+def _ib(nombre: str, tam: int = 16) -> str:
+    """Ícono de línea dentro de un botón (en vez de un emoji)."""
+    from web import iconos
+    return iconos.svg(nombre, tam, 'ic-l anf-ib')
 from web.anfitrion import JS_PAGAR, _en_segundo_plano, _sesion_o_entrar
 from web.router import DEPORTES, PLAY_URL, e
 
@@ -73,7 +79,7 @@ def _seccion_cobro(cd: dict, iso: str) -> str:
         for p, lista in _ap.QR_APPS.items())
     es_qr = _ap.medio_cobro_de_pais(iso) == "qr"
     img_qr = f"<img src='{e(qr_url)}' alt='Tu QR de cobro'>" if qr_url else "<span>▦</span>"
-    return ("<section class='panel edit-sec' id='sec-cobro'><h2>💜 Cobro directo a tu academia</h2>"
+    return ("<section class='panel edit-sec' id='sec-cobro'><h2>Cobro directo a tu academia</h2>"
             f"<div id='cdYapeBox'{' hidden' if es_qr else ''}>"
             f"<p class='sub'>Tus alumnos te pagan directo a tu Yape (escaneando tu QR o con tu número) y reportan en {MARCA} el "
             "código de seguridad de su comprobante; tú lo comparas con la notificación de tu Yape y confirmas con un toque. "
@@ -88,7 +94,7 @@ def _seccion_cobro(cd: dict, iso: str) -> str:
             f"<span class='req' id='cdQrReq'>{'obligatorio' if es_qr else 'opcional · el de tu Yape'}</span></label>"
             "<div style='display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin-top:8px'>"
             f"<div class='logo-pick' id='cdQrImg' style='border-radius:14px'>{img_qr}</div>"
-            f"<div><label class='btn sec' for='inQr' style='margin:0'>📷 {'Cambiar QR' if qr_url else 'Subir mi QR'}</label><input type='file' id='inQr' accept='image/*' hidden{'' if almacen.disponible() else ' disabled'}>"
+            f"<div><label class='btn sec' for='inQr' style='margin:0'>{_ib('camara')}{'Cambiar QR' if qr_url else 'Subir mi QR'}</label><input type='file' id='inQr' accept='image/*' hidden{'' if almacen.disponible() else ' disabled'}>"
             + (" <button type='button' class='btn sec' id='btnQuitarQr' style='margin:0 0 0 6px'>✕ Quitar</button>" if qr_url else "")
             + "<div class='sub' id='qrMsg' style='margin:6px 0 0;font-size:12.5px'>Una captura nítida de tu QR (en Yape: Mi QR → Descargar).</div></div></div>"
             f"<div id='cdAppsBox'{'' if es_qr else ' hidden'}><label style='margin-top:14px;display:block'>¿Dónde recibes los pagos?</label>"
@@ -412,7 +418,7 @@ def _editor(ses: dict, a: dict, *, nueva: bool) -> HTMLResponse:
 <form id='fAc' class='edit-form' autocomplete='off' novalidate>
  <section class='panel edit-sec' id='sec-identidad'><h2>Identidad</h2>
   <div style='display:flex;gap:18px;align-items:center;margin-top:14px;flex-wrap:wrap'><div class='logo-pick' id='logoBox'>{logo}</div>
-   <div><label class='btn sec' for='inLogo' style='margin:0'>🖼️ {'Subir logo' if not a.get('logoUrl') else 'Cambiar logo'}</label><input type='file' id='inLogo' accept='image/*' hidden{'' if almacen.disponible() else ' disabled'}>
+   <div><label class='btn sec' for='inLogo' style='margin:0'>{_ib('camara')}{'Subir logo' if not a.get('logoUrl') else 'Cambiar logo'}</label><input type='file' id='inLogo' accept='image/*' hidden{'' if almacen.disponible() else ' disabled'}>
    <div class='sub' id='logoMsg' style='margin:6px 0 0;font-size:12.5px'>{'Opcional. Se ve en la app, el chat y tu landing.' if almacen.disponible() else 'La subida de imágenes no está disponible en este ambiente; súbelas desde la app.'}</div></div></div>
   <label>Deporte</label>{_chips('deporte', dep_ops, dep)}
   <label for='nombre'>Nombre de la academia</label><input id='nombre' maxlength='80' value='{e(a.get('nombre') or '')}' placeholder='Ej. Academia de Tenis Baseline'>
@@ -421,14 +427,14 @@ def _editor(ses: dict, a: dict, *, nueva: bool) -> HTMLResponse:
  <section class='panel edit-sec' id='sec-sede'><h2>Sede y contacto</h2><p class='sub'>Dónde entrenas ahora. Del punto en el mapa salen el país, la moneda y la zona del ranking.</p>
   <label for='sede'>Club / local donde entrenas{" <span class='req'>🔎 escribe y elige tu club de Google Maps: el pin se pone solo</span>" if config.PLACES_API_KEY else ''}</label><input id='sede' maxlength='80' value='{e(a.get('sedeClub') or '')}' placeholder='Ej. ESMON, Club Lawn Tennis de la Exposición' autocomplete='off'><div id='resSede' class='res-busca' hidden></div>
   <label>Ubicación de la sede</label><div id='mapaSede' class='mapa-sede' style='margin-top:6px'></div>
-  <div class='acciones' style='margin-top:8px'><button type='button' class='btn sec' id='btnUbic'>📍 Usar mi ubicación</button><span class='sub' id='ubicTxt' style='margin:0'>{'Toca el mapa para fijar la sede.' if a.get('lat') is None else f"{float(a['lat']):.5f}, {float(a['lng']):.5f}"}</span></div>
+  <div class='acciones' style='margin-top:8px'><button type='button' class='btn sec' id='btnUbic'>{_ib('cerca')}Usar mi ubicación</button><span class='sub' id='ubicTxt' style='margin:0'>{'Toca el mapa para fijar la sede.' if a.get('lat') is None else f"{float(a['lat']):.5f}, {float(a['lng']):.5f}"}</span></div>
   <label>Zona <span class='req'>para el ranking por ciudad</span></label>
   <div class='row' id='geoRow' style='grid-template-columns:1fr 1fr 1fr'><select id='g1' aria-label='Zona: nivel 1'><option value=''>—</option></select><select id='g2' aria-label='Zona: nivel 2'><option value=''>—</option></select><select id='g3' aria-label='Zona: nivel 3'><option value=''>—</option></select></div>
   <label for='wa'>WhatsApp de contacto</label><div class='inp-moneda' style='max-width:300px'><span id='telPre'>+{catalogos.TEL_PREFIJO.get(iso, '51')}</span><input id='wa' inputmode='tel' maxlength='15' value='{e(a.get('whatsapp') or '')}' placeholder='999 888 777'></div>
  </section>
  <section class='panel edit-sec' id='sec-fotos'><h2>Fotos</h2><p class='sub'>Feed de tu academia dentro de {MARCA} (hasta 8).</p>
   <div class='edit-fotos' id='fotos'>{fotos_html}</div>
-  <div class='acciones' style='margin-top:12px'><label class='btn sec' for='inFotos'>📷 Agregar fotos</label><input type='file' id='inFotos' accept='image/*' multiple hidden{'' if almacen.disponible() else ' disabled'}><span class='sub' id='fotosMsg' style='margin:0'></span></div>
+  <div class='acciones' style='margin-top:12px'><label class='btn sec' for='inFotos'>{_ib('camara')}Agregar fotos</label><input type='file' id='inFotos' accept='image/*' multiple hidden{'' if almacen.disponible() else ' disabled'}><span class='sub' id='fotosMsg' style='margin:0'></span></div>
  </section>
  <section class='panel edit-sec' id='sec-redes'><h2>Redes sociales</h2><p class='sub'>Elige las que usas y pon tu usuario o enlace.</p><div class='servs'>{redes_html}</div></section>
  <section class='panel edit-sec' id='sec-planes'><h2>Programas y tarifario</h2><p class='sub'>Igual que en la app: un <b>programa</b> agrupa a los alumnos de un mismo nivel o etapa (Bola Roja y Naranja, Avanzados…) y dentro va el <b>precio socio por frecuencia</b> (2x, 3x, 4x o 5x por semana). Cada frecuencia con precio es un plan que el alumno elige al matricularse; el invitado se calcula con el recargo de la academia.</p>

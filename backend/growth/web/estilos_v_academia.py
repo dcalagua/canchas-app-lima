@@ -34,7 +34,9 @@ def svg(nombre: str, tam: int = 18, grueso: float = 2.2) -> str:
 
 def cuadro(nombre: str, color: str = "var(--azul)", tam: int = 18, clase: str = "") -> str:
     """Ícono blanco en cuadrado de color (como `vista_anfitrion.icono`, con los extra)."""
-    return f"<span class='va-ic {clase}' style='background:{color}'>{svg(nombre, tam)}</span>"
+    from web.vista_anfitrion import attrs_color
+    c_color, estilo = attrs_color(color)
+    return f"<span class='va-ic {clase}{c_color}'{estilo}>{svg(nombre, tam)}</span>"
 
 
 def suave(nombre: str, tam: int = 18) -> str:

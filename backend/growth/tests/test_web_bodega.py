@@ -229,7 +229,7 @@ def test_pedido_a_la_cancha_con_gps_zona_y_entrega(monkeypatch, fk):
     assert due.post(f"/anfitrion/bodega/pedido/{j['id']}/responder", json={"confirmar": True}).json()["ok"]
     assert fk.avisos[-1][1] == "Pedido confirmado 🏃" and fk.avisos[-1][4] == {"destino": "cliente", "dueno": DUENO}
     r = jug.post(f"/web/bodega/pedido/{j['id']}/cancelar").json()
-    assert not r["ok"] and r["aviso"]["titulo"] == "Ya va en camino 🏃"
+    assert not r["ok"] and r["aviso"]["titulo"] == "Ya va en camino"
     assert "En camino" in jug.get("/bodega/c1/pedir").text
     # Entregar y cobrar: RECLAMA el pedido (dos equipos → una sola venta).
     assert due.post(f"/anfitrion/bodega/pedido/{j['id']}/entregar", json={"medio": "efectivo"}).json()["ok"]

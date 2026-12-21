@@ -9,10 +9,12 @@ PDF "Soluciones EBIM" del diseñador; ver `docs/plan/REDISENO_AZUL.md`):
   `--teal` = CTA oscuro, `--noche` = texto, `--tinte` = fondo suave) para no
   tocar los ~200 lugares que ya los usan; el verde queda SOLO para estados
   (pagado, correcto: `--ok-*`).
-- Cabecera (`cabecera()`): barra azul (logo blanco · Cómo funciona · Centro de
-  ayuda · Modo anfitrión · Iniciar sesión/avatar · ☰), pastillas por deporte
-  con ícono en una fila blanca y el buscador en una franja celeste con las
-  amenidades rápidas; se compacta al hacer scroll.
+- Cabecera (`cabecera()`, rediseño v3 dic-2026): barra BLANCA fija con línea de
+  acento azul (logo azul · secciones al centro · Modo anfitrión · mensajes y
+  avisos · pastilla ☰ + avatar), buscador flotante sobre blanco y categorías
+  por deporte con subrayado azul; al hacer scroll queda la pastilla chica. En
+  el celular, barra inferior fija (`barra_movil()`). Estilos en
+  `web/estilos_v3.py`.
 - Logo CanchaLibre (`static/brand/cl_*`) cuando la marca es CanchaLibre; con
   otra marca (`MARCA_NOMBRE`) vuelve al isotipo de la torre + el nombre.
 
@@ -31,25 +33,29 @@ from config import MARCA  # noqa: E402 — nombre y dominio de marca (un solo lu
 
 TOKENS = ("""
 :root{
-  /* Paleta del rediseño ⟦MARCA⟧ (nov-2026): azul #3056ED · azul claro #7E98FF · tinte #E3E8FF · carbón #333333 */
-  --azul:#3056ED;--azul-osc:#2442C4;--azul-claro:#7E98FF;--azul-tinte:#E3E8FF;--carbon:#333333;--azul-suave:#F3F5FF;
-  --blanco:#FFFFFF;--noche:#333333;--esmeralda:#3056ED;--teal:#2442C4;--lima:#7E98FF;--naranja:#F28C28;--dorado:#D9B45A;
-  --papel:#FFFFFF;--trazo:#DCE1F0;--tenue:#5E6573;--tinte:#E3E8FF;--gris:#F1F3F9;--gris-txt:#5C6370;
+  /* Paleta ⟦MARCA⟧ (rediseño v3, dic-2026): azul #3056ED · hover #2442C4 · tinte #E3E8FF · suave #F3F5FF ·
+     tinta #1B2140 · texto secundario #5A6278 · bordes #E5E9F5 / #CFD7EC · superficie #F6F8FC.
+     Los nombres históricos (--esmeralda, --noche, --tinte, --trazo…) siguen: ~200 selectores los usan. */
+  --azul:#3056ED;--azul-osc:#2442C4;--azul-claro:#7E98FF;--azul-tinte:#E3E8FF;--carbon:#1B2140;--azul-suave:#F3F5FF;
+  --blanco:#FFFFFF;--noche:#1B2140;--esmeralda:#3056ED;--teal:#2442C4;--lima:#7E98FF;--naranja:#F28C28;--dorado:#D9B45A;
+  --papel:#FFFFFF;--trazo:#E5E9F5;--borde-fuerte:#CFD7EC;--tenue:#5A6278;--tinte:#E3E8FF;--gris:#F6F8FC;--gris-txt:#5A6278;
+  --corazon:#E5484D;--sombra-sm:0 1px 3px rgba(27,33,64,.06),0 4px 12px rgba(48,86,237,.05);--sombra-md:0 8px 24px rgba(27,33,64,.10);
+  --sombra-lg:0 16px 40px rgba(27,33,64,.18);--sombra-pill:0 4px 18px rgba(48,86,237,.11),0 1px 3px rgba(27,33,64,.06);
   /* = tokens del APK (lib/theme.dart · lib/ui/ds.dart): CTA AA, texto dorado legible, foco visible */
   --verde:var(--esmeralda);--borde:var(--trazo);--dorado-txt:#8A6A12;--info-bg:#E7F0FB;--info-fg:#1E5FB0;--foco:0 0 0 3px rgba(48,86,237,.35);
   --esp-1:4px;--esp-2:8px;--esp-3:12px;--esp-4:16px;--esp-5:24px;--esp-6:32px;--r-sm:10px;--r-pill:999px;--dur:.18s;
-  --ok-bg:#E9F4EE;--ok-fg:#1F6E49;--warn-bg:#FDF2D6;--warn-fg:#946200;--bad-bg:#FBE7E7;--bad-fg:#C0392B;
+  --ok-bg:#EAF7EF;--ok-fg:#16804A;--warn-bg:#FFF4E5;--warn-fg:#9A4F08;--bad-bg:#FEF0ED;--bad-fg:#C13515;
   --rojo:#C13515;--sombra:0 2px 14px rgba(15,27,45,.06);--sombra2:0 10px 30px rgba(15,27,45,.10);
   --r:16px;--r-lg:20px;--r-btn:12px;
   /* Modo anfitrión (diseñador, 16-nov-2026): fondo celeste, texto tinta, bordes suaves y colores de estado */
-  --anf-fondo:#F2F5FF;--anf-texto:#1B2140;--anf-tenue:#4B5468;--anf-borde:#E4E9F7;--anf-linea:#EEF1FA;
+  --anf-fondo:#F6F8FC;--anf-texto:#1B2140;--anf-tenue:#5A6278;--anf-borde:#E5E9F5;--anf-linea:#EEF1FA;
   --anf-verde:#16A15A;--anf-naranja:#EE8A12;--anf-rojo:#D92D20;--anf-morado:#7B61FF;
 }
 """).replace('⟦MARCA⟧', MARCA)
 
 CSS = TOKENS + """
 *{box-sizing:border-box}html{-webkit-text-size-adjust:100%;overflow-x:hidden}body{overflow-x:clip;max-width:100%}
-body{margin:0;background:var(--papel);color:var(--noche);font-family:"DM Sans","Airbnb Cereal VF","Circular",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-weight:500;line-height:1.45}
+body{margin:0;background:var(--papel);color:var(--noche);font-family:"DM Sans","Circular",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-weight:500;line-height:1.45}
 a{color:var(--esmeralda)}img{max-width:100%}
 .wrap{max-width:1080px;margin:0 auto;padding:0 20px}
 h1,h2,h3{font-weight:800;letter-spacing:-.3px;color:var(--noche);margin:0}
@@ -76,7 +82,7 @@ h1{font-size:28px;line-height:1.15}h2{font-size:20px}h3{font-size:16px}
 .chip:hover{border-color:#C9D3E0}.chip.sel{background:var(--tinte);border-color:var(--esmeralda);color:var(--teal)}
 .chip.off{opacity:.38;cursor:not-allowed;text-decoration:line-through}.chip small{font-weight:600;color:var(--tenue)}
 .chip.sel small{color:var(--teal)}.chips{display:flex;flex-wrap:wrap;gap:10px}
-/* Mis reservas = "Viajes" de Airbnb: lista a la izquierda, mapa a la derecha */
+/* Mis reservas = "Viajes": lista a la izquierda, mapa a la derecha */
 .viajes{display:grid;grid-template-columns:minmax(0,520px) minmax(0,1fr);gap:40px;align-items:start;padding-top:8px}
 .viajes h1{font-size:26px;margin-top:6px}
 .viajes-lista{min-width:0}
@@ -263,7 +269,7 @@ ul.datos li{margin:6px 0;display:flex;gap:8px;align-items:flex-start}
 @keyframes pop{0%{transform:scale(.4);opacity:0}100%{transform:scale(1);opacity:1}}
 .acciones{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
 .acciones .btn{flex:1;min-width:160px}
-/* ── footer (columnas, estilo Airbnb) ── */
+/* ── footer ── */
 footer.pie{margin-top:56px;background:var(--blanco);border-top:1px solid var(--trazo);color:var(--tenue);font-size:13.5px;font-weight:600}
 .pie-cols{display:grid;grid-template-columns:repeat(4,1fr);gap:24px;padding:36px 0 24px}
 @media(max-width:900px){.pie-cols{grid-template-columns:1fr 1fr}}@media(max-width:560px){.pie-cols{grid-template-columns:1fr}}
@@ -272,10 +278,10 @@ footer.pie{margin-top:56px;background:var(--blanco);border-top:1px solid var(--t
 .pie-cols .wm{font-size:20px;margin-bottom:8px}.pie-redes{display:flex;align-items:center;gap:8px;margin-top:14px;font-size:12.5px}.pie-redes a{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;border:1px solid var(--trazo);background:var(--blanco);color:var(--noche);margin:0}.pie-redes a:hover{background:var(--noche);color:#fff;border-color:var(--noche)}.pie-redes svg{width:16px;height:16px}.pie-cols a.libro{display:inline-flex;align-items:center;gap:8px;padding:6px 12px 6px 8px;border:1.5px solid #C8102E;border-radius:10px;color:#C8102E;font-weight:800;margin-top:10px}.pie-cols a.libro:hover{background:#C8102E;color:#fff;text-decoration:none}
 .pie-bajo{border-top:1px solid var(--trazo);padding:16px 0 22px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:12.5px}
 .pie-bajo a{color:var(--tenue);text-decoration:none;margin-right:12px}.pie-bajo a:hover{text-decoration:underline}
-/* ── explorador tipo Airbnb (raíz del dominio) ── */
+/* ── explorador (raíz del dominio) ── */
 .wrap-xl{max-width:none;margin:0 auto;padding:0 80px}
 @media(max-width:1128px){.wrap-xl{padding:0 40px}}@media(max-width:744px){.wrap-xl{padding:0 24px}}@media(max-width:560px){.wrap-xl{padding:0 16px}}
-/* ── cabecera tal cual airbnb.com: logo · pestañas con ícono · Modo dueño + avatar + ☰ · buscador grande centrado ── */
+/* ── cabecera: logo · pestañas con ícono · Modo dueño + avatar + ☰ · buscador grande centrado ── */
 .nav.abnb{border-bottom:0;box-shadow:0 1px 0 var(--trazo);background:var(--blanco)}
 .cab{display:grid;grid-template-columns:minmax(max-content,1fr) minmax(0,auto) minmax(max-content,1fr);grid-template-areas:"logo tabs der" "busq busq busq";align-items:center;column-gap:16px;padding-top:8px;padding-bottom:14px}
 .cab-logo{grid-area:logo;display:flex;align-items:center;height:64px}
@@ -339,7 +345,7 @@ footer.pie{margin-top:56px;background:var(--blanco);border-top:1px solid var(--t
 .sug.centro{left:0;right:0;width:auto}
 .sug.der{left:auto;right:0;width:min(560px,100%)}
 .busq .seg.cuando,.busq .seg.hora{flex:1;min-width:0}.busq .seg input[readonly]{cursor:pointer}
-/* calendario tipo Airbnb (dos meses) */
+/* calendario (dos meses) */
 .cal-panel{padding:18px 24px 20px}
 .cal-modo{display:flex;justify-content:center;margin-bottom:8px}
 .cal-modo button{border:0;background:var(--gris);color:var(--noche);font-family:inherit;font-weight:600;font-size:14px;padding:10px 26px;cursor:pointer}
@@ -374,7 +380,7 @@ footer.pie{margin-top:56px;background:var(--blanco);border-top:1px solid var(--t
   .cal-d{width:36px;height:36px}
   .sug.der{width:100%}
 }
-/* pastilla compacta (páginas interiores, como Airbnb al hacer scroll) */
+/* pastilla compacta */
 .busq-mini{display:inline-flex;align-items:center;height:48px;border:1px solid var(--trazo);border-radius:999px;box-shadow:0 1px 2px rgba(15,27,45,.08),0 4px 12px rgba(15,27,45,.05);padding:0 8px 0 20px;color:var(--noche);text-decoration:none;font-size:14px;font-weight:600;white-space:nowrap;min-width:0;transition:box-shadow .15s}
 .busq-mini:hover{box-shadow:0 2px 4px rgba(15,27,45,.12),0 6px 16px rgba(15,27,45,.1)}
 .busq-mini span{padding:0 16px 0 0;min-width:0;overflow:hidden;text-overflow:ellipsis}
@@ -386,7 +392,7 @@ footer.pie{margin-top:56px;background:var(--blanco);border-top:1px solid var(--t
 /* compacta (al hacer scroll) y simple (páginas interiores): logo · pastilla chica · derecha */
 .cab.chica,.cab.simple{grid-template-columns:1fr auto 1fr;grid-template-areas:"logo mini der";padding-bottom:8px}
 .cab.chica .cab-tabs,.cab.chica .cab-busq{display:none}.cab.chica .cab-mini,.cab.simple .cab-mini{display:flex}
-/* modo anfitrión (airbnb.com/hosting): logo · Hoy/Calendario/Reservas/Ingresos/Canchas · derecha */
+/* modo anfitrión: logo · Hoy/Calendario/Reservas/Ingresos/Canchas · derecha */
 .cab.anfitrion{grid-template-columns:1fr auto 1fr;grid-template-areas:"logo tabs der";padding-bottom:0}
 .cab.anfitrion .cat{padding:22px 12px 20px;font-size:14px}
 @media(max-width:900px){.cab.anfitrion{grid-template-columns:1fr auto;grid-template-areas:"logo der" "tabs tabs"}.cab.anfitrion .cab-tabs{justify-content:flex-start;margin:0 -20px;padding:0 20px}.cab.anfitrion .cat{padding:12px 10px 10px}}
@@ -487,7 +493,7 @@ footer.pie{margin-top:56px;background:var(--blanco);border-top:1px solid var(--t
 .frecs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(180px,100%),1fr));gap:10px;margin-top:6px}.frec{display:flex;align-items:center;gap:10px}.frec b{min-width:58px}.frec .inp-moneda{flex:1}
 .sueltos{margin-top:14px}.suelto{display:flex;justify-content:space-between;align-items:center;gap:8px;border:1px dashed var(--trazo);border-radius:12px;padding:8px 12px;margin-top:6px}
 .suelto .mini{width:30px;height:30px;border-radius:50%;border:1px solid var(--trazo);background:#fff;cursor:pointer;font-family:inherit;font-weight:800;flex:none}
-/* editor de cancha (como el editor de anuncios de Airbnb) */
+/* editor de cancha */
 .edit-top{margin-top:22px}.volver-lnk{font-weight:700;color:var(--noche);text-decoration:none;font-size:14px}.volver-lnk:hover{text-decoration:underline}
 .edit-grid{display:grid;grid-template-columns:240px minmax(0,1fr);gap:28px;align-items:start;margin-top:18px}
 .edit-nav{position:sticky;top:96px;display:flex;flex-direction:column;gap:2px}
@@ -517,7 +523,7 @@ footer.pie{margin-top:56px;background:var(--blanco);border-top:1px solid var(--t
 .mov{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--trazo);font-size:14px}
 .mov small{display:block;color:var(--tenue);font-weight:600}
 @media(max-width:1400px){
-  /* las 8 pestañas ya no caben junto al logo: pasan a su propia fila, centradas bajo el buscador (como las categorías de Airbnb) */
+  /* las 8 pestañas ya no caben junto al logo: pasan a su propia fila, centradas bajo el buscador */
   .cab{grid-template-columns:1fr auto;grid-template-areas:"logo der" "busq busq" "tabs tabs";column-gap:8px;padding-top:4px;padding-bottom:0}
   .cab-tabs{border-top:1px solid var(--trazo);margin-top:8px}
   .cat{padding:12px 10px 10px}
@@ -533,7 +539,7 @@ footer.pie{margin-top:56px;background:var(--blanco);border-top:1px solid var(--t
   .busq .lupa{width:44px;height:44px;padding:0;margin-right:6px}.busq .lupa span{display:none}
   .sug{top:64px;width:100%;border-radius:18px}
   .busq-mini span.tenue{display:none}
-  /* páginas interiores en móvil (como airbnb.com en el celular): logo + avatar arriba y la pastilla a TODO el ancho debajo;
+  /* páginas interiores en móvil: logo + avatar arriba y la pastilla a TODO el ancho debajo;
      al hacer scroll en la portada queda solo la pastilla. Antes las tres cosas iban en una fila y el logo se montaba sobre la pastilla. */
   .cab.simple{grid-template-columns:1fr auto;grid-template-areas:"logo der" "mini mini";padding-bottom:10px}
   .cab.chica{grid-template-columns:1fr;grid-template-areas:"mini";padding-top:8px;padding-bottom:8px}
@@ -547,7 +553,7 @@ footer.pie{margin-top:56px;background:var(--blanco);border-top:1px solid var(--t
 }
 @media(max-width:560px){.cab-logo .wm{font-size:20px!important}.cab-der .av{width:34px;height:34px}}
 /* pantallas de app (shell(pantalla=…)): en móvil la mensajería no lleva la pastilla de búsqueda y el chat
-   ocupa toda la pantalla con su propia cabecera (como WhatsApp / la bandeja de Airbnb en el celular) */
+   ocupa toda la pantalla con su propia cabecera */
 @media(max-width:899px){
   body.pcg-msj .cab.simple{grid-template-columns:1fr auto;grid-template-areas:"logo der";padding-bottom:8px}
   body.pcg-msj .cab.simple .cab-mini{display:none}
@@ -606,7 +612,7 @@ button.btn,a.btn,button.chip,a.chip,.redondo{min-height:44px}.redondo{min-width:
 .pcg-dlg h3{margin:0 0 8px;font-size:19px;color:var(--noche);flex:none}.pcg-dlg p,.pcg-dlg .msg{margin:0 0 20px;color:var(--tenue);font-size:15px;line-height:1.45}
 .pcg-dlg .msg{width:100%;min-height:0;flex:0 1 auto;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:0 2px}
 .pcg-dlg .btn{width:100%;padding:14px 18px;font-size:15.5px;flex:none}.pcg-dlg .btn.mal{background:var(--rojo)}.pcg-dlg .txt{display:block;width:100%;margin-top:6px;padding:12px;border:0;background:transparent;color:var(--noche);font-weight:700;font-size:15px;cursor:pointer;font-family:inherit;border-radius:12px;flex:none}.pcg-dlg .txt:hover{background:var(--gris)}
-/* Móvil: el diálogo es una HOJA INFERIOR (como Airbnb en el celular). El contenido largo (p. ej. el
+/* Móvil: el diálogo es una HOJA INFERIOR. El contenido largo (p. ej. el
    resumen de pago con el desglose abierto) se desplaza DENTRO de la hoja y los botones quedan
    siempre a la vista (queja del director, 28-sep-2026: "la web debe de ser responsiva"). */
 @media (max-width:600px){.pcg-dlg{align-items:flex-end;padding:0}.pcg-dlg .caja{max-width:none;border-radius:22px 22px 0 0;padding:12px 18px calc(14px + env(safe-area-inset-bottom,0px));max-height:92vh;max-height:92dvh;animation:subir .22s ease-out;box-shadow:0 -8px 30px rgba(10,27,61,.25)}
@@ -759,6 +765,14 @@ from web.anfitrion_inicio import CSS as _CSS_INICIO_ANF  # noqa: E402 — tabler
 CSS += _CSS_INICIO_ANF
 from web.vista_anfitrion import CSS_TODO as _CSS_VISTAS_ANF  # noqa: E402 — kit + vistas del modo anfitrión (16-nov-2026)
 CSS += _CSS_VISTAS_ANF
+from web.estilos_v2 import CSS as _CSS_V2  # noqa: E402 — capa visual v2 (21-dic-2026): lo último, gana
+CSS += _CSS_V2
+from web.estilos_v3 import CSS as _CSS_V3  # noqa: E402 — rediseño v3 (dic-2026): lo último, gana
+CSS += _CSS_V3
+from web.estilos_v3_jugador import CSS as _CSS_V3_JUG  # noqa: E402 — v3: páginas del jugador
+CSS += _CSS_V3_JUG
+from web.estilos_v3_anfitrion import CSS as _CSS_V3_ANF  # noqa: E402 — v3: modo anfitrión
+CSS += _CSS_V3_ANF
 
 
 def e(s) -> str:
@@ -864,12 +878,12 @@ def wordmark(tam: int = 22, href: str = "/", color: str = "blanco") -> str:
 
 
 def logo_apilado(href: str = "/") -> str:
-    """Logo grande de dos líneas del pie ("CANCHA / LIBRE" en blanco); con otra
-    marca, el wordmark normal."""
+    """Logo de dos líneas del pie ("CANCHA / LIBRE", azul sobre el pie claro
+    del rediseño v3); con otra marca, el wordmark normal."""
     if _logo_propio_cl():
         return (f"<a class='wm-apilado' href='{href}' aria-label='{MARCA}'>"
-                f"<img src='/static/brand/cl_apilado_blanco.png' alt='{MARCA}' width='236' height='101'></a>")
-    return wordmark(24, href)
+                f"<img src='/static/brand/cl_apilado_azul.png' alt='{MARCA}' width='236' height='101'></a>")
+    return wordmark(24, href, color="azul")
 
 
 def _logo_url() -> str:
@@ -939,7 +953,7 @@ def desglose_cargo_html(desglose: list, simbolo: str, regla: str = "") -> str:
 def marcas_pago() -> str:
     return ("<div class='marcas'><span class='yape'>Yape</span><span class='visa'>VISA</span>"
             "<span class='mc'><i></i><i></i></span>"
-            "<span class='candado'>🔒 Pago seguro · Culqi</span></div>")
+            "<span class='candado'>Pago seguro · Culqi</span></div>")
 
 
 def selector_medio_pago(pasarela: str = "culqi", nombre: str = "", etiqueta: str = "") -> str:
@@ -964,12 +978,12 @@ def selector_medio_pago(pasarela: str = "culqi", nombre: str = "", etiqueta: str
             nom = "el pago de prueba"
         elif pasarela == "libelula":
             chip = f"📱 {e(etiqueta or 'Libélula · QR o tarjeta')}"
-            pie = f"🔒 Pago seguro · {e(nombre or 'Libélula')} (QR interoperable, tarjeta o Tigo Money)"
+            pie = f"Pago seguro · {e(nombre or 'Libélula')} (QR interoperable, tarjeta o Tigo Money)"
             corto = "📱 " + e(nombre or "Libélula")
             nom = nombre or "Libélula"
         else:
             chip = f"💳 {e(etiqueta or nombre or pasarela)}"
-            pie = f"🔒 Pago seguro · {e(nombre or pasarela)} (tarjeta Visa, Mastercard o Diners)"
+            pie = f"Pago seguro · {e(nombre or pasarela)} (tarjeta Visa, Mastercard o Diners)"
             corto = "💳 " + e(nombre or pasarela)
             nom = nombre or pasarela
         return (f"<div class='medio-pago' id='medioPago'><div class='mp-t'>¿Cómo quieres pagar?</div><div class='chips'>"
@@ -978,7 +992,7 @@ def selector_medio_pago(pasarela: str = "culqi", nombre: str = "", etiqueta: str
     return ("<div class='medio-pago' id='medioPago'><div class='mp-t'>¿Cómo quieres pagar?</div><div class='chips'>"
             "<button type='button' class='chip sel' data-medio='yape'><span class='yape'>Yape</span> Yape <small>Recomendado</small></button>"
             "<button type='button' class='chip' data-medio='tarjeta'><span class='visa'>VISA</span><span class='mc'><i></i><i></i></span> Tarjeta</button>"
-            "</div><div class='sub' style='font-size:12px;margin-top:8px'>🔒 Pago seguro · Culqi</div></div>")
+            "</div><div class='sub' style='font-size:12px;margin-top:8px'>Pago seguro · Culqi</div></div>")
 
 
 def medio_pago_mini(pasarela: str = "culqi") -> str:
@@ -1064,7 +1078,7 @@ def selector_medio_directo(directo: dict) -> str:
     if medios:
         chips += (f"<button type='button' class='chip{'' if culqi else ' sel'}' data-medio='voucher' data-nombre='comprobante' "
                   f"data-corto='🧾 Comprobante'>🧾 Pagar con comprobante</button>")
-    pie = ("🔒 Pagas directo al club" + (" · Culqi" if culqi else "")
+    pie = ("Pagas directo al club" + (" · Culqi" if culqi else "")
            + (f". Con comprobante: {nombres}; el club lo confirma." if medios else "."))
     return ("<div class='medio-pago' id='medioPago'><div class='mp-t'>¿Cómo quieres pagar?</div>"
             f"<div class='chips'>{chips}</div><div class='sub' style='font-size:12px;margin-top:8px'>{pie}</div></div>")
@@ -1156,7 +1170,7 @@ def footer() -> str:
         f"</div><div class='pie-bajo'><div>© {em['anio']} {MARCA} · {em['razon_social']} · {em['doc_etiqueta']} {em['ruc']} · {em['ciudad']} · "
         f"<a href='mailto:{em['correo']}'>{em['correo']}</a></div>"
         "<div><a href='/legal/terminos'>Términos</a><a href='/legal/privacidad'>Privacidad</a><a href='/legal/devoluciones'>Devoluciones</a>"
-        "<a href='/libro-de-reclamaciones'>Libro de Reclamaciones</a></div>"
+        f"<a class='libro-b' href='/libro-de-reclamaciones'>{_iconos.svg('libro', 15)}Libro de Reclamaciones</a></div>"
         "</div></div></footer>")
 
 
@@ -1195,43 +1209,63 @@ def chip_sesion(ses: dict | None, volver: str = "/") -> str:
 PLAY_URL = "https://play.google.com/store/apps/details?id=pe.ebim.pichangol"
 
 
+def _mi(nombre: str) -> str:
+    """Ícono de línea de un ítem del menú ☰ (rediseño v3: sin emoji)."""
+    from web import iconos
+    return iconos.svg(nombre, 18)
+
+
 def menu_cuenta(ses: dict | None, volver: str = "/", modo: str = "") -> str:
-    """Lado derecho de la cabecera, como Airbnb: "Modo anfitrión" · avatar (la
-    foto de Google si hay sesión) · botón ☰ con el menú desplegable."""
+    """Lado derecho de la cabecera (rediseño v3): pastilla suave "Modo
+    anfitrión" · mensajes y avisos con contador (con sesión) o "Iniciar sesión"
+    (sin ella) · pastilla [☰ + avatar] que abre el menú desplegable."""
     from web import sesion as _s
     from urllib.parse import quote as _q
     entrar = f"/entrar?volver={_q(volver, safe='')}"
     if ses:
         nombre = ses.get("nombre") or ses.get("email") or ""
         cuenta = (f"<div class='yo'>{_avatar(ses)}<div><b>{e(nombre)}</b><small>{e(ses.get('email'))}</small></div></div>"
-                  "<hr><a class='b' href='/perfil'>👤 Perfil</a><a class='b' href='/mensajes'>💬 Mensajes <span class='bdg-msj' data-badge-mensajes hidden style='background:#E0245E;color:#fff;border-radius:99px;font-size:12px;font-weight:800;padding:1px 7px;margin-left:6px'></span></a><a class='b' href='/buscar'>🔎 Busca tu cancha</a><a class='b' href='/novedades'>📰 Novedades</a><a class='b' href='/canales'>📢 Canales</a><a class='b' href='/partidos'>⚽ Juega ya</a><a class='b' href='/notificaciones'>🔔 Notificaciones <span data-badge-avisos hidden style='background:#E0245E;color:#fff;border-radius:99px;font-size:12px;font-weight:800;padding:1px 7px;margin-left:6px'></span></a><a class='b' href='/mis-reservas'>📅 Mis reservas</a><a class='b' href='/mis-favoritos'>♥ Mis favoritos</a>"
-                  "<button type='button' onclick='window.pcgSalir&&pcgSalir()'>Cerrar sesión</button>")
-        avatar = f"<a class='redondo' href='/perfil' title='{e(ses.get('email'))}' aria-label='Tu perfil'>{_avatar(ses)}</a>"
+                  f"<hr><a class='b' href='/perfil'>{_mi('v3_usuario')}Perfil</a>"
+                  f"<a class='b' href='/mensajes'>{_mi('chat')}Mensajes <span class='bdg' data-badge-mensajes hidden></span></a>"
+                  f"<a class='b' href='/mis-reservas'>{_mi('calendario')}Mis reservas</a>"
+                  f"<a class='b' href='/mis-favoritos'>{_mi('v3_corazon')}Mis favoritos</a>"
+                  f"<a class='b' href='/notificaciones'>{_mi('campana')}Notificaciones <span class='bdg' data-badge-avisos hidden></span></a>"
+                  f"<a href='/buscar'>{_mi('lupa')}Busca tu cancha</a><a href='/partidos'>{_mi('futbol')}Juega ya</a>"
+                  f"<a href='/novedades'>{_mi('v3_noticias')}Novedades</a><a href='/canales'>{_mi('v3_megafono')}Canales</a>"
+                  f"<button type='button' onclick='window.pcgSalir&&pcgSalir()'>{_mi('v3_salir')}Cerrar sesión</button>")
+        medio = (f"<a class='cab-ic' href='/mensajes' aria-label='Mensajes' title='Mensajes'>{_mi('chat')}"
+                 "<span class='pt' data-badge-mensajes hidden></span></a>"
+                 f"<a class='cab-ic' href='/notificaciones' aria-label='Notificaciones' title='Notificaciones'>{_mi('campana')}"
+                 "<span class='pt' data-badge-avisos hidden></span></a>")
     else:
         if _s.activo():
             cuenta = f"<a class='b' href='{entrar}'>Iniciar sesión o registrarse</a>"
         else:
             cuenta = f"<a class='b' href='{PLAY_URL}' rel='noopener'>Iniciar sesión en la app</a>"
-        # Rediseño azul: sin sesión va la pastilla "Iniciar sesión o registrarse" (en el celular, "Entrar").
-        avatar = (f"<a class='entrar-pill' href='{entrar if _s.activo() else PLAY_URL}'>"
-                  "<span class='l'>Iniciar sesión o registrarse</span><span class='c'>Entrar</span></a>")
-    # "Modo anfitrión" abre el panel del dueño EN LA WEB (como airbnb.com/hosting);
-    # dentro del panel el enlace se vuelve "Cambiar a modo jugador".
+        # Sin sesión: botón azul "Iniciar sesión" (en el celular, "Entrar").
+        medio = (f"<a class='entrar-pill' href='{entrar if _s.activo() else PLAY_URL}'>"
+                 "<span class='l'>Iniciar sesión</span><span class='c'>Entrar</span></a>")
+    # "Modo anfitrión" abre el panel del dueño EN LA WEB; dentro del panel el
+    # enlace se vuelve "Cambiar a modo jugador".
     host = ("<a class='host' href='/'>Cambiar a modo jugador</a>" if modo == "anfitrion"
             else f"<a class='host' href='{'/anfitrion' if (ses or _s.activo()) else PLAY_URL}'>Modo anfitrión</a>")
+    import academia_plan as _ap
     return (
         "<div class='cab-der'>"
         f"{host}"
-        f"{avatar}"
-        "<div class='menu'><button type='button' class='redondo' id='btnMenu' aria-label='Menú' aria-expanded='false'>"
-        f"{_HAMB_SVG}</button>"
+        f"{medio}"
+        "<div class='menu'><button type='button' class='usr-pill' id='btnMenu' aria-label='Menú de la cuenta' aria-expanded='false'>"
+        f"{_HAMB_SVG}<span class='av'>{_avatar(ses)}</span></button>"
         f"<div class='menu-panel' id='menuPanel' role='menu'>{cuenta}<hr>"
-        f"<a href='/tenis'>🎾 {e(_titulo_raquetas())}</a><a href='/#como'>Cómo funciona</a><a href='/ayuda'>Centro de ayuda</a><hr>"
+        f"<a href='/canchas'>{_mi('cancha')}Canchas</a>"
+        + (f"<a href='/canchas?deporte=academias'>{_mi('academias')}Academias</a>" if _ap.paises_habilitados() else "")
+        + f"<a href='/tenis'>{_mi('tenis')}{e(_titulo_raquetas())}</a><a href='/marketplace'>{_mi('tienda')}Tienda</a>"
+        "<a href='/#como'>Cómo funciona</a><a href='/ayuda'>Centro de ayuda</a><hr>"
         + ("<a class='b' href='/'>Cambiar a modo jugador</a>" if modo == "anfitrion" else "<a class='b' href='/anfitrion'>Modo anfitrión</a>")
         + f"<a href='/anfitrion/nueva'>Pon tu cancha en {MARCA}</a>"
         f"<a href='{PLAY_URL}' rel='noopener'>Descarga la app</a><hr>"
         "<a href='/legal/terminos'>Términos y condiciones</a><a href='/legal/devoluciones'>Cambios y devoluciones</a>"
-        "<a href='/libro-de-reclamaciones'>📕 Libro de Reclamaciones</a>"
+        f"<a href='/libro-de-reclamaciones'>{_mi('libro')}Libro de Reclamaciones</a>"
         "</div></div></div>")
 
 
@@ -1241,45 +1275,72 @@ def busq_mini(href: str = "/canchas", id_: str = "") -> str:
     # la izquierda + dos líneas ("¿Dónde juegas?" / "Cualquier zona · …").
     from web import iconos
     return (f"<a class='busq-mini' href='{href}'{(' id=' + chr(39) + id_ + chr(39)) if id_ else ''}><i class='lupa-mov'>{LUPA_SVG}</i>"
-            "<div class='mov'><b>¿Dónde juegas?</b><small>Cualquier zona · Cualquier deporte · Cuándo quieras</small></div>"
+            "<div class='mov'><b>¿Dónde juegas hoy?</b><small>Cualquier zona · Cualquier deporte · Cuándo quieras</small></div>"
             f"<span>{iconos.svg('pin', 18)}Dónde</span><span>{iconos.svg('calendario', 18)}Cuándo</span>"
             f"<span>{iconos.svg('reloj', 18)}Hora</span><i>{LUPA_SVG}<b>Buscar</b></i></a>")
 
 
-_CAB_LINKS = "<nav class='cab-links' aria-label='Ayuda'><a href='/#como'>Cómo funciona</a><a href='/ayuda'>Centro de ayuda</a></nav>"
+def _cab_links(seccion: str = "") -> str:
+    """Enlaces del centro de la barra (portada y explorador): las secciones del
+    sitio. `seccion` marca la activa ("canchas" | "academias" | "raquetas" |
+    "liga" | "tienda")."""
+    import academia_plan as _ap
+    items = [("canchas", "/canchas", "Canchas")]
+    if _ap.paises_habilitados():
+        items.append(("academias", "/canchas?deporte=academias", "Academias"))
+    items += [("raquetas", "/tenis", _titulo_raquetas()), ("liga", "/liga", "Liga y retos"), ("tienda", "/marketplace", "Tienda")]
+    return ("<nav class='cab-links' aria-label='Secciones'>"
+            + "".join(f"<a href='{h}'{' class=' + chr(39) + 'sel' + chr(39) + ' aria-current=' + chr(39) + 'page' + chr(39) if k == seccion else ''}>{e(t)}</a>"
+                      for k, h, t in items) + "</nav>")
 
 
 def cabecera(*, tabs: str = "", busq: str = "", ses: dict | None = None, volver: str = "/", modo: str = "",
-             extra_banda: str = "") -> str:
-    """Cabecera del rediseño azul (PDF del diseñador, nov-2026), en franjas:
-    1. barra azul: logo blanco · Cómo funciona / Centro de ayuda · Modo
-       anfitrión + Iniciar sesión (o avatar) + ☰;
-    2. fila blanca con las pastillas por deporte (`tabs`, solo explorador);
-    3. franja celeste con el buscador grande (`busq`) y las amenidades rápidas
-       (`extra_banda`) o, en las páginas interiores, el buscador chico.
-    En modo anfitrión las pestañas (Hoy, Calendario…) van dentro de la barra y
-    no hay franja. Al hacer scroll en el explorador se compacta: quedan la
-    barra y la pastilla chica al centro (`.cab.chica` + `header.compacta`)."""
-    anf = modo == "anfitrion"
-    if anf:
-        # Rediseño del modo anfitrión (16-nov-2026): barra blanca con los cinco desplegables.
+             extra_banda: str = "", hero: str = "", seccion: str = "") -> str:
+    """Cabecera pública del rediseño v3 (dic-2026): BLANCA y fija, con una
+    línea de acento azul arriba.
+    1. barra: logo azul · secciones del sitio (portada / explorador) o la
+       pastilla chica del buscador (páginas interiores) · "Modo anfitrión" +
+       mensajes / avisos (o "Iniciar sesión") + pastilla [☰ + avatar];
+    2. franja blanca con el buscador flotante (`busq`, solo explorador);
+    3. fila de categorías por deporte (`tabs`) con "Filtros" a la derecha
+       (`extra_banda`).
+    Ya no hay banner oscuro: el catálogo entra en el primer pantallazo (`hero`
+    se conserva en la firma por compatibilidad y no se pinta). En modo
+    anfitrión delega en `nav_anfitrion.barra`. Al hacer scroll en el
+    explorador la barra se compacta (`.cab.chica` + `header.compacta`)."""
+    if modo == "anfitrion":
         from web import nav_anfitrion
         return nav_anfitrion.barra(ses, tabs, volver)
-    clase = "" if busq else (" anfitrion" if anf else " simple")
+    clase = "" if busq else " simple"
     barra = (f"<div class='cl-barra'><div class='wrap-xl cab{clase}'>"
-             f"<div class='cab-logo'>{wordmark(24, '/anfitrion' if anf else '/')}</div>"
-             + (f"<nav class='cab-tabs' aria-label='Secciones'>{tabs}</nav>" if (tabs and anf) else "")
-             + ("" if anf else _CAB_LINKS)
-             + (f"<div class='cab-mini'>{busq_mini('#', 'busqMini')}</div>" if busq else "")
+             f"<div class='cab-logo'>{wordmark(24, '/', color='azul')}</div>"
+             + (_cab_links(seccion or "canchas") if busq else "")
+             + f"<div class='cab-mini'>{busq_mini('#', 'busqMini') if busq else busq_mini('/canchas')}</div>"
              + f"{menu_cuenta(ses, volver, modo)}</div></div>")
-    fila_tabs = (f"<div class='cl-fila-tabs'><div class='wrap-xl'><nav class='cab-tabs cl-pills' aria-label='Deportes'>{tabs}</nav></div></div>"
-                 if (tabs and not anf) else "")
-    banda = ("" if anf else
-             f"<div class='cl-banda{' grande' if busq else ''}'><div class='wrap-xl cl-banda-in'>"
-             + (f"<div class='cab-busq'>{busq}</div>{extra_banda}" if busq else busq_mini('/canchas'))
-             + "</div></div>")
-    return (f"<header class='nav abnb cl{' cl-anf' if anf else ''}'>{barra}{fila_tabs}{banda}"
+    banda = (f"<div class='cl-banda grande'><div class='wrap-xl cl-banda-in'><div class='cab-busq'>{busq}</div></div></div>"
+             if busq else "")
+    fila_tabs = (f"<div class='cl-fila-tabs'><div class='wrap-xl cl-fila-in'><nav class='cab-tabs cl-cats' aria-label='Deportes'>{tabs}</nav>"
+                 f"{extra_banda}</div></div>" if tabs else "")
+    return (f"<header class='nav abnb cl'>{barra}{banda}{fila_tabs}"
             f"</header><script src='{_seg().url_nav()}'></script>")
+
+
+def barra_movil(ses: dict | None = None) -> str:
+    """Barra inferior fija del celular (≤900 px): Explorar · Favoritos ·
+    Reservas · Anfitrión · Perfil. La pone `shell()` en las páginas públicas y
+    de la cuenta; no va en el chat a pantalla completa, en el modo anfitrión ni
+    donde hay barra fija de reserva (`con_barra`)."""
+    from web import iconos
+    ruta = RUTA_REQUEST.get() or "/"
+    items = (("/", "Explorar", "lupa", ruta in ("/", "/canchas") or ruta.startswith("/canchas/") or ruta.startswith("/reservar")),
+             ("/mis-favoritos", "Favoritos", "v3_corazon", ruta.startswith("/mis-favoritos")),
+             ("/mis-reservas", "Reservas", "calendario", ruta.startswith("/mis-reservas") or ruta.startswith("/reserva/")),
+             ("/anfitrion", "Anfitrión", "v3_casa", False),
+             ("/perfil", "Perfil", "v3_usuario", ruta.startswith("/perfil") or ruta.startswith("/cuenta")))
+    return ("<nav class='tabbar' aria-label='Navegación principal'>"
+            + "".join(f"<a href='{h}'{' class=' + chr(39) + 'sel' + chr(39) + ' aria-current=' + chr(39) + 'page' + chr(39) if on else ''}>"
+                      f"{iconos.svg(ic, 22)}<span>{t}</span></a>" for h, t, ic, on in items)
+            + "</nav>")
 
 
 # JS de la cabecera: menú ☰ (abre/cierra, se cierra al hacer clic fuera o con
@@ -1553,6 +1614,9 @@ BASE_REQUEST: _cv.ContextVar[str] = _cv.ContextVar("pcg_base_request", default="
 # poner la barra del modo anfitrión en TODO `/anfitrion/*` y marcar el módulo actual.
 RUTA_REQUEST: _cv.ContextVar[str] = _cv.ContextVar("pcg_ruta_request", default="")
 
+RUTAS_CUENTA = ("/perfil", "/mis-reservas", "/mi-billetera", "/mis-pagos", "/mis-puntos", "/mis-bonos", "/mis-ordenes",
+                "/mi-nivel", "/mi-pais", "/mis-clases", "/mis-pedidos-bodega", "/mis-favoritos", "/notificaciones",
+                "/referidos", "/novedades", "/canales", "/mensajes", "/cuenta", "/pro", "/liga", "/partidos", "/pichangas", "/reserva")
 META_NOINDEX = "<meta name='robots' content='noindex,nofollow'>"
 
 
@@ -1594,7 +1658,12 @@ def shell(titulo: str, cuerpo: str, *, desc: str = "", extra_head: str = "",
     if anf and not nav:
         nav = cabecera(ses=sesion, volver="/anfitrion", modo="anfitrion")
     anf = anf or "class='nav anf-cab'" in (nav or "")
-    clases = " ".join(c for c in ("con-barra" if con_barra else "", "pcg-anf" if anf else "",
+    # Páginas de la CUENTA del jugador: fondo suave, sin buscador y pie compacto (estilos_v2).
+    ruta = RUTA_REQUEST.get() or ""
+    cuenta = bool(sesion) and not anf and not pantalla and any(ruta == p or ruta.startswith(p + "/") for p in RUTAS_CUENTA)
+    # Barra inferior del celular (v3): públicas y de cuenta; nunca con la barra fija de reserva, el chat ni el anfitrión.
+    con_tabbar = not anf and not con_barra and pantalla != "chat"
+    clases = " ".join(c for c in ("pcg-cta" if cuenta else "", "con-barra" if con_barra else "", "pcg-anf" if anf else "",
                                   {"chat": "pcg-chat", "mensajes": "pcg-msj"}.get(pantalla, "")) if c)
     vp_extra = ",interactive-widget=resizes-content" if pantalla == "chat" else ""
     import config as _cfg
@@ -1624,7 +1693,8 @@ def shell(titulo: str, cuerpo: str, *, desc: str = "", extra_head: str = "",
         + "</head><body" + (f" class='{clases}'" if clases else "") + ">"
         f"{nav or nav_simple(sesion)}"
         f"<main class='{'wrap-xl' if ancho else 'wrap'}'>{cuerpo}</main>"
-        + ("" if pantalla == "chat" else footer()) +
+        + ("" if pantalla == "chat" else footer())
+        + ("<div class='tabbar-esp' aria-hidden='true'></div>" + barra_movil(sesion) if con_tabbar else "") +
         "</body></html>")
     if "data-badge-avisos" in page:
         # Avisos nuevos desde el último que se vio en /notificaciones (localStorage).

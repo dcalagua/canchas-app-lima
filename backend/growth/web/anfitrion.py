@@ -252,7 +252,7 @@ def _tarjeta_res(r: dict, c: dict | None, hoy: date) -> str:
     dia = horarios.etiqueta_dia(fecha, hoy)
     dia = (dia + " · ") if dia in ("Hoy", "Mañana") else ""
     web = str(r.get("id") or "").startswith("web_")
-    medio_txt = {"yape": "📱 Yape", "tarjeta": "💳 Tarjeta", "efectivo": "💵 Efectivo", "sena": "🔒 Seña", "manual": "✍️ Manual", "bono": "🎟️ Bono"}.get(medio, "")
+    medio_txt = {"yape": "Yape", "tarjeta": "Tarjeta", "efectivo": "Efectivo", "sena": "Seña", "manual": "Manual", "bono": "Bono"}.get(medio, "")
     return (f"<div class='anf-res' data-fecha='{e(fecha)}' data-pagado='{1 if pagado else 0}' data-medio='{grupo_medio(r)}'>"
             f"<div class='anf-res-cab'><span class='hora'>{e(r.get('hora_inicio'))}–{e(r.get('hora_fin'))}</span>"
             f"<span class='sub anf-res-dia'>{e(dia)}{e(horarios.fecha_larga(fecha))}</span></div>"
@@ -261,9 +261,9 @@ def _tarjeta_res(r: dict, c: dict | None, hoy: date) -> str:
             f"<div class='sub anf-res-det'>{e(r.get('usuario') or '')}{(' · ' + e(tel)) if tel else ''}{' · reserva web' if web else ''}</div></div>"
             f"<b class='anf-precio'>{e(sim)} {int(r.get('precio') or 0):.2f}</b></div>"
             f"<div class='acc'>{pill}" + (f"<span class='pill gris'>{medio_txt}</span>" if medio_txt and not (pagado and medio in ("yape", "tarjeta")) else "")
-            + (f"<a class='btn sec' href='https://wa.me/{e(''.join(ch for ch in tel if ch.isdigit()))}' target='_blank' rel='noopener' aria-label='WhatsApp a {e(jugador)}'>💬 WhatsApp</a>" if tel else "")
-            + ("" if noshow else (f"<button type='button' class='btn' data-pagar='{e(r.get('id'))}' data-v='1'>✅ Marcar pagada</button>" if not pagado
-               else (f"<button type='button' class='btn sec' data-pagar='{e(r.get('id'))}' data-v='0'>↩ Marcar por cobrar</button>" if medio not in ("yape", "tarjeta") else "")))
+            + (f"<a class='btn sec' href='https://wa.me/{e(''.join(ch for ch in tel if ch.isdigit()))}' target='_blank' rel='noopener' aria-label='WhatsApp a {e(jugador)}'>{iconos.svg('whatsapp', 16, 'ic-l anf-ib')}WhatsApp</a>" if tel else "")
+            + ("" if noshow else (f"<button type='button' class='btn' data-pagar='{e(r.get('id'))}' data-v='1'>{iconos.svg('check', 16, 'ic-l anf-ib')}Marcar pagada</button>" if not pagado
+               else (f"<button type='button' class='btn sec' data-pagar='{e(r.get('id'))}' data-v='0'>{iconos.svg('deshacer', 16, 'ic-l anf-ib')}Marcar por cobrar</button>" if medio not in ("yape", "tarjeta") else "")))
             + ("" if noshow or (pagado and medio in ("yape", "tarjeta")) else f"<button type='button' class='btn sec' data-noshow='{e(r.get('id'))}'>No-show</button>")
             + "</div></div>")
 
@@ -1430,7 +1430,7 @@ def _tarjeta_cuenta_cobro(cuenta: dict | None, res: dict, pais_iso: str, ses: di
                   f"{' Los pagos por Yape/Plin los hacemos a mano; con cuenta bancaria entras al lote automático del banco.' if res.get('canal') == 'manual' and pais_iso == 'PE' else ''}</small></div>"
                   "<button type='button' class='btn sec' id='ccEditar'>Cambiar</button></div>")
     else:
-        estado = ("<div class='cc-actual sin'><span class='ico'>⚠️</span><div><b>Aún no registraste dónde cobrar</b>"
+        estado = (f"<div class='cc-actual sin'><span class='ico'>{iconos.svg('alerta', 20)}</span><div><b>Aún no registraste dónde cobrar</b>"
                   f"<small>{'Ya tienes plata por recibir: ' if hay_pendiente else ''}Regístrala para que {MARCA} pueda transferirte."
                   "</small></div><button type='button' class='btn' id='ccEditar'>Registrar cuenta</button></div>")
     return (f"<section class='va-panel mc-cc' id='cuentaCobro'><h2>Cuenta de cobro</h2>{estado}"
@@ -1708,7 +1708,7 @@ def pagina_editar_cancha(request: Request, cancha_id: str) -> HTMLResponse:
 <form id='fEdit' class='edit-form' autocomplete='off' novalidate>
  <section class='va-panel edit-sec' id='sec-fotos'><h2>Fotos</h2><p class='sub'>La primera es la portada en Explorar y en la ficha. Hasta {catalogos.MAX_FOTOS} fotos.</p>{_nota_fotos_local(c)}
   <div class='edit-fotos' id='fotos'>{fotos_html}</div>
-  <div class='acciones' style='margin-top:12px'><label class='btn sec' for='inFotos'>📷 Agregar fotos</label><input type='file' id='inFotos' accept='image/*' multiple hidden{' disabled' if not almacen.disponible() else ''}>
+  <div class='acciones' style='margin-top:12px'><label class='btn sec' for='inFotos'>{iconos.svg('camara', 16, 'ic-l anf-ib')}Agregar fotos</label><input type='file' id='inFotos' accept='image/*' multiple hidden{' disabled' if not almacen.disponible() else ''}>
   <span class='sub' id='fotosMsg' style='margin:0'>{'' if almacen.disponible() else 'La subida de fotos desde la web no está disponible en este ambiente; súbelas desde la app.'}</span></div>
  </section>
  <section class='va-panel edit-sec' id='sec-nombre'><h2>Nombre</h2>
@@ -1722,7 +1722,7 @@ def pagina_editar_cancha(request: Request, cancha_id: str) -> HTMLResponse:
  </section>
  <section class='va-panel edit-sec' id='sec-precio'><h2>Precio y promociones</h2>
   {_bloque_precio(sim, c)}
-  <label style='margin-top:18px'>⚡ Hora feliz (descuento en horas valle)</label>
+  <label style='margin-top:18px'>Hora feliz (descuento en horas valle)</label>
   {_chips('descuento_valle', catalogos.DESCUENTOS_VALLE, int(c.get('descuento_valle') or 0), fmt=lambda v: 'Sin descuento' if v == 0 else f'−{v} %')}
   <div id='valleWrap' class='row' style='margin-top:10px'{'' if int(c.get('descuento_valle') or 0) > 0 else ' hidden'}>
    <div><label for='valle_desde'>Desde</label>{_select_hora('valle_desde', c.get('valle_desde') or '07:00')}</div>
@@ -2006,13 +2006,13 @@ def pagina_editar_local(request: Request, cancha_id: str) -> HTMLResponse:
 <div class='edit-grid'>
 <nav class='edit-nav'>{nav}</nav>
 <form id='fLocal' class='edit-form' autocomplete='off' novalidate>
- <section class='va-panel edit-sec' id='sec-fotos'><h2>📷 Fotos del local</h2>
+ <section class='va-panel edit-sec' id='sec-fotos'><h2>Fotos del local</h2>
   <p class='sub'>Sube fotos reales de tu local (cancha, ingreso, vestuarios…). {MARCA} necesita al menos <b>{min_local or 3}</b> fotos tuyas.{plazo_txt}
   Las marcadas <b>Google</b> son temporales: no cuentan y se quitarán; puedes quitarlas tú cuando subas las tuyas. La primera foto es la portada.</p>
   <div id='contFotos' class='aviso' style='margin:10px 0'></div>
   <div class='edit-fotos' id='fotos'></div>
-  <div class='acciones' style='margin-top:12px'><label class='btn sec' for='inFotos'>📷 Subir fotos del local</label><input type='file' id='inFotos' accept='image/*' multiple hidden{' disabled' if not almacen.disponible() else ''}>
-  <button type='button' class='btn sec' id='btnSinGoogle' hidden>🧹 Quitar las de Google</button>
+  <div class='acciones' style='margin-top:12px'><label class='btn sec' for='inFotos'>{iconos.svg('camara', 16, 'ic-l anf-ib')}Subir fotos del local</label><input type='file' id='inFotos' accept='image/*' multiple hidden{' disabled' if not almacen.disponible() else ''}>
+  <button type='button' class='btn sec' id='btnSinGoogle' hidden>{iconos.svg('basura', 16, 'ic-l anf-ib')}Quitar las de Google</button>
   <span class='sub' id='fotosMsg' style='margin:0'>{'' if almacen.disponible() else 'La subida de fotos desde la web no está disponible en este ambiente; súbelas desde la app.'}</span></div>
  </section>
  <section class='va-panel edit-sec' id='sec-local'><h2>Nombre y dirección</h2>
@@ -3064,7 +3064,7 @@ def pagina_agregar_cancha(request: Request, cancha_id: str, deporte: str = "") -
   <p class='sub'>{_texto_fotos_obligatorias(min_fotos)} Tu local tiene {len(heredadas)}: <b>sube {faltan_fotos} más</b> para agregar esta cancha.</p>
   <div class='pill warn' id='fotosCont' style='display:inline-block;margin:2px 0 10px'>0 de {faltan_fotos} fotos</div>
   <div class='edit-fotos' id='fotos'></div>
-  <div class='acciones' style='margin-top:12px'><label class='btn sec' for='inFotos'>📷 Agregar fotos</label><input type='file' id='inFotos' accept='image/*' multiple hidden{'' if almacen.disponible() else ' disabled'}>
+  <div class='acciones' style='margin-top:12px'><label class='btn sec' for='inFotos'>{iconos.svg('camara', 16, 'ic-l anf-ib')}Agregar fotos</label><input type='file' id='inFotos' accept='image/*' multiple hidden{'' if almacen.disponible() else ' disabled'}>
   <span class='sub' id='fotosMsg' style='margin:0'>{'' if almacen.disponible() else 'La subida de fotos no está disponible en este ambiente; súbelas desde la app.'}</span></div>
  </section>"""
     lista = "".join(f"<li>{_deporte(c.get('deporte'))[1]} {e(c['nombre'])} · {e(_deporte(c.get('deporte'))[0])}"

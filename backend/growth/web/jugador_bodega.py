@@ -38,6 +38,7 @@ from web import datos, sesion, ui
 from web import bodega_datos as bd
 from web.anfitrion_bodega import imagen, _push, _m
 from web.ui import PLAY_URL, e
+from web.jugador_ui import ic as _ic  # íconos de línea (rediseño v3)
 from config import MARCA  # noqa: E402 — nombre y dominio de marca (un solo lugar)
 
 router = APIRouter(tags=["web-jugador-bodega"])
@@ -82,7 +83,7 @@ def _nombre_local(c: dict) -> str:
 
 def recorrido(p: dict) -> str:
     paso = 2 if p["estado"] == "entregado" else 1 if p["estado"] == "confirmado" else 0
-    pasos = [("🛎️", "Enviado"), ("🏃", "En camino"), ("✅", "Entregado")]
+    pasos = [(f"{_ic('campana')}", "Enviado"), (f"{_ic('boleador')}", "En camino"), (f"{_ic('check')}", "Entregado")]
     nodos = []
     for i, (ico, t) in enumerate(pasos):
         if i:
@@ -94,26 +95,26 @@ def recorrido(p: dict) -> str:
 def estado_visual(p: dict) -> tuple[str, str]:
     est = p["estado"]
     if est == "confirmado":
-        t, c = "Confirmado · va en camino 🏃", "ok"
+        t, c = "Confirmado · va en camino", "ok"
     elif est == "entregado":
-        t, c = "Entregado ✅", "ok"
+        t, c = "Entregado", "ok"
     elif est == "rechazado":
-        t, c = "Rechazado por el local ❌", "bad"
+        t, c = "Rechazado por el local", "bad"
     elif est == "cancelado":
         t, c = "Cancelado", "gris"
     elif bd.expirado(p):
         t, c = "Sin respuesta aún… pregunta en el mostrador", "bad"
     else:
-        t, c = "Esperando confirmación ⏳", "warn"
-    return (f"{t} · pagado 💳" if p["pagado"] else t), c
+        t, c = "Esperando confirmación", "warn"
+    return (f"{t} · pagado" if p["pagado"] else t), c
 
 
 def _tarjeta_activo(p: dict, local: str = "") -> str:
     cancelar = (f"<button type='button' class='bj-canc' data-cancelar='{e(p['id'])}'>Cancelar</button>"
                 if p["estado"] == "pendiente" else "")
     cuerpo = (f"<div class='bj-est bad'>{e(estado_visual(p)[0])}</div>" if p["estado"] == "pendiente" and bd.expirado(p)
-              else recorrido(p) + ("<div class='bj-pag'>💳 Pagado con tu saldo</div>" if p["pagado"] else ""))
-    donde = f"<div class='bj-loc'>🏟️ {e(local)}</div>" if local else ""
+              else recorrido(p) + (f"<div class='bj-pag'>{_ic('tarjeta')} Pagado con tu saldo</div>" if p["pagado"] else ""))
+    donde = f"<div class='bj-loc'>{_ic('cancha')} {e(local)}</div>" if local else ""
     return (f"<div class='bj-act'>{donde}<div class='bj-t'><b>{e(bd.resumen(p['items']))} → {e(p['zona'])}</b>{cancelar}</div>"
             f"<div class='bj-sub'>{e(_m(p['moneda'], p['total']))}</div>{cuerpo}</div>")
 
@@ -130,13 +131,13 @@ def _historial(hist: list[dict], locales: dict[str, str] | None = None) -> str:
         if g != previa:
             previa = g
             filas.append(f"<div class='bj-g'>{e(g)}</div>")
-        eti, cls = {"entregado": ("Entregado ✅", "ok"), "rechazado": ("Rechazado", "bad"),
+        eti, cls = {"entregado": ("Entregado", "ok"), "rechazado": ("Rechazado", "bad"),
                     "cancelado": ("Cancelado", "gris")}.get(p["estado"], ("Sin respuesta", "bad"))
         loc = f"{e((locales or {}).get(p['dueno'], ''))} · " if locales else ""
         filas.append(f"<div class='bj-h'><div class='tx'><b>{e(bd.resumen(p['items']))} → {e(p['zona'])}</b>"
-                     f"<small>{loc}{d:%H:%M} · {e(_m(p['moneda'], p['total']))}{' · 💳 saldo' if p['pagado'] else ''}</small></div>"
+                     f"<small>{loc}{d:%H:%M} · {e(_m(p['moneda'], p['total']))}{' · con saldo' if p['pagado'] else ''}</small></div>"
                      f"<span class='bj-est {cls}'>{eti}</span></div>")
-    return (f"<details class='bj-hist'><summary>🧾 Pedidos anteriores <span>{len(hist)}</span></summary>{''.join(filas)}</details>")
+    return (f"<details class='bj-hist'><summary>{_ic('recibo')} Pedidos anteriores <span>{len(hist)}</span></summary>{''.join(filas)}</details>")
 
 
 _MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "set", "oct", "nov", "dic"]
@@ -156,7 +157,7 @@ CSS = r"""
 .bj-act{background:#fff;border:1px solid var(--trazo);border-radius:16px;padding:14px;margin-bottom:10px}
 .bj-t{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}.bj-t b{overflow-wrap:anywhere}
 .bj-sub{color:var(--tenue);font-size:13px;margin-top:2px}.bj-loc{font-size:12.5px;font-weight:800;color:var(--teal);margin-bottom:4px}
-.bj-canc{border:0;background:none;color:var(--rojo,#C0392B);font-weight:800;cursor:pointer;font:inherit;flex:none}
+.bj-canc{border:0;background:none;color:var(--rojo,#C13515);font-weight:800;cursor:pointer;font:inherit;flex:none}
 .bj-pag{color:var(--esmeralda);font-weight:800;font-size:12.5px;margin-top:8px}
 .rc{display:flex;align-items:flex-start;margin-top:12px}
 .rc-n{display:flex;flex-direction:column;align-items:center;gap:4px;flex:none;width:64px}
@@ -164,13 +165,13 @@ CSS = r"""
 .rc-n.on i{opacity:1;background:var(--tinte);border-color:var(--esmeralda)}.rc-n.act i{border-width:2px}
 .rc-n small{font-size:12px;font-weight:800;color:var(--tenue)}.rc-n.on small{color:var(--teal)}
 .rc-tr{flex:1;height:3px;border-radius:2px;background:var(--trazo);margin-top:16px}.rc-tr.on{background:var(--esmeralda)}
-.bj-est{font-size:12.5px;font-weight:800;margin-top:6px}.bj-est.ok{color:var(--esmeralda)}.bj-est.bad{color:var(--rojo,#C0392B)}
-.bj-est.warn{color:#C77700}.bj-est.gris{color:var(--tenue)}
-.bj-aviso{background:#F4F6F8;border-radius:12px;padding:12px 14px;font-size:14px;margin:10px 0}
+.bj-est{font-size:12.5px;font-weight:800;margin-top:6px}.bj-est.ok{color:var(--esmeralda)}.bj-est.bad{color:var(--rojo,#C13515)}
+.bj-est.warn{color:#B25E09}.bj-est.gris{color:var(--tenue)}
+.bj-aviso{background:#F6F8FC;border-radius:12px;padding:12px 14px;font-size:14px;margin:10px 0}
 .bj-prod{display:flex;align-items:center;gap:12px;background:#fff;border:1px solid var(--trazo);border-radius:16px;padding:10px 12px;margin-bottom:8px;min-width:0}
 .bj-prod.en{background:var(--tinte);border-color:var(--esmeralda)}.bj-prod.tap{cursor:pointer}
 .bj-prod .tx{flex:1;min-width:0}.bj-prod .tx b{display:block;overflow-wrap:anywhere}.bj-prod .tx small{color:var(--tenue);font-weight:700}
-.bimg{width:46px;height:46px;border-radius:12px;background:#F4F6F8;display:inline-flex;align-items:center;justify-content:center;font-size:24px;overflow:hidden;flex:none}
+.bimg{width:46px;height:46px;border-radius:12px;background:#F6F8FC;display:inline-flex;align-items:center;justify-content:center;font-size:24px;overflow:hidden;flex:none}
 .bimg img{width:100%;height:100%;object-fit:cover}
 .bstep{display:inline-flex;align-items:center;gap:6px;flex:none}
 .bstep button{width:32px;height:32px;border-radius:50%;border:1px solid var(--trazo);background:#fff;font-weight:900;cursor:pointer;font-family:inherit;font-size:16px;line-height:1}
@@ -196,7 +197,7 @@ CSS = r"""
 # ── /bodega/{cancha_id}/pedir ─────────────────────────────────────────────────
 
 def _no_disponible(ses) -> HTMLResponse:
-    cuerpo = ("<div class='panel' style='max-width:520px;margin:40px auto;text-align:center'><div style='font-size:44px'>🧃</div>"
+    cuerpo = (f"<div class='panel' style='max-width:520px;margin:40px auto;text-align:center'><div style='font-size:44px'>{_ic('bodega')}</div>"
               "<h1 style='font-size:22px'>Esta bodega no está disponible</h1>"
               f"<p class='sub'>Solo los locales verificados de {MARCA} reciben pedidos a la cancha.</p>"
               "<div class='acciones' style='justify-content:center'><a class='btn' href='/canchas'>Explorar canchas</a></div></div>")
@@ -217,7 +218,7 @@ def pagina_pedir(request: Request, cancha_id: str) -> HTMLResponse:
     volver = f"/reservar/{quote(cancha_id)}"
     if email and email == dueno:
         cuerpo = (f"<div class='bj'><a class='anf-back' href='{volver}'>‹ {e(local)}</a>"
-                  "<div class='panel' style='margin-top:20px;text-align:center'><div style='font-size:40px'>🧃🍺</div>"
+                  f"<div class='panel' style='margin-top:20px;text-align:center'><div style='font-size:40px'>{_ic('bodega')}</div>"
                   "<h1 style='font-size:22px'>Esta es tu bodega</h1><p class='sub'>Los pedidos de tus clientes llegan a Mi bodega → Pedidos.</p>"
                   "<div class='acciones' style='justify-content:center'><a class='btn' href='/anfitrion/bodega?tab=pedidos'>Ir a Mi bodega</a></div></div></div>")
         return ui.shell(f"Bodega · {local}", cuerpo, sesion=ses, nav=ui.nav_simple(ses), extra_head=f"<style>{CSS}</style>")
@@ -231,11 +232,11 @@ def pagina_pedir(request: Request, cancha_id: str) -> HTMLResponse:
     partes = [f"<div class='bj'><a class='anf-back' href='{volver}'>‹ {e(local)}</a>",
               f"<h1>Bodega · {e(local)}</h1><p class='sub' style='margin:0'>Pide a tu cancha sin moverte: te lo llevan y pagas como siempre.</p>"]
     if cuenta is not None:
-        partes.append(f"<div class='bj-cta'><div class='t'><b>📒 Tu cuenta abierta</b><b>{e(_m(cuenta['moneda'], cuenta['total']))}</b></div>"
+        partes.append(f"<div class='bj-cta'><div class='t'><b>{_ic('portapapeles')} Tu cuenta abierta</b><b>{e(_m(cuenta['moneda'], cuenta['total']))}</b></div>"
                       f"<p>{e(bd.resumen(cuenta['items']))}</p><small>La pagas al salir, en el mostrador.</small></div>")
     partes += [_tarjeta_activo(p) for p in activos]
     if not cfg["acepta_pedidos"]:
-        partes.append("<div class='bj-aviso'>🛒 Este local aún no recibe pedidos a la cancha: mira la carta y compra en el mostrador.</div>")
+        partes.append(f"<div class='bj-aviso'>{_ic('carrito')} Este local aún no recibe pedidos a la cancha: mira la carta y compra en el mostrador.</div>")
     if not prods:
         partes.append("<p class='sub' style='text-align:center;margin:24px 0'>La bodega aún no tiene productos.</p>")
     else:
@@ -249,7 +250,7 @@ def pagina_pedir(request: Request, cancha_id: str) -> HTMLResponse:
                           f"<div class='tx'><b>{e(p['nombre'])}</b><small>{e(_m(p['moneda'], p['precio']))}</small></div>{paso}</div>")
         partes.append("<p class='sub' style='margin-top:10px'>Pagas al recibir tu pedido (efectivo o el QR del local), como siempre.</p>")
     partes.append(_historial(hist))
-    partes.append("<p style='margin-top:18px'><a class='anf-back' style='margin:0' href='/mis-pedidos-bodega'>🧾 Ver todos mis pedidos a la cancha</a></p></div>")
+    partes.append(f"<p style='margin-top:18px'><a class='anf-back' style='margin:0' href='/mis-pedidos-bodega'>{_ic('recibo')} Ver todos mis pedidos a la cancha</a></p></div>")
     partes.append("<div class='bbarra' id='bjBarra'><button type='button' class='btn lg' id='bjPedir'>Pedir</button></div>")
     cfg_js = {
         "cancha": cancha_id, "local": local, "acepta": cfg["acepta_pedidos"], "zonas": cfg["zonas"], "mon": mon,
@@ -356,8 +357,8 @@ def pedir(request: Request, body: dict = Body(default_factory=dict)) -> JSONResp
           f"{bd.resumen(items)} · {_m(mon, total)} · {nombre}. "
           + (f"Ya está pagado con saldo {MARCA}: solo entrégalo." if con_saldo else "Confírmalo en Mi bodega."), destino="dueno")
     return JSONResponse({"ok": True, "id": ped["id"],
-                         "mensaje": "Pedido pagado y enviado 💳 Te avisamos cuando lo confirmen." if con_saldo
-                         else "Pedido enviado 🏃 Te avisamos cuando lo confirmen. Pagas al recibirlo, como siempre."})
+                         "mensaje": "Pedido pagado y enviado Te avisamos cuando lo confirmen." if con_saldo
+                         else "Pedido enviado Te avisamos cuando lo confirmen. Pagas al recibirlo, como siempre."})
 
 
 def _reembolsar(pid: str) -> bool:
@@ -381,13 +382,13 @@ def cancelar(request: Request, pid: str) -> JSONResponse:
     ok, actual = bd.cambiar_estado_si(pid, "cancelado", desde="pendiente", cliente=email)
     if not ok:
         if actual in ("confirmado", "entregado"):
-            return JSONResponse({"ok": False, "aviso": {"titulo": "Ya va en camino 🏃", "mensaje":
+            return JSONResponse({"ok": False, "aviso": {"titulo": "Ya va en camino", "mensaje":
                                  "El local confirmó tu pedido justo antes de que lo cancelaras. Recíbelo y paga al recibirlo; "
                                  "cualquier cambio coordínalo en el mostrador."}})
         return JSONResponse({"ok": False, "estado": actual, "error": None if actual else "Revisa tu conexión."})
     msg = "Pedido cancelado."
     if p["pagado"]:
-        msg = (f"Pedido cancelado: te devolvimos {_m(p['moneda'], p['total'])} a tu saldo 💸" if _reembolsar(pid)
+        msg = (f"Pedido cancelado: te devolvimos {_m(p['moneda'], p['total'])} a tu saldo" if _reembolsar(pid)
                else "Pedido cancelado. La devolución a tu saldo se procesará en breve.")
     _push(p["dueno"], "Pedido cancelado", f"{p['cliente_nombre'] or email} canceló su pedido ({bd.resumen(p['items'])}).", destino="dueno")
     return JSONResponse({"ok": True, "mensaje": msg})
@@ -416,17 +417,17 @@ def pagina_mis_pedidos(request: Request) -> HTMLResponse:
               "<p class='sub' style='margin:0'>Lo que pediste a la bodega de cada local en los últimos 30 días.</p>"]
     for ccta in cuentas:
         loc = locs.get(ccta["dueno"]) or {}
-        partes.append(f"<div class='bj-cta'><div class='t'><b>📒 Tu cuenta abierta · {e(loc.get('club') or 'Local')}</b>"
+        partes.append(f"<div class='bj-cta'><div class='t'><b>{_ic('portapapeles')} Tu cuenta abierta · {e(loc.get('club') or 'Local')}</b>"
                       f"<b>{e(_m(ccta['moneda'], ccta['total']))}</b></div><p>{e(bd.resumen(ccta['items']))}</p>"
                       "<small>La pagas al salir, en el mostrador.</small></div>")
     if activos:
         partes.append("<h2 style='font-size:17px;margin:20px 0 8px'>En curso</h2>")
         partes += [_tarjeta_activo(p, nombres.get(p["dueno"], "")) for p in activos]
     if not mios and not cuentas:
-        partes.append("<div class='anf-vacio' style='margin-top:18px'><div style='font-size:40px'>🧃</div>Aún no pides a la cancha. "
+        partes.append(f"<div class='anf-vacio' style='margin-top:18px'><div style='font-size:40px'>{_ic('bodega')}</div>Aún no pides a la cancha. "
                       "Entra a la ficha de un local verificado y toca «Bodega del local» para pedir sin moverte.</div>")
     partes.append(_historial(hist, nombres))
-    enlaces = "".join(f"<a class='chip' href='/bodega/{quote(v['cancha_id'])}/pedir'>🧃 {e(v['club'])}</a>" for v in locs.values() if v.get("cancha_id"))
+    enlaces = "".join(f"<a class='chip' href='/bodega/{quote(v['cancha_id'])}/pedir'>{_ic('bodega')} {e(v['club'])}</a>" for v in locs.values() if v.get("cancha_id"))
     if enlaces:
         partes.append(f"<div class='bj-local'><h2>Pedir otra vez</h2></div><div class='chips'>{enlaces}</div>")
     partes.append("</div>")
@@ -475,17 +476,17 @@ if($('bjPedir'))$('bjPedir').addEventListener('click',async function(){if(!nitem
   if(!C.sesion){if(await pcgConfirmar({titulo:'Inicia sesión para pedir',mensaje:'Tu pedido va a tu nombre (con tu cuenta de Google) para que el local sepa a quién llevárselo.',confirmar:'Iniciar sesión',icono:'🔐'}))pcgIr(C.entrar);return}
   var t=total(),puedeSaldo=C.saldo>=t&&t>0&&C.monSaldo===C.mon,z=C.zonas[0]||'',conSaldo=false;
   var h="<div class='bj-conf'>";Object.keys(ticket).forEach(function(id){var p=prod(id);if(p)h+="<div class='ln'><span>"+ticket[id]+" × "+esc(p.nombre)+"</span><b>"+esc(fmt(p.moneda,p.precio*ticket[id]))+"</b></div>"});
-  h+="<div class='ln tot'><span>Total</span><b>"+esc(fmt(C.mon,t))+"</b></div><h4>¿Dónde te lo llevamos? 🏃</h4><div class='chips' id='bjZ'>"+C.zonas.map(function(zz,i){return "<button type='button' class='chip"+(i?'':' sel')+"' data-z='"+esc(zz)+"'>"+esc(zz)+"</button>"}).join('')+"</div>";
-  if(puedeSaldo){h+="<h4>¿Cómo pagas? 💳</h4><div class='chips' id='bjP'><button type='button' class='chip sel' data-p='0'>Al recibir (efectivo/"+(C.mon==='S/'?'Yape':'QR')+")</button><button type='button' class='chip' data-p='1'>Con mi saldo ("+esc(fmt(C.monSaldo,C.saldo))+")</button></div>"
-    +"<div class='nota' id='bjNota'>⭐ Págalo con tu saldo y ganas +"+Math.round(t)+" puntos</div>"}
+  h+="<div class='ln tot'><span>Total</span><b>"+esc(fmt(C.mon,t))+"</b></div><h4>¿Dónde te lo llevamos?</h4><div class='chips' id='bjZ'>"+C.zonas.map(function(zz,i){return "<button type='button' class='chip"+(i?'':' sel')+"' data-z='"+esc(zz)+"'>"+esc(zz)+"</button>"}).join('')+"</div>";
+  if(puedeSaldo){h+="<h4>¿Cómo pagas?</h4><div class='chips' id='bjP'><button type='button' class='chip sel' data-p='0'>Al recibir (efectivo/"+(C.mon==='S/'?'Yape':'QR')+")</button><button type='button' class='chip' data-p='1'>Con mi saldo ("+esc(fmt(C.monSaldo,C.saldo))+")</button></div>"
+    +"<div class='nota' id='bjNota'>Págalo con tu saldo y ganas +"+Math.round(t)+" puntos</div>"}
   h+="<div class='pie' id='bjPie'>Pagas al recibirlo, como siempre.</div></div>";
   var sel=function(ev){var zb=ev.target.closest('[data-z]');if(zb){z=zb.dataset.z;document.querySelectorAll('#bjZ .chip').forEach(function(x){x.classList.toggle('sel',x===zb)})}
     var pb=ev.target.closest('[data-p]');if(pb){conSaldo=pb.dataset.p==='1';document.querySelectorAll('#bjP .chip').forEach(function(x){x.classList.toggle('sel',x===pb)});
-      $('bjNota').textContent=conSaldo?'⭐ Ganas +'+Math.round(t)+' puntos con este pedido':'⭐ Págalo con tu saldo y ganas +'+Math.round(t)+' puntos';
+      $('bjNota').textContent=conSaldo?'Ganas +'+Math.round(t)+' puntos con este pedido':'Págalo con tu saldo y ganas +'+Math.round(t)+' puntos';
       $('bjPie').textContent=conSaldo?'Se descuenta de tu saldo; si el local no lo toma, se te devuelve solo.':'Pagas al recibirlo, como siempre.';
-      var ok=$('pcgDlgOk');if(ok)ok.textContent=conSaldo?'Pagar y enviar pedido 💳':'Enviar pedido 🛎️'}};
+      var ok=$('pcgDlgOk');if(ok)ok.textContent=conSaldo?'Pagar y enviar pedido':'Enviar pedido'}};
   document.addEventListener('click',sel);
-  var si=await pcgConfirmar({titulo:'Confirma tu pedido 🧾',html:h,confirmar:'Enviar pedido 🛎️',cancelar:'Volver',icono:'🧾'});
+  var si=await pcgConfirmar({titulo:'Confirma tu pedido',html:h,confirmar:'Enviar pedido',cancelar:'Volver',icono:'🧾'});
   document.removeEventListener('click',sel);if(!si||!z)return;
   btn.disabled=true;var pos=null;
   if(C.gps){pcgCargando('Confirmando que estás en el local…');pos=await ubicar();pcgCargando(false);
@@ -496,7 +497,7 @@ if($('bjPedir'))$('bjPedir').addEventListener('click',async function(){if(!nitem
   pcgCargando(false);btn.disabled=false;
   if(j.ok){ticket={};try{sessionStorage.setItem('bj_msg',j.mensaje)}catch(e){}pcgRecargar();return}
   if(j.sesion_requerida){pcgIr(C.entrar);return}
-  await pcgAvisar({titulo:j.lejos?'Estás lejos del local':'No se pudo enviar',mensaje:j.error||'Inténtalo otra vez.',icono:j.lejos?'📍':'⚠️'})});
+  await pcgAvisar({titulo:j.lejos?'Estás lejos del local':'No se pudo enviar',mensaje:j.error||'Inténtalo otra vez.',icono:j.lejos?'':''})});
 // RESPALDO del push: con pedidos en curso, sondeo cada 20 s; el recorrido avanza solo.
 if((C.firma||[]).length){var firma=JSON.stringify(C.firma),url=C.global?'/web/bodega/mis-pedidos.json':'/web/bodega/'+encodeURIComponent(C.cancha)+'/estado';
   setInterval(async function(){if(document.hidden||document.querySelector('.pcg-dlg.open'))return;try{var j=await (await fetch(url)).json();if(j.ok&&JSON.stringify(j.firma)!==firma)pcgRecargar()}catch(e){}},20000)}

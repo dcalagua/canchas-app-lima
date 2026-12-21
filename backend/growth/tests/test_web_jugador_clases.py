@@ -131,7 +131,7 @@ def test_pagina_como_el_app(fake, monkeypatch):
     # Todas mis matrículas (las que pago y la de mi esposa), nunca la de otra cuenta.
     for t in ("Academia Tenis Surco", "Academia Natación", "Academia Quito", "Alumno: Lucas Calagua · hijo(a) · 2.º de la familia",
               "Alumno: María López · familiar", "Total pagado: S/ 120.00", "Próximos pagos", "Marca las que quieres pagar.",
-              "Comprobantes de pago", "https://x/logo.jpg", "📚 Adultos · 2x/sem", "🕒 Lun y Mié 19:00", "Mi familia · un solo pago"):
+              "Comprobantes de pago", "https://x/logo.jpg", "</svg> Adultos · 2x/sem", "</svg> Lun y Mié 19:00", "Mi familia · un solo pago"):
         assert t in html, t
     assert "Otro" not in html and "cu_x_0" not in html
     # Vencida (setiembre) y débito automático (Mes a mes activo + la cuota del cron ya figura pagada).

@@ -601,7 +601,7 @@ def test_no_verificadas_no_salen_hasta_ser_aprobadas(db, monkeypatch):
     db.canchas["c_pend"]["dueno"] = ""
     # Título = LOCAL; la cancha debajo; chips con las canchas del local (solo aprobadas).
     f = client.get("/reservar/c_lima").text
-    assert "<h1 style='margin-top:8px'>Club Raqueta</h1>" in f and "Cancha Central" in f
+    assert "<h1>Club Raqueta</h1>" in f and "Cancha Central" in f
     assert "canchas en este local" in f and "href='/reservar/c_noche'" in f and "href='/reservar/c_pend'" not in f
     assert "<title>Reservar en Club Raqueta" in f
     # Descubiertas: el legado sin dueño NO se descuenta (su pin sigue para reclamarlo); las con dueño sí.

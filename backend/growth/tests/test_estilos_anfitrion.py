@@ -19,9 +19,15 @@ def test_tarjeta_de_reserva_sin_estilos_en_linea():
 def test_estilos_del_anfitrion_van_en_el_css_del_sitio():
     # La hoja del anfitrión va al final del CSS del sitio; después solo van la del rediseño azul
     # (nov-2026) y la de la barra del modo anfitrión (16-nov-2026).
-    from web import anfitrion_inicio, estilos_rediseno, nav_anfitrion, vista_anfitrion
-    assert ui.CSS.endswith(estilos_anfitrion.CSS + estilos_rediseno.CSS + nav_anfitrion.CSS + anfitrion_inicio.CSS
-                           + vista_anfitrion.CSS_TODO)
+    from web import anfitrion_inicio, estilos_rediseno, estilos_v2, nav_anfitrion, vista_anfitrion
+    from web import estilos_v3_anfitrion
+    bloque = (estilos_anfitrion.CSS + estilos_rediseno.CSS + nav_anfitrion.CSS + anfitrion_inicio.CSS
+              + vista_anfitrion.CSS_TODO + estilos_v2.CSS)  # capa visual v2 (21-dic-2026)
+    assert bloque in ui.CSS
+    # Rediseño v3 (dic-2026): la hoja del modo anfitrión va después de todo eso (gana la cascada).
+    assert ui.CSS.rindex(estilos_v3_anfitrion.CSS) > ui.CSS.index(bloque) + len(bloque) - 1
+    assert "body.pcg-anf{--anf-fondo:#F6F8FC;--anf-texto:#1B2140;--anf-tenue:#5A6278;--anf-borde:#E5E9F5" in estilos_v3_anfitrion.CSS
+    assert estilos_anfitrion.RAMPA[1] == "#DDE6FF" and estilos_anfitrion.RAMPA[-1] == "#3056ED"   # mapa de calor en azul
     css = estilos_anfitrion.CSS
     # clases genéricas de la hoja de "Tu negocio" acotadas a sus páginas
     assert ":where(.anf-ng) .kpis{" in css and "\n.kpis{" not in css

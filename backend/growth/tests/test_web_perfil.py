@@ -47,24 +47,27 @@ def test_perfil_web_como_el_app(monkeypatch):
         stores.retos[:] = antes
         stores.membresias_pro.clear(); stores.membresias_pro.update(antes_pro)
     # Tarjeta de identidad: foto, PRO, verificado y las 3 cifras del app.
-    assert "https://lh3/ana.jpg" in html and "👑 PRO" in html and "Identidad verificada" in html
+    assert "https://lh3/ana.jpg" in html and "class='pill pro'" in html and "Identidad verificada" in html
     assert "<b>3</b><small>Reservas</small>" in html
     assert "<b>1</b><small>Deporte con nivel</small>" in html
-    assert "<b>2</b><small>Retos pendientes</small>" in html
+    assert "<b>150</b><small>Puntos</small>" in html
+    assert "title='Retos pendientes'>2</span>" in html
     # Atajos, banner del anfitrión y nivel.
     assert "href='/mis-reservas'" in html and "NOVEDAD" in html and "Marketplace" in html
     assert "¿Tienes una cancha o academia?" in html and "Tenis · 3.5" in html
     # El MISMO menú del app; lo que vive en la app abre un modal (nunca confirm()).
-    for t in ("Mis clases y pagos", "Mis bonos", "Mis pagos", "Mis puntos · 150 ⭐", "Campeonatos",
+    for t in ("Mis clases y pagos", "Mis bonos", "Mis pagos", "Mis puntos · 150", "Campeonatos",
               "Mundo tenis", "Liga de tenis Pichangol", "Ser boleador", "Mi billetera", "Mi país",
               "Configuración de la cuenta", "Cierra la sesión", "Eliminar mi cuenta", "Cambiar a modo anfitrión"):
         assert t in html, t
     assert "href='/anfitrion/campeonatos'" in html and "href='/anfitrion/boleador'" in html
     assert "href='/legal/eliminar-cuenta'" in html and "pcgConfirmar(" in html
-    js = html.split("class='perf-host'")[1]
+    # El botón flotante encimado se retiró (rediseño v3): el cambio de modo va en el banner.
+    assert "perf-host" not in html and "class='perf-ban'" in html
+    js = html.split("class='perf-ban'")[1]
     assert " confirm(" not in js and "alert(" not in js
     # El avatar y el menú ☰ llevan al perfil.
-    assert "href='/perfil'" in html and "👤 Perfil" in html
+    assert "href='/perfil'" in html and "Perfil" in html
 
 
 def test_perfil_sin_matriculas_ni_nivel(monkeypatch):
@@ -75,9 +78,9 @@ def test_perfil_sin_matriculas_ni_nivel(monkeypatch):
     monkeypatch.setattr(datos, "tiene_matriculas", lambda e: False)
     monkeypatch.setattr(datos, "boleador", lambda e: {"email": "bo@x.com"})
     html = _cli(monkeypatch, "bo@x.com").get("/perfil").text
-    assert "Mis clases y pagos" not in html and "👑 PRO" not in html
+    assert "Mis clases y pagos" not in html and "class='pill pro'" not in html
     assert "<b>0</b><small>Reservas</small>" in html and "Autoevalúate en 30 segundos" in html and "href='/mi-nivel'" in html
-    assert "Soy boleador" in html and ">Mis puntos<" in html
+    assert "Soy boleador" in html and "<b>Mis puntos</b>" in html
 
 
 def test_puntos_sin_base_son_cero(monkeypatch):

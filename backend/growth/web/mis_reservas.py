@@ -19,9 +19,10 @@ from pagos import cobro_directo as _cd
 from web import dividir_pago as _dividir_web
 from web.ui import e
 from config import MARCA  # noqa: E402 — nombre y dominio de marca (un solo lugar)
-from web.comun import PLAY_URL, _deporte, _fotos, _moneda_de, _pais_de
+from web.comun import dep_attr, PLAY_URL, _deporte, _fotos, _moneda_de, _pais_de
 from web.ficha import _titulo_local
 from web.cancelacion import JS_CANCELAR, _MODAL_CANCELAR, _boton_cancelar
+from web.jugador_ui import ic as _ic  # íconos de línea (rediseño v3)
 
 router = APIRouter()
 
@@ -47,11 +48,11 @@ def _seccion_espera(email: str) -> str:
     datos.canchas_por_ids([x["cancha_id"] for x in lst])  # una consulta; `cancha()` lee de la memoria
     for x in lst:
         c = datos.cancha(x["cancha_id"]) or {}
-        filas += (f"<div class='esp-fila'><span class='em'>🔔</span><div style='min-width:0'><b>{e(_titulo_local(c) if c else 'Cancha')}</b>"
+        filas += (f"<div class='esp-fila'><span class='em'>{_ic('campana')}</span><div style='min-width:0'><b>{e(_titulo_local(c) if c else 'Cancha')}</b>"
                   f"<div class='sub' style='margin:0;font-size:13px'>{e(c.get('nombre') or '')} · {e(horarios.fecha_larga(x['fecha']))} · {e(x['hora'])}</div></div>"
                   f"<a class='btn sec' href='/reservar/{quote(x['cancha_id'], safe='')}?fecha={e(x['fecha'])}'>Ver</a>"
                   f"<button type='button' class='btn sec' data-esp-salir='{e(json.dumps(x))}'>Salir</button></div>")
-    return ("<details class='viajes-det' open><summary><span class='ico'>🔔</span> Lista de espera <small>· " + str(len(lst)) + "</small></summary>"
+    return (f"<details class='viajes-det' open><summary><span class='ico'>{_ic('campana')}</span> Lista de espera <small>· " + str(len(lst)) + "</small></summary>"
             "<p class='sub' style='font-size:12.5px;padding:4px 4px 6px;margin:0'>Si alguno de estos turnos se libera, te llega un aviso. "
             "Lo reserva el primero que entre.</p>" + filas +
             "<style>.esp-fila{display:flex;align-items:center;gap:10px;padding:10px 4px;border-top:1px solid var(--trazo)}"
@@ -85,7 +86,7 @@ def _tarjeta_viaje(r: dict, c: dict | None, hoy: str, ses: dict | None, pago_clu
     elif en_revision:
         pill = "<span class='pill warn'>Pago en revisión del club</span>"
     elif r.get("pagado") and str(r.get("medio_pago") or "") == "bono":
-        pill = "<span class='pill ok'>Pagada con bono 🎟️</span>"
+        pill = f"<span class='pill ok'>Pagada con bono {_ic('bono')}</span>"
     elif r.get("pagado"):
         pill = "<span class='pill ok'>Pagada</span>"
     else:
@@ -100,9 +101,9 @@ def _tarjeta_viaje(r: dict, c: dict | None, hoy: str, ses: dict | None, pago_clu
         foto = miniaturas.img(fs[0], sizes=miniaturas.SIZES_MINI, dims=False)
     elif c:
         foto = (f"<div class='sinfoto' data-buscar='1' data-id='{e(c['id'])}' data-nombre='{e(c.get('nombre'))}' data-club='{e(c.get('club') or '')}' "
-                f"data-lat='{c.get('lat')}' data-lng='{c.get('lng')}'>{_deporte(c.get('deporte'))[1]}</div>")
+                f"data-lat='{c.get('lat')}' data-lng='{c.get('lng')}'{dep_attr(c.get('deporte'))}>{_deporte(c.get('deporte'))[1]}</div>")
     else:
-        foto = "<div class='sinfoto'>🏟️</div>"
+        foto = f"<div class='sinfoto'>{_ic('cancha')}</div>"
     avatar = (f"<img class='av' src='{e(ses.get('foto'))}' alt=''>" if ses and ses.get("foto")
               else f"<span class='av ini'>{e(((ses or {}).get('nombre') or (ses or {}).get('email') or '?')[:1].upper())}</span>")
     cuando = f"{horarios.fecha_larga(str(r.get('fecha') or ''))} · {e(r.get('hora_inicio'))}–{e(r.get('hora_fin'))}"
@@ -119,7 +120,7 @@ def _tarjeta_viaje(r: dict, c: dict | None, hoy: str, ses: dict | None, pago_clu
             f"<div class='vtxt'><b>{e(nombre)}</b><div class='sub' style='margin:2px 0 0;font-size:13.5px'>{e((c or {}).get('club') or '')}</div>"
             f"<div class='vcuando'>{cuando}</div>"
             f"<div class='vpie'>{avatar}{pill}<span class='vprecio'>"
-            + (f"🎟️ {int(r.get('turnos') or 1)} h de bono" if str(r.get("medio_pago") or "") == "bono" else f"{e(sim)} {int(r.get('precio') or 0):.2f}")
+            + (f"{_ic('bono')} {int(r.get('turnos') or 1)} h de bono" if str(r.get("medio_pago") or "") == "bono" else f"{e(sim)} {int(r.get('precio') or 0):.2f}")
             + "</span>"
             + (f"<span class='vacc'>{cancelar}</span>" if cancelar else "") + "</div></div></a>")
 
@@ -222,10 +223,10 @@ def pagina_mis_reservas(request: Request) -> HTMLResponse:
         + _seccion_espera(email)
         + _dividir_web.seccion_mis_reservas(email)
         + (f"<details class='viajes-det'><summary>Dónde has jugado <small>· {len(pasadas)}</small></summary><div class='viajes-cards'>{pasadas_html}</div></details>" if pasadas else "")
-        + f"<details class='viajes-det'{' open' if canceladas else ''}><summary><span class='ico'>🗓️</span> Reservaciones canceladas <small>· {len(canceladas)}</small></summary>"
+        + f"<details class='viajes-det'{' open' if canceladas else ''}><summary><span class='ico'>{_ic('calendario')}</span> Reservaciones canceladas <small>· {len(canceladas)}</small></summary>"
         + ("".join(_fila_cancel(x) for x in canceladas) if canceladas else "<p class='sub' style='padding:8px 4px 2px'>No has cancelado ninguna reserva.</p>")
         + "</details>"
-        + (f"<details class='viajes-det' open><summary><span class='ico'>🧾</span> Pagos que el club no confirmó <small>· {len(caidos)}</small></summary>"
+        + (f"<details class='viajes-det' open><summary><span class='ico'>{_ic('recibo')}</span> Pagos que el club no confirmó <small>· {len(caidos)}</small></summary>"
            + "".join(_fila_voucher(v) for v in caidos) + "<p class='sub' style='font-size:12.5px;padding:8px 4px 2px'>"
            "Si ya pagaste, escribe al local con tu comprobante: el dinero lo recibió el club.</p></details>" if caidos else "")
         + "<p class='sub' style='font-size:12.5px;margin-top:18px'>Cada club define su política de cancelación: la ves en la ficha de la cancha y en tu comprobante. "

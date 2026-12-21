@@ -94,3 +94,16 @@ vacío en el Libro; botón "Filtros" dentro de la ficha; textos de ~10 px.
 - `tests/e2e/barrido.mjs` contra Postgres local con la semilla: **204
   pantallas, 0 fallas** (390 y 1440 px; sin desbordes, errores JS, diálogos ni
   violaciones de CSP).
+
+## Capa visual v2 (21-dic-2026, rama local `feat/web-visual-v2`)
+
+Pedido: "se ve simple y feo". Misma paleta azul; sin cambios de flujo ni de datos.
+- `web/estilos_v2.py`: lo ÚLTIMO de `ui.CSS`. Para volver atrás basta quitar su import en `web/ui.py`
+  (más los cambios chicos de HTML).
+- Donde falta foto sale una **ilustración propia por deporte** (`static/brand/cancha_<deporte>.svg`) en vez de un
+  emoji: `<div class='sinfoto'{comun.dep_attr(dep)}>`. Un deporte sin ilustración conserva el emoji.
+- Portada con imagen (`portada_noche.svg`) y mensaje (`ui.cabecera(hero=)`); las pastillas van debajo.
+- Ficha: pasos seguidos (horario → datos → extras) y después política y reseñas.
+- Páginas de cuenta (`ui.RUTAS_CUENTA` → `body.pcg-cta`) y anfitrión: fondo suave, sin buscador y pie compacto.
+- Torre `/admin`: azul, menú oscuro con íconos de línea y la marca/logo configurados.
+- Test `tests/test_estilos_v2.py`. Pendiente: emojis de las pantallas del jugador, APK y correos.

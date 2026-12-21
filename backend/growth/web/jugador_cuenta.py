@@ -42,6 +42,7 @@ from web import almacen, catalogos, datos, sesion, ui
 from web.jugador_liga import (PLAY_URL, _CSS_BASE, _CSS_NIVEL, chip_nivel,
                               niveles_completos, sin_sesion)
 from web.ui import e
+from web.jugador_ui import ic as _ic  # íconos de línea (rediseño v3)
 from config import MARCA  # noqa: E402 — nombre y dominio de marca (un solo lugar)
 
 router = APIRouter()
@@ -66,6 +67,9 @@ PROMPTS_BIO = [
                                              "Cuando se pueda"], False),
     ("idiomas", "🗣️", "Idiomas que hablo", ["Español", "Inglés", "Portugués", "Quechua", "Aimara", "Otro"], True),
 ]
+# Ícono de línea de cada pregunta en la lista (el emoji del catálogo solo viaja al diálogo).
+_IC_BIO = {"dedico": "portapapeles", "juego_desde": "reloj", "logro": "trofeo", "estilo": "futbol", "tiempo": "espera",
+           "musica": "musica", "horario": "calendario", "idiomas": "globo"}
 PAISES = [("PE", "Perú"), ("BO", "Bolivia"), ("EC", "Ecuador")]
 DOC = {"PE": ("DNI", 8, "RENIEC"), "EC": ("Cédula", 10, "el Registro Civil"), "BO": ("CI", None, "")}
 _FOTO_MAX = 4 * 1024 * 1024
@@ -233,34 +237,34 @@ _CSS_CUENTA = """
 .cf-av{position:relative;width:152px;height:152px;margin:8px auto 30px}
 .cf-av img,.cf-av .ini{width:152px;height:152px;border-radius:50%;object-fit:cover;display:flex;align-items:center;justify-content:center;background:#EAF7EF;color:#2442C4;font-size:60px;font-weight:800}
 .cf-av .ed{position:absolute;left:50%;transform:translateX(-50%);bottom:-14px;background:#fff;border:0;border-radius:99px;box-shadow:0 3px 10px rgba(0,0,0,.18);padding:9px 16px;font:inherit;font-weight:800;cursor:pointer;white-space:nowrap}
-.cf-lbl{display:block;font-size:12.5px;font-weight:700;color:#6a6a6a;margin:14px 0 6px}
+.cf-lbl{display:block;font-size:12.5px;font-weight:700;color:#5A6278;margin:14px 0 6px}
 .cf-cel{display:flex;gap:8px;align-items:center}
-.cf-cel .pre{flex:none;font-weight:700;background:#F4F7FA;border-radius:12px;padding:12px 12px}
+.cf-cel .pre{flex:none;font-weight:700;background:#F6F8FC;border-radius:12px;padding:12px 12px}
 .cf-cel input{flex:1;min-width:0}
-.cf-err{color:#C0392B;font-size:13px;font-weight:600;margin-top:6px;min-height:0}
+.cf-err{color:#C13515;font-size:13px;font-weight:600;margin-top:6px;min-height:0}
 .cf-bio{display:flex;flex-direction:column}
-.cf-bio button{display:flex;align-items:center;gap:14px;padding:15px 2px;border:0;border-bottom:1px solid #EBEBEB;background:none;font:inherit;text-align:left;cursor:pointer;width:100%;color:inherit}
+.cf-bio button{display:flex;align-items:center;gap:14px;padding:15px 2px;border:0;border-bottom:1px solid #E5E9F5;background:none;font:inherit;text-align:left;cursor:pointer;width:100%;color:inherit}
 .cf-bio button .em{font-size:22px;width:28px;text-align:center;flex:none}
 .cf-bio button .tx{flex:1;min-width:0;overflow-wrap:anywhere}
-.cf-bio button .tx.nada{color:#6a6a6a}
+.cf-bio button .tx.nada{color:#5A6278}
 .cf-bio button .chev{color:#b0b0b0;font-size:20px}
 .cf-niv{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
-.cf-barra{position:sticky;bottom:0;background:#fff;border-top:1px solid #EBEBEB;padding:12px 0 calc(12px + env(safe-area-inset-bottom));margin-top:18px;display:flex;justify-content:flex-end;z-index:5}
-.cf-barra .btn{margin:0;background:#222;min-width:140px}
-.cf-it{display:flex;align-items:center;gap:14px;padding:15px 2px;border-bottom:1px solid #EBEBEB;color:inherit;text-decoration:none;background:none;border-left:0;border-right:0;border-top:0;font:inherit;width:100%;text-align:left;cursor:pointer}
+.cf-barra{position:sticky;bottom:0;background:#fff;border-top:1px solid #E5E9F5;padding:12px 0 calc(12px + env(safe-area-inset-bottom));margin-top:18px;display:flex;justify-content:flex-end;z-index:5}
+.cf-barra .btn{margin:0;background:#3056ED;min-width:140px}
+.cf-it{display:flex;align-items:center;gap:14px;padding:15px 2px;border-bottom:1px solid #E5E9F5;color:inherit;text-decoration:none;background:none;border-left:0;border-right:0;border-top:0;font:inherit;width:100%;text-align:left;cursor:pointer}
 .cf-it .em{font-size:22px;width:28px;text-align:center;flex:none}
 .cf-it .tx{flex:1;min-width:0}
-.cf-it small{display:block;color:#6a6a6a;font-size:13px;margin-top:2px}
-.cf-it .app{font-size:12px;font-weight:700;color:#2442C4;background:#E9F6EE;border-radius:99px;padding:3px 9px;white-space:nowrap}
+.cf-it small{display:block;color:#5A6278;font-size:13px;margin-top:2px}
+.cf-it .app{font-size:12px;font-weight:700;color:#2442C4;background:#EAF7EF;border-radius:99px;padding:3px 9px;white-space:nowrap}
 .cf-it .chev{color:#b0b0b0;font-size:20px}
-.cf-it.rojo{color:#C0392B}
+.cf-it.rojo{color:#C13515}
 .pcg-dlg .caja .cf-op{display:flex;flex-wrap:wrap;gap:8px;text-align:left}
 .pcg-dlg .caja .cf-op .chip{white-space:normal}
-.id-caja{background:#fff;border:1px solid #EBEBEB;border-radius:16px;padding:16px;margin:14px 0}
+.id-caja{background:#fff;border:1px solid #E5E9F5;border-radius:16px;padding:16px;margin:14px 0}
 .id-caja input{font-size:18px;letter-spacing:1px}
 .id-ok{text-align:center;padding:24px 10px}
 .id-ok .em{font-size:56px;display:block}
-.id-nota{display:flex;gap:10px;background:#F4F7FA;border-radius:14px;padding:12px 14px;font-size:13px;color:#444;line-height:1.4;margin-top:12px}
+.id-nota{display:flex;gap:10px;background:#F6F8FC;border-radius:14px;padding:12px 14px;font-size:13px;color:#1B2140;line-height:1.4;margin-top:12px}
 """
 
 
@@ -283,21 +287,21 @@ def pagina_configuracion(request: Request) -> HTMLResponse:
     paises = "".join(f"<button type='button' class='chip{' sel' if iso == pais else ''}' data-pais='{iso}'>{ui.bandera(iso)} {e(n)}</button>"
                      for iso, n in PAISES)
     filas_bio = "".join(
-        f"<button type='button' data-clave='{c}'><span class='em'>{em}</span>"
+        f"<button type='button' data-clave='{c}'><span class='em'>{_ic(_IC_BIO.get(c, 'lapiz'))}</span>"
         f"<span class='tx{'' if bio.get(c) else ' nada'}'>{e(et + ': ' + bio[c]) if bio.get(c) else e(et)}</span><span class='chev'>›</span></button>"
         for c, em, et, _, _ in PROMPTS_BIO)
     nivs = ("<div class='cf-niv'>" + "".join(chip_nivel(n["deporte"], n["nivel"]) for n in niveles) + "</div>" if niveles
             else "<p class='sub' style='margin:4px 0 8px'>Aún no te autoevaluaste. Así te emparejamos con rivales de tu nivel.</p>")
     cuenta = (
-        f"<a class='cf-it' href='/cuenta/identidad'><span class='em'>{'✅' if verificado else '🪪'}</span><span class='tx'>"
+        f"<a class='cf-it' href='/cuenta/identidad'><span class='em'>{_ic('check') if verificado else _ic('identidad')}</span><span class='tx'>"
         f"{'Identidad verificada ✓' if verificado else 'Verifica tu identidad'}<small>"
         f"{'Tu perfil muestra la insignia de jugador verificado' if verificado else 'Da confianza a los dueños y reserva sin fricción'}</small></span><span class='chev'>›</span></a>"
-        "<button type='button' class='cf-it' data-app='La última vez, en línea y las confirmaciones de lectura del chat se configuran en tu teléfono, desde la app.' data-titulo='Privacidad' data-em='🔒'>"
-        "<span class='em'>🔒</span><span class='tx'>Privacidad<small>Última vez, en línea y confirmaciones de lectura</small></span><span class='app'>En la app</span><span class='chev'>›</span></button>"
+        f"<button type='button' class='cf-it' data-app='La última vez, en línea y las confirmaciones de lectura del chat se configuran en tu teléfono, desde la app.' data-titulo='Privacidad' data-em='{_ic('candado')}'>"
+        f"<span class='em'>{_ic('candado')}</span><span class='tx'>Privacidad<small>Última vez, en línea y confirmaciones de lectura</small></span><span class='app'>En la app</span><span class='chev'>›</span></button>"
         "<a class='cf-it' href='/referidos'>"
-        "<span class='em'>🎁</span><span class='tx'>Invita y gana<small>Comparte tu código; tú y tu amigo ganan un bono</small></span><span class='chev'>›</span></a>"
-        "<button type='button' class='cf-it' onclick='window.pcgSalir&&pcgSalir()'><span class='em'>🚪</span><span class='tx'>Cierra la sesión</span><span class='chev'>›</span></button>"
-        "<a class='cf-it rojo' href='/legal/eliminar-cuenta'><span class='em'>🗑️</span><span class='tx'>Eliminar mi cuenta</span><span class='chev'>›</span></a>")
+        f"<span class='em'>{_ic('regalo')}</span><span class='tx'>Invita y gana<small>Comparte tu código; tú y tu amigo ganan un bono</small></span><span class='chev'>›</span></a>"
+        "<button type='button' class='cf-it' onclick='window.pcgSalir&&pcgSalir()'><span class='em'></span><span class='tx'>Cierra la sesión</span><span class='chev'>›</span></button>"
+        f"<a class='cf-it rojo' href='/legal/eliminar-cuenta'><span class='em'>{_ic('basura')}</span><span class='tx'>Eliminar mi cuenta</span><span class='chev'>›</span></a>")
     cfg = {"bio": bio, "prompts": [[c, em, et, ops, mu] for c, em, et, ops, mu in PROMPTS_BIO],
            "pref": catalogos.TEL_PREFIJO, "largo": catalogos.TEL_LONGITUD, "pais": pais,
            "subida": almacen.disponible(), "play": PLAY_URL}
@@ -305,7 +309,7 @@ def pagina_configuracion(request: Request) -> HTMLResponse:
         f"<style>{_CSS_BASE}{_CSS_NIVEL}{_CSS_CUENTA}</style><div class='lg-wrap' style='max-width:560px'>"
         "<a class='sub' href='/perfil' style='text-decoration:none'>‹ Perfil</a>"
         "<h1>Edita el perfil</h1>"
-        f"<div class='cf-av'>{av}<button type='button' class='ed' id='cfEd'>📷 Editar</button>"
+        f"<div class='cf-av'>{av}<button type='button' class='ed' id='cfEd'>{_ic('camara')} Editar</button>"
         "<input type='file' id='cfArchivo' accept='image/*' hidden></div>"
         "<div style='font-size:26px;font-weight:800;letter-spacing:-.4px'>Mi perfil</div>"
         "<p class='sub' style='margin:6px 0 4px'>Los jugadores y dueños pueden ver tu perfil en el chat, los retos y el ranking. Completarlo genera confianza en la comunidad.</p>"
@@ -318,7 +322,7 @@ def pagina_configuracion(request: Request) -> HTMLResponse:
         f"placeholder='{catalogos.TEL_LONGITUD[pais]} dígitos' aria-label='Celular'></div><div class='cf-err' id='cfErr'></div>"
         f"<div class='cf-bio' style='margin-top:10px'>{filas_bio}</div>"
         "<div class='lg-sec' style='margin-top:24px'>Mis deportes</div>" + nivs +
-        "<a class='btn sec' href='/mi-nivel' style='margin:0'>✏️ Edita tus deportes</a>"
+        f"<a class='btn sec' href='/mi-nivel' style='margin:0'>{_ic('lapiz')} Edita tus deportes</a>"
         "<div class='cf-barra'><button type='button' class='btn' id='cfListo'>Listo</button></div>"
         "<div class='lg-sec' style='margin-top:30px'>Tu cuenta</div>" + cuenta + "</div>"
         "<script>window.CF=" + ui.json_js(cfg, ensure_ascii=False).replace("</", "<\\/") + ";</script><script>" + _JS_CONFIG + "</script>")
@@ -430,7 +434,7 @@ def pagina_identidad(request: Request, pais: str = "") -> HTMLResponse:
     email = ses["email"].lower()
     head = f"<style>{_CSS_BASE}{_CSS_CUENTA}</style><div class='lg-wrap' style='max-width:560px'><a class='sub' href='/cuenta/configuracion' style='text-decoration:none'>‹ Configuración</a><h1>Verificar identidad</h1>"
     if datos.esta_verificado(email):
-        cuerpo = head + ("<div class='lg-card id-ok'><span class='em'>✅</span><div style='font-size:19px;font-weight:800;margin-top:8px'>Identidad verificada</div>"
+        cuerpo = head + (f"<div class='lg-card id-ok'><span class='em'>{_ic('check')}</span><div style='font-size:19px;font-weight:800;margin-top:8px'>Identidad verificada</div>"
                          "<p class='sub'>Tu perfil muestra la insignia de jugador verificado. Los dueños de cancha confían más en jugadores verificados.</p>"
                          "<a class='btn' href='/perfil'>Volver a mi perfil</a></div></div>")
         return ui.shell("Verificar identidad", cuerpo, sesion=ses, titulo_tab=f"Verificar identidad · {MARCA}")
@@ -441,15 +445,15 @@ def pagina_identidad(request: Request, pais: str = "") -> HTMLResponse:
         panel = ("<div class='lg-card'><div style='font-weight:800;font-size:18px'>Jugador verificado</div>"
                  f"<p class='sub'>En Bolivia validamos tu {doc} en tu propio teléfono: la app lee el documento con la cámara (no se envía a ningún lado para leerlo) y suma una selfie. "
                  "Ese paso no se puede hacer desde el navegador sin bajar la seguridad, así que se hace en la app.</p>"
-                 "<button type='button' class='btn lg' id='idApp'>📱 Verificar en la app</button></div>")
+                 f"<button type='button' class='btn lg' id='idApp'>{_ic('movil')} Verificar en la app</button></div>")
     else:
         panel = ("<div class='lg-card'><div style='font-weight:800;font-size:18px'>Jugador verificado</div>"
                  f"<p class='sub'>Validamos tu {doc} contra {registro}. Es rápido y da confianza a los dueños de cancha para reservar sin fricción.</p>"
-                 f"<div class='id-caja'><label class='cf-lbl' for='idNum' style='margin-top:0'>🪪 Número de {doc}</label>"
+                 f"<div class='id-caja'><label class='cf-lbl' for='idNum' style='margin-top:0'>{_ic('identidad')} Número de {doc}</label>"
                  f"<input id='idNum' inputmode='numeric' autocomplete='off' maxlength='{largo}' placeholder='{largo} dígitos'>"
                  "<div class='cf-err' id='idErr'></div></div>"
-                 f"<button type='button' class='btn lg' id='idVer'>🛡️ Verificar {doc}</button>"
-                 f"<div class='id-nota'><span>🔒</span><span>Solo usamos tu {doc} para confirmar tu identidad y tu edad. No guardamos foto de tu documento ni lo mostramos a nadie.</span></div></div>")
+                 f"<button type='button' class='btn lg' id='idVer'>{_ic('escudo')} Verificar {doc}</button>"
+                 f"<div class='id-nota'><span>{_ic('candado')}</span><span>Solo usamos tu {doc} para confirmar tu identidad y tu edad. No guardamos foto de tu documento ni lo mostramos a nadie.</span></div></div>")
     cfg = {"pais": iso, "largo": largo, "doc": doc, "play": PLAY_URL}
     cuerpo = (head + f"<div class='lg-chips'>{chips}</div>" + panel + "</div>"
               "<script>window.ID=" + ui.json_js(cfg) + ";</script><script>" + _JS_IDENTIDAD + "</script>")
@@ -504,7 +508,7 @@ var C = window.CF || {}, $ = function(i){ return document.getElementById(i); };
 var bio = Object.assign({}, C.bio || {}), pais = C.pais || 'PE', sucio = false;
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 document.querySelectorAll('[data-app]').forEach(function(b){ b.addEventListener('click', function(ev){ ev.preventDefault();
-  pcgConfirmar({titulo: b.dataset.titulo, mensaje: b.dataset.app, icono: b.dataset.em || '📱', confirmar: 'Abrir la app', cancelar: 'Ahora no'})
+  pcgConfirmar({titulo: b.dataset.titulo, mensaje: b.dataset.app, icono: b.dataset.em || '', confirmar: 'Abrir la app', cancelar: 'Ahora no'})
     .then(function(ok){ if(ok) window.open(C.play, '_blank', 'noopener'); }); }); });
 $('cfPais').addEventListener('click', function(ev){ var b = ev.target.closest('[data-pais]'); if(!b) return; pais = b.dataset.pais; sucio = true;
   this.querySelectorAll('.chip').forEach(function(x){ x.classList.toggle('sel', x === b); });

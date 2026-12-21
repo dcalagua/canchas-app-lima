@@ -51,8 +51,9 @@ def cuadro(nombre: str, color: str = "azul", tam: int = 18, suave: bool = False)
     """Cuadrado de color del kit (`.va-ic`) con un ícono de aquí o de `iconos`."""
     if suave:
         return f"<span class='va-ic suave'>{ico(nombre, tam)}</span>"
-    from web.vista_anfitrion import COLORES
-    return f"<span class='va-ic' style='background:{COLORES.get(color, color)}'>{ico(nombre, tam)}</span>"
+    from web.vista_anfitrion import attrs_color
+    clase, estilo = attrs_color(color)
+    return f"<span class='va-ic{clase}'{estilo}>{ico(nombre, tam)}</span>"
 
 
 CSS = r"""
