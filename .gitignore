@@ -30,3 +30,9 @@ pubspec.lock
 # Python
 __pycache__/
 *.pyc
+
+# Evidencia visual pesada de los rediseños (capturas y prototipo): queda local
+docs/rediseno-v3/capturas/
+docs/rediseno-v35/capturas/
+docs/rediseno-airbnb/
+docs/rediseno-airbnb.zip

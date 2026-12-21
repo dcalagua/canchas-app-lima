@@ -126,20 +126,20 @@ def pagina_entrar(request: Request, volver: str = "/") -> HTMLResponse:
     if ses or not sesion.activo():
         return HTMLResponse("", status_code=302, headers={"Location": v})
     titulo, sub = _motivo_entrar(v)
-    # Rediseño azul (Frame 7): logo vertical azul centrado + ilustración a la izquierda (solo escritorio ancho).
-    logo = (f"<a class='entrar-logo' href='/' aria-label='{e(MARCA)}'><img src='/static/brand/cl_icono_azul.png' alt='' width='122' height='130'>"
-            f"<img src='/static/brand/cl_wordmark_azul.png' alt='{e(MARCA)}' width='300' height='29'></a>"
-            if ui._logo_propio_cl() else f"<div style='margin-bottom:8px'>{ui.wordmark(26, '/', color='azul')}</div>")
-    cuerpo = ("<div class='entrar-esc'><img class='ilus' src='/static/brand/cl_ilustracion_login.png' alt='' width='300' height='353'>"
-              "<div class='panel' style='max-width:460px;margin:40px auto;text-align:center'>"
+    # Rediseño v3: pantalla dividida (ilustración sobre azul suave | formulario) con el logo azul oficial.
+    logo = f"<div class='ent-logo'>{ui.wordmark(26, '/', color='azul')}</div>"
+    cuerpo = ("<div class='ent'><div class='ent-lado' aria-hidden='true'>"
+              "<img src='/static/brand/cl_ilustracion_login.png' alt='' width='300' height='353' loading='lazy'>"
+              "<b>Reserva, juega, repite.</b><span>Tus reservas, tus pagos y tu comprobante en una sola cuenta.</span></div>"
+              "<div class='ent-form'>"
               f"{logo}"
-              f"<h1 style='font-size:22px'>{e(titulo)}</h1>"
+              f"<h1>{e(titulo)}</h1>"
               f"<p class='sub'>{e(sub)}</p>"
-              f"<div style='display:flex;justify-content:center;margin:22px 0 10px'>{sesion.boton_google()}</div>"
+              f"<div class='ent-google'>{sesion.boton_google()}</div>"
               "<div class='estado bad' id='sesionErr'></div>"
               "<p class='sub' style='font-size:12.5px'>Al continuar aceptas los <a href='/legal/terminos'>términos</a> y la "
               "<a href='/legal/privacidad'>política de privacidad</a>.</p>"
-              + (("<div id='revision' style='margin-top:18px;padding-top:16px;border-top:1px solid #eee;text-align:left'>"
+              + (("<div id='revision' class='ent-rev'>"
                   "<b style='font-size:14px'>Acceso de revisión</b>"
                   f"<div class='sub' style='font-size:12.5px;margin:2px 0 10px'>Para revisores (Culqi, INDECOPI): usa el usuario y la contraseña que te entregó {MARCA}.</div>"
                   "<label for='revUsr' style='font-size:12.5px;font-weight:700'>Usuario</label>"

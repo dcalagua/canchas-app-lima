@@ -243,7 +243,7 @@ def _editor(ses: dict, p: dict, *, nuevo: bool) -> HTMLResponse:
 <form id='fProd' class='edit-form' autocomplete='off' novalidate>
  <section class='va-panel edit-sec' id='sec-foto'><h2>Foto</h2><p class='sub'>Una foto clara sobre fondo simple vende más.</p>
   <div class='foto-una' id='fotoBox'>{foto}</div>
-  <div class='acciones' style='margin-top:12px'><label class='btn sec' for='inFoto'>📷 {'Subir foto' if not p['foto_url'] else 'Cambiar foto'}</label><input type='file' id='inFoto' accept='image/*' hidden{'' if almacen.disponible() else ' disabled'}>
+  <div class='acciones' style='margin-top:12px'><label class='btn sec' for='inFoto'>{vc.ico('camara', 16)} {'Subir foto' if not p['foto_url'] else 'Cambiar foto'}</label><input type='file' id='inFoto' accept='image/*' hidden{'' if almacen.disponible() else ' disabled'}>
   <span class='sub' id='fotoMsg' style='margin:0'>{'' if almacen.disponible() else 'La subida de fotos no está disponible en este ambiente; súbela desde la app.'}</span></div>
  </section>
  <section class='va-panel edit-sec' id='sec-datos'><h2>Producto</h2>

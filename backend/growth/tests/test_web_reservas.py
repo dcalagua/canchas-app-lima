@@ -601,7 +601,7 @@ def test_no_verificadas_no_salen_hasta_ser_aprobadas(db, monkeypatch):
     db.canchas["c_pend"]["dueno"] = ""
     # Título = LOCAL; la cancha debajo; chips con las canchas del local (solo aprobadas).
     f = client.get("/reservar/c_lima").text
-    assert "<h1 style='margin-top:8px'>Club Raqueta</h1>" in f and "Cancha Central" in f
+    assert "<h1>Club Raqueta</h1>" in f and "Cancha Central" in f
     assert "canchas en este local" in f and "href='/reservar/c_noche'" in f and "href='/reservar/c_pend'" not in f
     assert "<title>Reservar en Club Raqueta" in f
     # Descubiertas: el legado sin dueño NO se descuenta (su pin sigue para reclamarlo); las con dueño sí.
@@ -950,7 +950,7 @@ def test_modo_anfitrion_en_la_web_como_airbnb(db, monkeypatch):
     ing = cli.get("/anfitrion/ingresos").text
     assert "Por recibir" in ing and "S/ 60.00" in ing and "Reserva web" in ing
     can = cli.get("/anfitrion/canchas").text
-    assert "Cancha Central" in can and "✓ Verificada" in can and "/reservar/c_lima" in can and "Nocturna" in can
+    assert "Cancha Central" in can and ">Verificada</span>" in can and "/reservar/c_lima" in can and "Nocturna" in can
 
 
 def test_editar_cancha_desde_la_web_como_el_app(db, monkeypatch):
@@ -1374,7 +1374,7 @@ def test_registrar_y_reclamar_cancha_desde_la_web_como_el_app(db, monkeypatch):
     assert db.canchas[ids[0]]["verificada"] is True and db.canchas[ids[1]]["verificada"] is True
     _entrar_como(cli, monkeypatch, "nuevo@gmail.com", "Nuevo Dueño")
     panel = cli.get("/anfitrion/canchas").text
-    assert "En verificación" not in panel and "✓ Verificada" in panel
+    assert "En verificación" not in panel and ">Verificada</span>" in panel
     # Rechazar revoca en la nube (mismo espejo).
     reclamos._revocar_cancha_al_rechazar(rec[0])
     assert db.canchas[ids[0]]["verificada"] is False
@@ -1589,7 +1589,7 @@ def test_ficha_de_academia_y_matricula_web_como_el_app(db, monkeypatch):
     assert len(db.matriculas) == n
     # Comprobante: solo el titular; muestra cuotas y N.º de operación.
     comp = cli.get(r["url"]).text
-    assert "¡Matrícula registrada!" in comp and "Ana Pérez" in comp and "S/ 297.00" in comp and "chr_mat_1" in comp and "⏳" in comp and "wa.me/51999888777" in comp
+    assert "¡Matrícula registrada!" in comp and "Ana Pérez" in comp and "S/ 297.00" in comp and "chr_mat_1" in comp and "aria-label='Pendiente'" in comp and "wa.me/51999888777" in comp
     assert "Descuento familiar aplicado: −10 % (2.º de tu familia" in comp
     _entrar_como(cli, monkeypatch, "otro@gmail.com")
     assert "Esta matrícula es privada" in cli.get(r["url"]).text

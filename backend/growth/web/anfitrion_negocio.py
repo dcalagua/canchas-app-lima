@@ -69,10 +69,10 @@ MESES_LARGO = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "
                "octubre", "noviembre", "diciembre"]
 
 # Navegación del panel del negocio (debajo de la cabecera del modo anfitrión).
-NAV = [("reportes", "📊", "Reportes", "/anfitrion/reportes"), ("caja", "🧾", "Caja del día", "/anfitrion/caja"),
-       ("clientes", "👥", "Clientes", "/anfitrion/clientes"), ("bonos", "🎟️", "Bonos", "/anfitrion/bonos"),
-       ("fijas", "🔁", "Reservas fijas", "/anfitrion/fijas"), ("disponibilidad", "🟢", "Disponibilidad", "/anfitrion/disponibilidad"),
-       ("cobros", "💳", "Cobros de academia", "/anfitrion/cobros")]
+NAV = [("reportes", "barras", "Reportes", "/anfitrion/reportes"), ("caja", "caja", "Caja del día", "/anfitrion/caja"),
+       ("clientes", "usuarios", "Clientes", "/anfitrion/clientes"), ("bonos", "bono", "Bonos", "/anfitrion/bonos"),
+       ("fijas", "repetir", "Reservas fijas", "/anfitrion/fijas"), ("disponibilidad", "interruptor", "Disponibilidad", "/anfitrion/disponibilidad"),
+       ("cobros", "tarjeta", "Cobros de academia", "/anfitrion/cobros")]
 TABS_REPORTES = [("resumen", "Resumen", "/anfitrion/reportes"), ("ocupacion", "Ocupación", "/anfitrion/ocupacion"),
                  ("cobros", "Cobros", "/anfitrion/reportes/cobros"), ("cancelaciones", "Cancelaciones", "/anfitrion/cancelaciones")]
 
@@ -581,7 +581,7 @@ def _m(v: float, sim: str, dec: int = 2) -> str:
 
 def _nav(activo: str) -> str:
     return ("<nav class='ng-nav' aria-label='Tu negocio'>" + "".join(
-        f"<a class='chip{' sel' if k == activo else ''}' href='{href}'><span>{ico}</span>{e(n)}</a>" for k, ico, n, href in NAV)
+        f"<a class='chip{' sel' if k == activo else ''}' href='{href}'><span>{_svg(ico, 15)}</span>{e(n)}</a>" for k, ico, n, href in NAV)
         + "</nav>")
 
 
@@ -676,7 +676,7 @@ def _tabs_rep(activo: str) -> str:
 def _grafico(valores: list[float], etiquetas: list[str], sim: str, titulo: str, *, hoy_idx: int = -1, cada: int = 1,
              col: str = "Día") -> str:
     """Barras verticales de UNA serie con líneas guía: rótulo con el monto en la
-    barra más alta y en la de hoy (la de hoy en azul claro, como el diseño),
+    barra más alta y en la de hoy (barras neutras; la más alta —el día pico— en azul),
     tooltip por barra y "Ver como tabla ›" (tabla accesible desplegable).
     [cada] = cada cuántas barras se escribe la etiqueta del eje (30 días)."""
     mx = max(valores) if valores else 0
@@ -692,7 +692,7 @@ def _grafico(valores: list[float], etiquetas: list[str], sim: str, titulo: str, 
     for i, (v, t) in enumerate(zip(valores, etiquetas)):
         rot = v > 0 and (i == i_max or i == hoy_idx)
         etq = t if (i == hoy_idx or i % cada == 0) else ""
-        barras += (f"<div class='vn-bar{' hoy' if i == hoy_idx else ''}' data-tip='{e(t)} · {e(_m(v, sim))}' tabindex='0'>"
+        barras += (f"<div class='vn-bar{' hoy' if i == hoy_idx else ''}{' pico' if i == i_max else ''}' data-tip='{e(t)} · {e(_m(v, sim))}' tabindex='0'>"
                    f"<div class='vn-bar-c'>" + (f"<small>{e(_m(v, sim, 0))}</small>" if rot else "")
                    + f"<i style='height:{0 if techo <= 0 else round(v * 100 / techo, 2)}%'></i></div>"
                    f"<span>{e(etq)}</span></div>")
@@ -2614,7 +2614,7 @@ def pagina_agregar_cuota(request: Request, academia: str = "", alumno: str = "")
             tarjetas += (f"<label class='ag-op'><input type='radio' name='agPlan' value='{e(p['id'])}'>"
                          f"<span><b>{e(tit)}</b><small>{e(sub)}</small></span></label>")
     tarjetas += ("<label class='ag-op'><input type='radio' name='agPlan' value='__suelta'>"
-                 "<span><b>🎾 Clase suelta</b><small>Una cuota de hoy por el monto que indiques</small></span></label>")
+                 "<span><b>Clase suelta</b><small>Una cuota de hoy por el monto que indiques</small></span></label>")
     cfg = {"academia": a["id"], "moneda": sim,
            "planes": {p["id"]: {"tipo": p["tipo"], "precio": p["precioMes"], "meses": p["meses"], "nombre": p["nombre"]} for p in planes},
            "alumnos": {m["id"]: {"socio": m.get("esSocioSede", True) is not False, "orden": int(m.get("ordenHermano") or 1)} for m in mats},
@@ -2713,7 +2713,7 @@ JS_AGREGAR_CUOTA = r"""
         body: JSON.stringify({academia_id: C.academia, alumno_id: al.value, plan_id: plan(), meses: Number($('agMeses').value || 1), monto: $('agMonto').value})})
         .then(function(r){ return r.json(); }).then(function(j){
           pcgCargando(false);
-          if(j.ok) pcgAvisar({titulo: 'Listo ✅', icono: '🧾', confirmar: 'Ver cobros', mensaje: 'Se agregó ' + j.cuotas + ' cuota' + (j.cuotas === 1 ? '' : 's') + ' por ' + j.moneda + ' ' + Number(j.total).toFixed(2) + ' a ' + nom + '.'})
+          if(j.ok) pcgAvisar({titulo: 'Listo', icono: '🧾', confirmar: 'Ver cobros', mensaje: 'Se agregó ' + j.cuotas + ' cuota' + (j.cuotas === 1 ? '' : 's') + ' por ' + j.moneda + ' ' + Number(j.total).toFixed(2) + ' a ' + nom + '.'})
             .then(function(){ pcgIr('/anfitrion/cobros?academia=' + encodeURIComponent(C.academia), 'Abriendo cobros…'); });
           else pcgAvisar({titulo: 'No se pudo', icono: '⚠️', mensaje: j.mensaje || 'Reintenta.'});
         }).catch(function(){ pcgCargando(false); pcgAvisar({titulo: 'Sin conexión', icono: '⚠️', mensaje: 'Reintenta.'}); });
@@ -2744,7 +2744,7 @@ JS_CAJA = r"""
 window.alPagar=function(){pcgRecargar('Actualizando la caja…');};
 document.addEventListener('click',async function(ev){var b=ev.target.closest('[data-caja]');if(!b)return;var C=window.__caja;
   if(b.dataset.caja==='cerrar'){var ok=await pcgConfirmar({titulo:'Cerrar caja del día',html:'<div style="white-space:pre-line;text-align:left">'+ngEsc(C.resumen)+'\n\nSe guarda el arqueo de este día.</div>',confirmar:'Cerrar caja',icono:'🧾'});if(!ok)return;
-    var j=await ngPost('/anfitrion/caja/cerrar',{fecha:C.fecha,m:C.m},'Cerrando caja…');if(j&&j.ok){pcgRecargar('Caja cerrada ✅');}else if(j){pcgAvisar({titulo:'No se pudo',mensaje:j.error||'Reintenta.'});}}
+    var j=await ngPost('/anfitrion/caja/cerrar',{fecha:C.fecha,m:C.m},'Cerrando caja…');if(j&&j.ok){pcgRecargar('Caja cerrada');}else if(j){pcgAvisar({titulo:'No se pudo',mensaje:j.error||'Reintenta.'});}}
   else{var ok2=await pcgConfirmar({titulo:'Reabrir la caja',mensaje:'Se borra el cierre de este día para que lo revises y lo vuelvas a cerrar.',confirmar:'Reabrir'});if(!ok2)return;
     var k=await ngPost('/anfitrion/caja/reabrir',{fecha:C.fecha,m:C.m});if(k&&k.ok)pcgRecargar();}});
 """
@@ -2755,9 +2755,9 @@ document.addEventListener('click',function(ev){var b=ev.target.closest('[data-cl
   var av=c.foto?'<img class="ng-av" src="'+ngEsc(c.foto)+'" alt="" referrerpolicy="no-referrer">':'<span class="ng-av">'+ngEsc((c.nombre||'?').charAt(0).toUpperCase())+'</span>';
   var h='<div class="ng-ficha"><div class="fh">'+av+'<div><b>'+ngEsc(c.nombre)+'</b><small>'+ngEsc(c.contacto)+'</small></div></div><div class="dts">';
   c.datos.forEach(function(d){h+='<div><small>'+ngEsc(d[0])+'</small><b>'+ngEsc(d[1])+'</b></div>';});h+='</div><div class="acc">';
-  if(c.wa){h+='<a class="btn sec mini-b" target="_blank" rel="noopener" href="https://wa.me/'+c.wa+'">💬 WhatsApp</a>';
+  if(c.wa){h+='<a class="btn sec mini-b" target="_blank" rel="noopener" href="https://wa.me/'+c.wa+'">WhatsApp</a>';
     if(c.debe>0){var msg='Hola '+c.nombre+' 👋 Te recordamos tu saldo pendiente de '+c.moneda+c.debe.toFixed(2)+' por tu reserva. ¡Gracias!';h+='<a class="btn mini-b" target="_blank" rel="noopener" href="https://wa.me/'+c.wa+'?text='+encodeURIComponent(msg)+'">Recordar cobro</a>';}}
-  h+='<a class="btn sec mini-b" href="/anfitrion/calendario">📝 Reservar</a></div>';
+  h+='<a class="btn sec mini-b" href="/anfitrion/calendario">Reservar</a></div>';
   if(c.debe>0)h+='<div class="ng-debe">Te debe '+ngEsc(c.moneda)+' '+c.debe.toFixed(2)+'</div>';
   h+='<label class="nota-l" for="ngNota">Notas privadas</label><textarea id="ngNota" maxlength="600" placeholder="Solo tú las ves. Ej: prefiere Cancha 2, juega martes, paga efectivo.">'+ngEsc(c.nota)+'</textarea>';
   h+='<div class="hist"><b>Historial de reservas</b>';c.historial.forEach(function(r){h+='<div><span>'+ngEsc(r[0])+' · '+ngEsc(r[1])+' · '+ngEsc(r[2])+'</span><span>'+ngEsc(r[3])+' · '+ngEsc(r[4])+'</span></div>';});
@@ -2778,7 +2778,7 @@ async function editar(b){var nuevo=!b;var p=pcgConfirmar({titulo:nuevo?'Nuevo bo
   var ok=await p;if(!ok)return;var sel=document.querySelector('#bH .chip.sel');var horas=parseInt(document.getElementById('bHo').value||(sel?sel.dataset.h:'0'),10);
   var precio=document.getElementById('bP').value,nombre=document.getElementById('bN').value;
   var j=await ngPost('/anfitrion/bonos/guardar',{id:b?b.id:'',club:B.club,horas:horas,precio:precio,nombre:nombre});
-  if(j&&j.ok){pcgRecargar('Bono guardado ✅');}else if(j){await pcgAvisar({titulo:'No se pudo guardar',mensaje:j.error||'Reintenta.'});editar(b?Object.assign({},b,{horas:horas,precio:precio,nombre:nombre}):{horas:horas,precio:precio,nombre:nombre});}}
+  if(j&&j.ok){pcgRecargar('Bono guardado');}else if(j){await pcgAvisar({titulo:'No se pudo guardar',mensaje:j.error||'Reintenta.'});editar(b?Object.assign({},b,{horas:horas,precio:precio,nombre:nombre}):{horas:horas,precio:precio,nombre:nombre});}}
 var n=document.getElementById('nuevoBono');if(n)n.addEventListener('click',function(){editar(null);});
 document.addEventListener('click',async function(ev){var a=ev.target.closest('.vn-bono [data-acc]');if(!a)return;var b=JSON.parse(a.closest('.vn-bono').dataset.bono);
   if(a.dataset.acc==='editar'){editar(b);return;}
@@ -2819,7 +2819,7 @@ async function nueva(v){var p=pcgConfirmar({titulo:'Nuevo cliente fijo',html:for
   var ok=await p;if(!ok)return;v={c:document.getElementById('fC').value,d:diaSel(),h:document.getElementById('fH').value,n:document.getElementById('fN').value.trim(),t:document.getElementById('fT').value,e:document.getElementById('fE').value.trim()};
   if(!v.h){v.err='Elige la hora.';return nueva(v);}if(!v.n){v.err='Escribe el nombre del cliente.';return nueva(v);}
   var j=await ngPost('/anfitrion/fijas/nueva',{cancha_id:v.c,dia:v.d,hora:v.h,nombre:v.n,telefono:v.t,email:v.e},'Generando reservas…');
-  if(j&&j.ok){await pcgAvisar({titulo:'Cliente fijo guardado ✅',mensaje:'Se crearon '+j.creadas+' reserva(s) de las próximas semanas.'+(j.omitidas&&j.omitidas.length?' Omitidas: '+j.omitidas.join('; ')+'.':''),icono:'🔁'});pcgRecargar();}
+  if(j&&j.ok){await pcgAvisar({titulo:'Cliente fijo guardado',mensaje:'Se crearon '+j.creadas+' reserva(s) de las próximas semanas.'+(j.omitidas&&j.omitidas.length?' Omitidas: '+j.omitidas.join('; ')+'.':''),icono:'🔁'});pcgRecargar();}
   else if(j){v.err=j.error||'No se pudo guardar.';nueva(v);}}
 document.addEventListener('click',function(ev){if(ev.target.closest('[data-nueva-fija]'))nueva();});
 document.addEventListener('change',async function(ev){var i=ev.target.closest('[data-fija] [data-acc="activo"]');if(!i)return;var id=i.closest('[data-fija]').dataset.fija;
@@ -2832,7 +2832,7 @@ document.addEventListener('click',async function(ev){var b=ev.target.closest('[d
 JS_DISPO = (r"""
 document.addEventListener('change',async function(ev){var i=ev.target.closest('.vn-turnos input[type=checkbox]');if(!i)return;var abrir=i.checked;
   var j=await ngPost('/anfitrion/bloqueo',{cancha_id:window.__dispo.cancha,fecha:i.dataset.f,base:window.__dispo.base,hora:i.dataset.h,bloquear:!abrir},abrir?'Abriendo…':'Cerrando…');
-  if(j&&j.ok){pcgToast(abrir?'Turno abierto ✅':'Turno cerrado');var t=i.closest('.vn-turno');if(t){t.classList.toggle('cerrada',!abrir);var s=t.querySelector('small');if(s&&!s.classList.contains('vn-prio'))s.textContent=abrir?'Abierta':'Cerrada';}}
+  if(j&&j.ok){pcgToast(abrir?'Turno abierto':'Turno cerrado');var t=i.closest('.vn-turno');if(t){t.classList.toggle('cerrada',!abrir);var s=t.querySelector('small');if(s&&!s.classList.contains('vn-prio'))s.textContent=abrir?'Abierta':'Cerrada';}}
   else{i.checked=!abrir;if(j)pcgAvisar({titulo:j.error==='requiere_pro'?'Es ⟦MARCA⟧ Pro':'No se pudo',mensaje:j.mensaje||j.error||'Reintenta.'});}});
 document.addEventListener('click',async function(ev){var b=ev.target.closest('[data-lote]');if(!b||b.disabled)return;var D=window.__dispo,n=+b.dataset.n||0,cerrar=b.dataset.lote==='cerrar_dia';
   var ok=await pcgConfirmar(cerrar?{titulo:'Cerrar todo el día',mensaje:'Se cierran '+n+' turno'+(n===1?'':'s')+' abiertos de este día. Los reservados y los que ya pasaron no cambian.',confirmar:'Cerrar el día',destructivo:true,icono:'🔒'}
@@ -2851,27 +2851,27 @@ document.addEventListener('click',function(ev){var f=ev.target.closest('.vn-fech
 JS_COBROS = r"""
 (function(){var C=window.__cob;
 async function recordar(id,silencioso){var f=C.fichas[id];if(!f)return false;
-  if(f.app){var j=await ngPost('/anfitrion/cobros/recordar',{academia_id:C.academia,alumno_id:id},'Enviando…');if(j&&j.ok){if(!silencioso)pcgToast('Le recordé a '+f.nombre+' por la app 📲');return true;}if(j&&!silencioso)pcgAvisar({titulo:'No se pudo',mensaje:j.error});return false;}
+  if(f.app){var j=await ngPost('/anfitrion/cobros/recordar',{academia_id:C.academia,alumno_id:id},'Enviando…');if(j&&j.ok){if(!silencioso)pcgToast('Le recordé a '+f.nombre+' por la app');return true;}if(j&&!silencioso)pcgAvisar({titulo:'No se pudo',mensaje:j.error});return false;}
   if(!f.wa){if(!silencioso)pcgAvisar({titulo:'Sin contacto',mensaje:f.nombre+' no tiene WhatsApp ni cuenta en la app.'});return false;}
   window.open(f.wa,'_blank','noopener');ngPost('/anfitrion/cobros/recordar',{academia_id:C.academia,alumno_id:id,solo_marcar:true});return true;}
 document.addEventListener('click',async function(ev){var b=ev.target.closest('#morosos [data-acc]');if(!b)return;var id=b.closest('[data-al]').dataset.al,f=C.fichas[id];
   if(b.dataset.acc==='recordar'){recordar(id);return;}
-  var h='<div>';f.cuotas.forEach(function(c){h+='<div class="ng-cuota"><div><b>'+ngEsc(c.concepto)+'</b><small>'+ngEsc(C.moneda)+' '+c.monto.toFixed(2)+(c.vence?' · vence '+ngEsc(c.vence):'')+(c.auto?' · débito automático':'')+'</small></div><button type="button" class="btn mini-b" data-cuota="'+ngEsc(c.id)+'">💵 Cobrada</button></div>';});h+='</div>';
+  var h='<div>';f.cuotas.forEach(function(c){h+='<div class="ng-cuota"><div><b>'+ngEsc(c.concepto)+'</b><small>'+ngEsc(C.moneda)+' '+c.monto.toFixed(2)+(c.vence?' · vence '+ngEsc(c.vence):'')+(c.auto?' · débito automático':'')+'</small></div><button type="button" class="btn mini-b" data-cuota="'+ngEsc(c.id)+'">Marcar cobrada</button></div>';});h+='</div>';
   pcgAvisar({titulo:'Cobrar a '+f.nombre,html:h,confirmar:'Cerrar',icono:'💳'});});
 document.addEventListener('click',async function(ev){var b=ev.target.closest('[data-cuota]');if(!b)return;var dlg=document.getElementById('pcgDlg');var id=null;
   Object.keys(C.fichas).forEach(function(k){if(C.fichas[k].cuotas.some(function(c){return c.id===b.dataset.cuota;}))id=k;});if(!id)return;b.disabled=true;b.textContent='Guardando…';
   var j=await ngPost('/anfitrion/cobros/cuota',{academia_id:C.academia,alumno_id:id,cuota_id:b.dataset.cuota},'Registrando el cobro…');
-  if(j&&j.ok){b.textContent='✅ Cobrada';C._cambio=true;pcgToast('Pago registrado ✓');}else{b.disabled=false;b.textContent='💵 Cobrada';if(j)pcgToast(j.error||'No se pudo');}
+  if(j&&j.ok){b.textContent='Cobrada';C._cambio=true;pcgToast('Pago registrado');}else{b.disabled=false;b.textContent='Marcar cobrada';if(j)pcgToast(j.error||'No se pudo');}
   if(dlg&&!dlg.dataset.ngw){dlg.dataset.ngw='1';var ok=document.getElementById('pcgDlgOk');ok.addEventListener('click',function(){if(C._cambio)pcgRecargar('Actualizando…');});}});
 var t=document.getElementById('recTodos');if(t)t.addEventListener('click',async function(){
   var j=await ngPost('/anfitrion/cobros/recordar-todos',{academia_id:C.academia},'Enviando recordatorios…');if(!j)return;
   if(!j.ok){pcgAvisar({titulo:'No se pudo',mensaje:j.error||'Reintenta.'});return;}
   var n=j.app||0,wa=j.whatsapp||[],sin=j.sin_contacto||[];
-  if(wa.length||sin.length){var h='<p class="vn-dlg-p">'+(n?'Recordé a '+n+' por la app 📲. ':'')+(wa.length?'Estos no tienen la app: avísales por WhatsApp.':'')+'</p>';
-    wa.forEach(function(f){h+='<div class="ng-cuota"><b>'+ngEsc(f.nombre)+'</b><a class="btn mini-b" target="_blank" rel="noopener" href="'+ngEsc(f.wa)+'" data-marca="'+ngEsc(f.id)+'">💬 Enviar</a></div>';});
+  if(wa.length||sin.length){var h='<p class="vn-dlg-p">'+(n?'Recordé a '+n+' por la app. ':'')+(wa.length?'Estos no tienen la app: avísales por WhatsApp.':'')+'</p>';
+    wa.forEach(function(f){h+='<div class="ng-cuota"><b>'+ngEsc(f.nombre)+'</b><a class="btn mini-b" target="_blank" rel="noopener" href="'+ngEsc(f.wa)+'" data-marca="'+ngEsc(f.id)+'">Enviar</a></div>';});
     sin.forEach(function(x){h+='<div class="ng-cuota"><b>'+ngEsc(x)+'</b><small>Sin WhatsApp ni app</small></div>';});
     await pcgAvisar({titulo:'Avisar por WhatsApp',html:h,confirmar:'Listo',icono:'💬'});pcgRecargar();}
-  else{await pcgAvisar({titulo:n?'Recordatorios enviados':'Nadie por recordar',mensaje:n?'Recordé a '+n+' por la app 📲':'Ya les recordaste a todos esta semana.'});pcgRecargar();}});
+  else{await pcgAvisar({titulo:n?'Recordatorios enviados':'Nadie por recordar',mensaje:n?'Recordé a '+n+' por la app':'Ya les recordaste a todos esta semana.'});pcgRecargar();}});
 document.addEventListener('click',function(ev){var a=ev.target.closest('[data-marca]');if(!a)return;ngPost('/anfitrion/cobros/recordar',{academia_id:C.academia,alumno_id:a.dataset.marca,solo_marcar:true});});})();
 """
 

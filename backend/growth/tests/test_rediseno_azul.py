@@ -34,37 +34,44 @@ def _contraste(a: str, b: str) -> float:
 def test_paleta_del_disenador_y_contraste_aa():
     tok = {k: v for k, v in re.findall(r"--([a-z-]+):#([0-9A-Fa-f]{6})", ui.TOKENS)}
     assert tok["azul"].upper() == "3056ED" and tok["azul-claro"].upper() == "7E98FF"
-    assert tok["azul-tinte"].upper() == "E3E8FF" and tok["carbon"] == "333333"
+    assert tok["azul-tinte"].upper() == "E3E8FF" and tok["carbon"].upper() == "1B2140"
     # los nombres históricos apuntan a la paleta nueva (CTA, texto, fondo suave)
-    assert tok["esmeralda"].upper() == "3056ED" and tok["noche"] == "333333" and tok["tinte"].upper() == "E3E8FF"
+    assert tok["esmeralda"].upper() == "3056ED" and tok["noche"].upper() == "1B2140" and tok["tinte"].upper() == "E3E8FF"
     assert _contraste("FFFFFF", tok["azul"]) >= 4.5          # texto blanco en botones, barra y pie
     assert _contraste("FFFFFF", tok["azul-osc"]) >= 4.5
     assert _contraste(tok["azul"], tok["azul-tinte"]) >= 4.5  # texto azul en la franja celeste
     assert _contraste("FFFFFF", tok["azul-claro"]) < 3        # por eso #7E98FF es SOLO decoración
     assert _contraste(tok["tenue"], "FFFFFF") >= 4.5
     # el CSS del rediseño va al final y gana en la cascada
-    from web import anfitrion_inicio, estilos_rediseno, nav_anfitrion, vista_anfitrion
+    from web import (anfitrion_inicio, estilos_rediseno, estilos_v2, estilos_v3, estilos_v3_anfitrion,
+                     estilos_v3_jugador, nav_anfitrion, vista_anfitrion)
     # después solo la barra, el tablero y las vistas del modo anfitrión (16-nov-2026)
-    assert ui.CSS.endswith(estilos_rediseno.CSS + nav_anfitrion.CSS + anfitrion_inicio.CSS + vista_anfitrion.CSS_TODO)
+    assert ui.CSS.endswith(estilos_rediseno.CSS + nav_anfitrion.CSS + anfitrion_inicio.CSS + vista_anfitrion.CSS_TODO
+                           + estilos_v2.CSS   # la capa visual v2 (21-dic-2026)
+                           + estilos_v3.CSS + estilos_v3_jugador.CSS + estilos_v3_anfitrion.CSS)  # y el rediseño v3
 
 
-def test_cabecera_en_tres_franjas_en_la_portada():
+def test_cabecera_blanca_con_buscador_y_categorias_en_la_portada():
+    # Rediseño v3: barra blanca (enlaces de sección al centro), buscador flotante y
+    # fila de categorías por deporte con "Filtros" a la derecha.
     html = cli.get("/").text
     assert "<header class='nav abnb cl'>" in html and "class='cl-barra'" in html
-    assert "class='cab-links'" in html and ">Cómo funciona<" in html and ">Centro de ayuda<" in html
-    assert "class='cl-fila-tabs'" in html and "cab-tabs cl-pills" in html
+    assert "class='cab-links'" in html and ">Canchas<" in html and ">Liga y retos<" in html and ">Tienda<" in html
+    assert "class='sel' aria-current='page'" in html
+    assert "class='cl-fila-tabs'" in html and "cab-tabs cl-cats" in html
     assert "class='cl-banda grande'" in html and "class='barra-filtros'" in html
-    # las amenidades y "Filtros" viven en la franja (antes del contenido)
+    # "Filtros" vive en la cabecera (antes del contenido)
     assert html.index("id='btnFiltros'") < html.index("id='expl'")
-    # pastillas con ícono de línea, no emoji
+    # categorías con ícono de línea, no emoji
     assert "<span class='ico'><svg class='ic-l'" in html
-    # sin sesión: pastilla "Iniciar sesión o registrarse"
-    assert "class='entrar-pill'" in html and "Iniciar sesión o registrarse" in html
+    # sin sesión: pastilla "Iniciar sesión"; el menú conserva ayuda y cómo funciona
+    assert "class='entrar-pill'" in html and "Iniciar sesión" in html
+    assert ">Cómo funciona<" in html and ">Centro de ayuda<" in html
 
 
-def test_paginas_interiores_llevan_el_buscador_chico_en_la_franja():
+def test_paginas_interiores_llevan_el_buscador_chico_en_la_barra():
     html = cli.get("/libro-de-reclamaciones").text
-    assert "class='cl-banda'" in html and "class='busq-mini'" in html
+    assert "class='cl-banda" not in html and "class='busq-mini'" in html
     assert "class='cl-fila-tabs'" not in html
 
 
@@ -86,13 +93,13 @@ def test_logo_canchalibre_y_respaldo_con_otra_marca(monkeypatch):
     w = ui.wordmark()
     assert "wm-cl blanco" in w and "/static/brand/cl_icono_blanco.png" in w and "/static/brand/cl_wordmark_blanco.png" in w
     assert "cl_wordmark_azul.png" in ui.wordmark(color="azul")
-    assert "cl_apilado_blanco.png" in ui.logo_apilado()
+    assert "cl_apilado_azul.png" in ui.logo_apilado()   # pie claro (rediseño v3)
     # un logo subido en la torre SIEMPRE manda
     monkeypatch.setattr(marca_logo, "personalizado", lambda: True)
     assert "wm-cl" not in ui.wordmark()
     # los archivos existen
     base = os.path.join(os.path.dirname(__file__), "..", "static", "brand")
-    for f in ("cl_icono_blanco", "cl_icono_azul", "cl_wordmark_blanco", "cl_wordmark_azul", "cl_apilado_blanco",
+    for f in ("cl_icono_blanco", "cl_icono_azul", "cl_wordmark_blanco", "cl_wordmark_azul", "cl_apilado_blanco", "cl_apilado_azul",
               "cl_ilustracion_login", "logo_canchalibre", "logo_canchalibre_og"):
         assert os.path.getsize(os.path.join(base, f + ".png")) > 1000, f
 

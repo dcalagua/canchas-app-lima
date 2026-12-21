@@ -249,6 +249,73 @@ PDF del diseñador ("Soluciones EBIM", 7 frames). Detalle y pendientes:
   desplegables; el formulario del Libro sigue integrado en la raíz) → Contacto.
 - Test `tests/test_rediseno_azul.py`; barrido e2e en verde (204 pantallas).
 
+## REDISEÑO WEB v3 (21-dic-2026, rama `feat/web-rediseno-v3`)
+
+Aprobado por gerencia. Plan: `docs/plan/PLAN_EJECUCION_REDISENO_V3.md`; capturas
+antes/después: `docs/rediseno-v3/`. Solo web + torre. REEMPLAZA lo visual del
+rediseño azul y del anfitrión donde se contradigan (barra azul, banner, pie azul,
+5 desplegables); las reglas de datos, pagos y permisos de esas secciones siguen.
+- **Paleta** (`ui.TOKENS`): azul `#3056ED` · hover `#2442C4` · tinte `#E3E8FF` ·
+  suave `#F3F5FF` · tinta `#1B2140` · secundario `#5A6278` · bordes `#E5E9F5` /
+  `#CFD7EC` · superficie `#F6F8FC` · verde `#16804A` solo estados · ámbar
+  `#9A4F08` sobre `#FFF4E5` (AA). Cero colores de otras marcas.
+- **Hojas** al FINAL de `ui.CSS`: `web/estilos_v3.py` (cabecera, pie, explorador,
+  ficha, comprobante, academia), `estilos_v3_jugador.py`, `estilos_v3_anfitrion.py`.
+- **Cabecera pública**: barra BLANCA fija con filo azul de 3 px, logo azul,
+  secciones al centro (`ui._cab_links`), pastilla "Modo anfitrión", mensajes y
+  avisos (`a.cab-ic`), pastilla ☰ + avatar (`#btnMenu.usr-pill`). Sin banner:
+  buscador flotante + categorías con subrayado azul + `<h1>` VISIBLE
+  (`.expl-cab`). Las páginas interiores ya no tienen `.cl-banda`.
+- **Celular**: barra inferior fija `ui.barra_movil()` (no en la ficha con
+  `con_barra`, ni en el chat, ni en el anfitrión). El `<body>` NO lleva clase
+  nueva: el espacio lo da `.tabbar-esp`.
+- **Pie** claro en 4 columnas + fila legal (razón social, RUC, Términos,
+  Privacidad, Devoluciones, Libro).
+- **Explorador**: tarjetas sin caja 4/3/2/1 columnas, foto 4:3, mapa dividido.
+- **Ficha** (`web/ficha.py`): `_ficha_cab` (título + galería de mosaico
+  `comun._galeria`: 5 fotos `bento`, 3-4 normal, 2 `par`, 1 `una`) +
+  `_ficha_info` (anfitrión, 3 datos clave, servicios en 2 columnas) + pasos +
+  tarjeta fija `.fx-dos .resumen`; reseñas con barras. Comprobante con código
+  corto + QR. Academia con el mismo esqueleto `.fx`.
+- **Jugador**: íconos de `web/iconos.py` vía `web/jugador_ui.py`; dentro de JS,
+  `<i class=jgi-nombre>`. **Anfitrión** (`nav_anfitrion.py`): Hoy · Calendario ·
+  Ingresos · Publicar cancha · Módulos (panel con `GRUPOS_MENU`). **Torre**:
+  barra lateral blanca 248 px; íconos con el marcador `⟦i:nombre⟧`.
+- **Emojis**: fuera de la interfaz. Se conservan los que son DATO (emoji del
+  catálogo de servicios extra, reacciones de canales, textos de push/WhatsApp).
+- Tests `tests/test_rediseno_v3.py`; barrido e2e en verde (206 pantallas).
+
+## MEJORAS WEB v3.5 (21-dic-2026, rama `feat/web-mejoras-v35`)
+
+Plan: `docs/plan/PLAN_MEJORAS_FASE2_V35.md`; resultado y capturas: `docs/rediseno-v35/`.
+Solo web + correos. Test `tests/test_mejoras_v35.py`.
+- **Íconos en JS:** `pcgIcono('nombre', tam)` / `pcgIconoDe(emojiONombre)` (mismos trazos de
+  `web/iconos.py`, inyectados en `ui.JS_NAV`). `pcgConfirmar/pcgAvisar({icono})` aceptan el
+  nombre del ícono (o un emoji viejo, que se traduce con `ui._ICONO_DE_EMOJI`). **No poner
+  emojis en la interfaz**; `ui.boton_whatsapp` ya trae el ícono por defecto.
+- **Comportamientos por atributo (en `JS_NAV`, sin manejadores en línea):** `data-compartir`
+  (compartir / copiar enlace), `data-fav='<id>'` (favorito optimista con reversión),
+  `.galeria[data-fotos]` (visor de fotos: `comun.galeria_visor(clase, partes, fotos)`; tras
+  pintar una galería por JS llamar `pcgGaleria()`), doble envío bloqueado en todo `<form>`
+  (`data-enviando` + `aria-busy`; `data-reenviable` lo excluye) y `pcgOcupado(btn, on)`.
+- **Explorador:** conteo `#resCuenta` (`aria-live`), orden `#selOrden` (cerca · precio ·
+  calificación) y páginas de 12 (`PAG`; con búsqueda o filtros se muestra todo).
+- **Ficha:** `#btnSiguiente` "Siguiente turno libre hoy" (si hoy no queda nada, salta a mañana).
+- **Mensajes:** `/mensajes` = dos columnas (340 px + chat) desde 900 px; el chat se abre sin
+  recargar con `GET /web/mensajes/panel?k=` (`_panel_chat(h1=False)`: título en `<h2>`) y
+  `window.mjChat(cfg)` (re-entrante: devuelve su cierre). En el celular, la lista y el chat a
+  pantalla completa como antes.
+- **Anfitrión · Hoy:** pastillas Todas / Pagadas / Por cobrar con contador y botón
+  `data-cobrar` (solo si `permisos.canchas_para(email, MARCAR_PAGO)` incluye la cancha) →
+  `pcgConfirmar` → `POST /anfitrion/reserva/{id}/pagado` y refresco de cifras en sitio.
+- **Anfitrión · Calendario:** tras reservar, bloquear o quitar se refresca la grilla en sitio
+  (`refrescar()` en `_JS_MC`; los datos van en `#mcCalJ` / `#mcResJ`), foco atrapado en el modal.
+- **Correos (`correos.py`):** paleta de la web (`_AZUL`, `_TINTA`, `_TENUE`, `_BORDE`, `_FONDO`),
+  filo superior azul, montos tabulares. Verde SOLO en la pastilla de pago confirmado
+  (`_pastilla(etiqueta)`); avisos y recordatorios van en azul.
+- **CSS:** se quitaron 257 reglas sin uso (307 → 288 KB). Antes de borrar una clase "sin uso",
+  ojo con las que se arman por partes (`mc-n{n}`, `n{nivel}`, `p{pct}`).
+
 ## REDISEÑO DEL MODO ANFITRIÓN (16-nov-2026, rama `feat/web-rediseno-anfitrion`)
 
 40 capturas del diseñador (`Downloads/Soluciones EBIM_2`). Inventario, errores

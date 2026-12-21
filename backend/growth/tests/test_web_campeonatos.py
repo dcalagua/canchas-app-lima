@@ -317,7 +317,7 @@ def test_grupos_garantiza_minimo_de_partidos_y_llave_cruzada(db, monkeypatch):
     c = fake.rows[cid]
     assert L.terminado(c) and L.campeon_y_subcampeon(c) == (final["aId"], final["bId"])
     det = cli.get(f"/anfitrion/campeonatos/{cid}").text
-    assert "TORNEO FINALIZADO" in det and "🥇 " in det
+    assert "TORNEO FINALIZADO" in det and "Campeón: " in det
     # Página pública (la misma que abre el app) muestra grupos y fase final.
     from marketing import campeonato_web
     html = campeonato_web.html_campeonato(c, c["id"])
@@ -439,7 +439,7 @@ def test_vaquita_del_equipo_en_la_web(db, monkeypatch):
     r = cli.get(f"/anfitrion/campeonatos/{cid}")
     assert r.status_code == 200
     assert "Kinder 01 · 0/10 jug. · S/ 20 de 100" in r.text
-    assert "Kinder 02 · 0/10 jug. · S/ 100 ✅ inscrito" in r.text
+    assert "Kinder 02 · 0/10 jug. · S/ 100 · inscrito" in r.text
     assert "PreKinder · 0/10 jug. · S/ 0 de 100" in r.text
     assert '"cuotaJug": 1000' in r.text and '"cuotaEq": 10000' in r.text and '"cupo": 10' in r.text
     # Publicidad de WhatsApp: cuánto pone cada jugador.

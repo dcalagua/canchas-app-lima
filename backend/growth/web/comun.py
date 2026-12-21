@@ -11,6 +11,8 @@ llegar" y la página 404 de "Cancha no disponible".
 from __future__ import annotations
 
 import hashlib
+import html
+import json
 import hmac
 from urllib.parse import quote
 
@@ -20,6 +22,7 @@ import config
 from paises import pais_de_coordenadas, moneda_de_pais, simbolo_de_moneda
 from web import catalogos, miniaturas, pago_hospedado, sesion, ui
 from web.ui import e
+from web.estilos_v2 import DEPORTES_ILUSTRADOS
 from config import MARCA  # noqa: E402 — nombre y dominio de marca (un solo lugar)
 
 
@@ -134,11 +137,18 @@ def _fotos_crudas(c: dict) -> list[str]:
     return out
 
 
+def dep_attr(dep: str | None) -> str:
+    """` data-dep='tenis'` para `.sinfoto`: la ilustración de cancha de ese
+    deporte (`web/estilos_v2.py`). Un deporte sin ilustración → "" (emoji)."""
+    d = str(dep or "").strip().lower()
+    return f" data-dep='{d}'" if d in DEPORTES_ILUSTRADOS else ""
+
+
 def _foto_card(c: dict) -> str:
     fs = _fotos(c)
     if fs:
         return miniaturas.img(fs[0], c.get("nombre") or "")
-    return f"<div class='sinfoto'>{_deporte(c.get('deporte'))[1]}</div>"
+    return f"<div class='sinfoto'{dep_attr(c.get('deporte'))}>{_deporte(c.get('deporte'))[1]}</div>"
 
 
 def _sin_google(c: dict) -> bool:
@@ -154,40 +164,53 @@ def _es_osm(lugar_id) -> bool:
     return i.startswith("osm_") or i.startswith("gp_osm_")
 
 
+def galeria_visor(clase: str, partes: str, fotos: list[str]) -> str:
+    """Galería con fotos REALES lista para el visor ampliado de `ui.JS_NAV`
+    (clic en una foto o en "Mostrar todas las fotos"): lleva TODAS las fotos en
+    `data-fotos`, aunque el mosaico muestre solo las primeras."""
+    from web import iconos
+    n = len(fotos)
+    boton = (f"<button type='button' class='gal-todas'>{iconos.svg('v3_fotos', 16)} Mostrar todas las fotos ({n})</button>"
+             if n >= 2 else "")
+    return (f"<div class='{clase}' data-fotos='{html.escape(json.dumps(fotos), quote=True)}'>"
+            f"{partes}{boton}</div>")
+
+
 def _galeria(c: dict) -> str:
     fs = _fotos(c)
     if not fs and _es_osm(c.get("id")):
         # Lugar de OpenStreetMap: nunca se le pide foto a Google.
-        return f"<div class='galeria una' id='galeria'><div class='sinfoto principal'>{_deporte(c.get('deporte'))[1]}</div></div>"
+        return f"<div class='galeria una' id='galeria'><div class='sinfoto principal'{dep_attr(c.get('deporte'))}>{_deporte(c.get('deporte'))[1]}</div></div>"
     if not fs and _sin_google(c):
         # Local cuyo plazo para subir fotos propias venció: placeholder, sin
         # pedirle nada a Google (`propiedad/fotos_locales.py`).
-        return f"<div class='galeria una' id='galeria'><div class='sinfoto principal'>{_deporte(c.get('deporte'))[1]}</div></div>"
+        return f"<div class='galeria una' id='galeria'><div class='sinfoto principal'{dep_attr(c.get('deporte'))}>{_deporte(c.get('deporte'))[1]}</div></div>"
     if not fs:
         # Sin fotos propias: la galería arranca con el placeholder y un script
         # pide a /web/foto la PRIMERA FOTO de Google del lugar (como el app).
         q = (f"id={quote(str(c.get('id') or ''))}&nombre={quote(str(c.get('nombre') or ''))}"
              f"&club={quote(str(c.get('club') or ''))}&lat={c.get('lat') or 0}&lng={c.get('lng') or 0}")
-        return (f"<div class='galeria una' id='galeria'><div class='sinfoto principal'>{_deporte(c.get('deporte'))[1]}</div></div>"
+        return (f"<div class='galeria una' id='galeria'><div class='sinfoto principal'{dep_attr(c.get('deporte'))}>{_deporte(c.get('deporte'))[1]}</div></div>"
                 "<script>(function(){fetch('/web/foto?" + q + "').then(function(r){return r.json();}).then(function(j){"
                 "var f=(j&&j.fotos)||[];if(!f.length)return;var g=document.getElementById('galeria');if(!g)return;"
+                "g.dataset.fotos=JSON.stringify(f);var T=f.length>1?'<button type=button class=gal-todas>Mostrar todas las fotos ('+f.length+')</button>':'';"
                 "var esc=function(s){return String(s).replace(/[&<>\"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c];});};"
                 "var g9=(j&&j.minis_g)||[],m=(j&&j.minis)||[];"
                 "var im=function(i,cl,sz,ms){var x=ms[i]||{};return '<img'+(cl?' class='+cl:'')+' src=\"'+esc(x.s||f[i])+'\"'+(x.ss?' srcset=\"'+esc(x.ss)+'\" sizes=\"'+sz+'\"':'')+' alt=\"\" decoding=async'+(cl?'':' loading=lazy')+'>';};"
                 "var P='" + miniaturas.SIZES_PRINCIPAL + "',S='" + miniaturas.SIZES_CHICA + "';"
-                "if(f.length===1){g.innerHTML=im(0,'principal',P,g9);return;}"
-                "g.className='galeria';g.innerHTML=im(0,'principal',P,g9)+f.slice(1,3).map(function(u,i){return im(i+1,'',S,m);}).join('');"
+                "if(f.length===1){g.innerHTML=im(0,'principal',P,g9);if(window.pcgGaleria)pcgGaleria();return;}"
+                "var n=f.length>=5?5:(f.length>=3?3:2);g.className='galeria'+(n===5?' bento':(n===2?' par':''));"
+                "g.innerHTML=im(0,'principal',P,g9)+f.slice(1,n).map(function(u,i){return im(i+1,'',S,m);}).join('')+T;if(window.pcgGaleria)pcgGaleria();"
                 "}).catch(function(){});})();</script>")
     principal = miniaturas.img(fs[0], c.get("nombre") or "", w=960, sizes=miniaturas.SIZES_PRINCIPAL,
                                clase="principal", prioridad=True)
     if len(fs) == 1:
-        return f"<div class='galeria una'>{principal}</div>"
-    partes = [principal]
-    for u in fs[1:3]:
-        partes.append(miniaturas.img(u, sizes=miniaturas.SIZES_CHICA))
-    while len(partes) < 3 and len(fs) > 1:
-        partes.append(f"<div class='sinfoto'>{_deporte(c.get('deporte'))[1]}</div>")
-    return f"<div class='galeria'>{''.join(partes)}</div>"
+        return galeria_visor("galeria una", principal, fs)
+    # Mosaico: 5 fotos → 1 grande + 4; 3-4 → 1 grande + 2; 2 → mitades.
+    n = 5 if len(fs) >= 5 else (3 if len(fs) >= 3 else 2)
+    partes = [principal] + [miniaturas.img(u, sizes=miniaturas.SIZES_CHICA) for u in fs[1:n]]
+    clase = "galeria bento" if n == 5 else ("galeria par" if n == 2 else "galeria")
+    return galeria_visor(clase, "".join(partes), fs)
 
 
 def _maps(c: dict) -> str:

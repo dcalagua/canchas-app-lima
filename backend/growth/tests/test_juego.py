@@ -255,7 +255,7 @@ def test_pagina_juega_ya_con_partner_y_avisos(monkeypatch, jy):
     assert "data-lat='-12.1'" in html and "Avísame partidos cerca" in html
     html = cli.get("/partidos?tab=partner").text
     assert "p_1760000000000002" in html and "p_1760000000000001" not in html
-    assert "Jugadores disponibles cerca" in html and "🎾 Juego contigo" in html
+    assert "Jugadores disponibles cerca" in html and "Juego contigo" in html
     assert '"misNiveles": {"tenis": "avanzado"}' in html
     assert "class='chip sel' data-fdep='tenis'" in html                                  # partner arranca en tenis
     assert "class='chip sel' data-fcu='hoy'" in html                                      # y en "Hoy"

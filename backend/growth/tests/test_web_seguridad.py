@@ -110,7 +110,8 @@ def test_limite_por_ip_real_en_endpoints_caros(db, monkeypatch):
 def test_tokens_css_definidos_y_cta_con_contraste_aa():
     usados = set(re.findall(r"var\(--([a-z0-9-]+)", ui.CSS))
     definidos = set(re.findall(r"--([a-z0-9-]+):", ui.TOKENS))
-    assert not (usados - definidos - {"mj-vh", "mj-top", "cab-h"}), usados - definidos
+    # `--mj-*`, `--cab-h` y `--anf-top` los fija el JavaScript con el alto real de la pantalla/cabecera.
+    assert not (usados - definidos - {"mj-vh", "mj-top", "cab-h", "anf-top"}), usados - definidos
 
     def lum(hexa):
         c = [int(hexa[i:i + 2], 16) / 255 for i in (0, 2, 4)]

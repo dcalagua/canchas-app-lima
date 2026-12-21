@@ -31,6 +31,7 @@ import config
 import empresa
 from db.store import stores
 from marketing import redes as redes_svc
+from web.jugador_ui import ic as _ic  # íconos de línea (rediseño v3)
 from config import MARCA, MARCA_DOMINIO  # noqa: E402 — nombre y dominio de marca (un solo lugar)
 
 router = APIRouter(tags=["legal"])
@@ -61,18 +62,18 @@ _ESTILO = """
 <link href='https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,500;9..40,700;9..40,800&display=swap' rel='stylesheet'>
 <style>
  /* Rediseño azul (nov-2026): mismos colores que web/ui.py */
- :root{--azul:#3056ED;--azul-osc:#2442C4;--tinte:#E3E8FF;--tx:#333333;--mut:#5E6573}
+ :root{--azul:#3056ED;--azul-osc:#2442C4;--tinte:#F3F5FF;--tx:#1B2140;--mut:#5A6278}
  *{box-sizing:border-box}
  body{margin:0;font-family:"DM Sans",system-ui,Segoe UI,Roboto,-apple-system,sans-serif;
    color:var(--tx);line-height:1.6;background:#FFFFFF}
  .wrap{max-width:760px;margin:0 auto;padding:28px 20px 60px}
- header{background:var(--azul);color:#fff;padding:18px 20px 30px}
+ header{background:#F3F5FF;color:#1B2140;border-bottom:1px solid #E3E8FF;padding:18px 20px 28px}
  header .wrap{padding:0 20px}
  header .logo{display:inline-flex;align-items:center;gap:10px;margin-bottom:18px;text-decoration:none}
  header .logo img{display:block;height:34px;width:auto}header .logo img+img{height:14px}
  h1{margin:0;font-size:28px;font-weight:800;letter-spacing:-.3px}
- .sub{color:#fff;opacity:.9;font-size:14px;margin-top:4px}
- h2{color:var(--azul);font-size:19px;font-weight:800;margin:28px 0 8px}
+ .sub{color:#5A6278;font-size:14px;margin-top:4px}
+ h2{color:#1B2140;font-size:19px;font-weight:800;margin:28px 0 8px}
  p,li{font-size:15px}
  a{color:var(--azul-osc)}
  .box{background:var(--tinte);border-radius:12px;padding:14px 16px;margin:16px 0}
@@ -84,15 +85,15 @@ _ESTILO = """
 
 
 def _logo_legal() -> str:
-    """Logo blanco de la barra (el mismo de la web)."""
+    """Logo azul de la cabecera clara (el mismo de la web)."""
     try:
         from web import ui
         if ui._logo_propio_cl():
-            return ("<a class='logo' href='/' aria-label='" + MARCA + "'><img src='/static/brand/cl_icono_blanco.png' alt=''>"
-                    "<img src='/static/brand/cl_wordmark_blanco.png' alt='" + MARCA + "'></a>")
+            return ("<a class='logo' href='/' aria-label='" + MARCA + "'><img src='/static/brand/cl_icono_azul.png' alt=''>"
+                    "<img src='/static/brand/cl_wordmark_azul.png' alt='" + MARCA + "'></a>")
     except Exception:  # noqa: BLE001
         pass
-    return f"<a class='logo' href='/' style='color:#fff;font-weight:800;font-size:20px'>{MARCA}</a>"
+    return f"<a class='logo' href='/' style='color:#3056ED;font-weight:800;font-size:20px'>{MARCA}</a>"
 
 
 def _doc(titulo: str, cuerpo: str) -> str:
@@ -591,36 +592,36 @@ _LIBRO_JS = """
 
 _LIBRO_CSS = """
 /* Rediseño azul (Frame 6 del PDF): título azul con ícono, proveedor en caja celeste, pastillas */
-.libro-cab{display:flex;align-items:center;gap:16px;margin-top:30px;color:var(--azul)}
-.libro-cab svg{flex:none;width:64px;height:64px}
-.libro-cab h1{color:var(--azul);font-size:clamp(28px,4vw,42px);margin:0}
-.libro-ley{font-size:13.5px;color:var(--tenue);margin:12px 0 0}
-.sello-lr{display:inline-block;background:#D93025;color:#fff;font-weight:800;font-size:12px;letter-spacing:.3px;border-radius:6px;padding:3px 9px;margin-right:6px}
+.libro-cab{display:flex;align-items:center;gap:16px;margin-top:30px;color:#3056ED}
+.libro-cab svg{flex:none;width:56px;height:56px}
+.libro-cab h1{color:#1B2140;font-size:clamp(28px,4vw,40px);margin:0;letter-spacing:-.4px}
+.libro-ley{font-size:13.5px;color:#5A6278;margin:12px 0 0}
+.sello-lr{display:inline-block;background:#FEF0ED;color:#C13515;font-weight:800;font-size:12px;letter-spacing:.3px;border-radius:999px;padding:3px 10px;margin-right:6px}
 .libro-intro{font-size:15px;color:var(--carbon);margin:8px 0 0;max-width:900px}
-.prov-caja{background:var(--azul-tinte);border-radius:12px;padding:22px 30px 24px;margin:26px 0 8px}
-.prov-caja h3{margin:0 0 4px;font-size:15px}
+.prov-caja{background:#F3F5FF;border:1px solid #E3E8FF;border-radius:18px;padding:22px 28px 24px;margin:26px 0 8px}
+.prov-caja h3{margin:0 0 4px;font-size:15px;color:#1B2140}
 .prov{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:6px 18px;font-size:14px;margin:10px 0 0}
 .prov b{color:var(--noche)}
 .lr{max-width:980px}
-.lr h3{margin:36px 0 14px;font-size:20px;color:var(--azul)}
+.lr h3{margin:36px 0 14px;font-size:20px;color:#1B2140}
 .lr label,.lr .lbl{display:block;font-size:13px;font-weight:700;margin:16px 0 8px;color:var(--noche)}
-.lr input:not([type=radio]),.lr select,.lr textarea{width:100%;padding:15px 16px;border:1.5px solid #B9C6FF;border-radius:10px;font:inherit;font-size:15px;background:#fff;min-height:56px}
+.lr input:not([type=radio]),.lr select,.lr textarea{width:100%;padding:14px 16px;border:1px solid #CFD7EC;border-radius:10px;font:inherit;font-size:15px;background:#fff;min-height:52px}
 .lr input:focus,.lr textarea:focus{outline:3px solid rgba(48,86,237,.3);border-color:var(--azul)}
 .lr textarea{min-height:200px;resize:vertical}
 .lr .row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 28px}@media(max-width:620px){.lr .row{grid-template-columns:minmax(0,1fr)}}
 .lr .radio-row{display:flex;gap:10px 22px;flex-wrap:wrap;font-size:14px;margin-top:10px;align-items:center}.lr .radio-row label{display:inline-flex;align-items:center;gap:8px;margin:0;font-weight:600}
 .lr .radio-row input[type=radio]{width:22px;height:22px;accent-color:var(--azul)}
 .lr .pastillas{gap:12px}
-.lr .pastillas label{position:relative;border:1.5px solid var(--azul);color:var(--azul);border-radius:999px;padding:10px 28px;cursor:pointer;font-weight:700;min-height:44px;justify-content:center}
+.lr .pastillas label{position:relative;border:1px solid #CFD7EC;background:#fff;color:#1B2140;border-radius:999px;padding:10px 24px;cursor:pointer;font-weight:700;min-height:44px;justify-content:center}
 .lr .pastillas label input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
-.lr .pastillas label:has(input:checked){background:var(--azul);color:#fff}
+.lr .pastillas label:has(input:checked){background:#E3E8FF;border-color:#3056ED;color:#2442C4}
 .lr .pastillas label:has(input:focus-visible){outline:3px solid rgba(48,86,237,.35);outline-offset:2px}
 .lr .pastillas label small{font-weight:500;opacity:.9}
-.lr .btn.enviar{background:#1B1B1F;border-radius:999px;padding:15px 56px;font-size:16px}
-.lr .btn.enviar:hover{background:#000}
+.lr .btn.enviar{background:#3056ED;border-radius:14px;padding:15px 48px;font-size:16px}
+.lr .btn.enviar:hover{background:#2442C4}
 .lr .hint{font-size:13px;color:var(--tenue);margin-left:16px}
-.lr .aviso{display:none;margin-top:16px;padding:14px 16px;border-radius:12px;border:1px solid #BFCBFF;background:#F3F5FF;font-size:14px}
-.lr .aviso.err{border-color:#E7B4B4;background:#FFF4F4}
+.lr .aviso{display:none;margin-top:16px;padding:14px 16px;border-radius:12px;border:1px solid #CFD7EC;background:#F3F5FF;font-size:14px}
+.lr .aviso.err{border-color:#F3C6BA;background:#FEF0ED}
 .hoja{display:none;margin-top:18px;border:1px solid var(--trazo);border-radius:14px;padding:18px 20px;background:#fff}
 .hoja h2{font-size:18px;margin:0 0 4px}.hoja .meta{font-size:13px;color:var(--tenue);margin-bottom:12px}
 .hoja h4{margin:14px 0 6px;font-size:13.5px;text-transform:uppercase;letter-spacing:.3px;color:var(--tenue)}
@@ -683,9 +684,9 @@ atención). Recibirás un <b>número de hoja</b> al instante y te responderemos 
   <a href='mailto:{em['correo']}'>{em['correo']}</a> y lo registramos por ti.</div>
 </form>
 <div class='aviso' id='lr-ok' style='display:none;margin-top:18px;padding:14px 16px;border-radius:12px;border:1px solid #BFE3CF;background:#F3F5FF;font-size:14px'>
-  <b>✅ Reclamo registrado.</b> Tu hoja es la <b id='lr-num'></b>. Guarda tu copia (abajo puedes imprimirla o guardarla como PDF).
+  <b>Reclamo registrado.</b> Tu hoja es la <b id='lr-num'></b>. Guarda tu copia (abajo puedes imprimirla o guardarla como PDF).
   Te responderemos al correo indicado en un máximo de <b>15 días hábiles</b>.
-  <div class='acciones no-print' style='margin-top:10px'><button type='button' class='btn sec' id='btnImprimir'>🖨️ Imprimir / guardar copia</button><a class='btn sec' href='/'>Volver al inicio</a></div>
+  <div class='acciones no-print' style='margin-top:10px'><button type='button' class='btn sec' id='btnImprimir'>Imprimir / guardar copia</button><a class='btn sec' href='/'>Volver al inicio</a></div>
 </div>
 <div class='hoja' id='lr-hoja'>
   <h2>Hoja de reclamación <span id='h-num'></span></h2>
@@ -709,7 +710,7 @@ def _libro_svg() -> str:
         from web import iconos
         return iconos.svg("libro", 64, clase="ic-libro", grueso=1.6)
     except Exception:  # noqa: BLE001
-        return "📕"
+        return f"{_ic('libro')}"
 
 
 @router.get("/libro-de-reclamaciones", response_class=HTMLResponse)

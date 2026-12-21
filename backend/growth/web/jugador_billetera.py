@@ -59,6 +59,7 @@ from pagos import culqi
 from pagos import router as _pagos
 from web import datos, pago_hospedado, sesion, ui
 from web.ui import PLAY_URL, e
+from web.jugador_ui import ic as _ic  # íconos de línea (rediseño v3)
 from config import MARCA  # noqa: E402 — nombre y dominio de marca (un solo lugar)
 
 router = APIRouter()
@@ -369,31 +370,32 @@ _CSS = """
 .bil h1{font-size:28px;margin:0 0 6px;letter-spacing:-.3px}
 .bil-nav{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 12px;margin:0 0 6px;scrollbar-width:none}
 .bil-nav::-webkit-scrollbar{display:none}
-.bil-nav a{flex:none;border:1px solid #E4E4E4;background:#fff;border-radius:999px;padding:8px 14px;font-weight:700;font-size:14px;color:var(--noche);text-decoration:none;box-shadow:0 1px 3px rgba(0,0,0,.06);white-space:nowrap}
-.bil-nav a.sel{background:#EBEBEB;border-color:#D6D6D6}
-.bil-saldo{background:linear-gradient(135deg,#3056ED,#2442C4);color:#fff;border-radius:22px;padding:22px;box-shadow:0 8px 18px rgba(36,66,196,.35)}
+.bil-nav a{flex:none;border:1px solid #E5E9F5;background:#fff;border-radius:999px;padding:8px 14px;font-weight:700;font-size:14px;color:#5A6278;text-decoration:none;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
+.bil-nav a.sel{background:#E3E8FF;border-color:#E3E8FF;color:#2442C4}
+.bil-saldo{background:#fff;color:#1B2140;border:1px solid #E5E9F5;border-radius:18px;padding:24px;box-shadow:0 1px 3px rgba(27,33,64,.06),0 4px 12px rgba(48,86,237,.05)}
 .bil-saldo .top{display:flex;align-items:center;gap:10px}
-.bil-saldo .top span{opacity:.8;font-size:15px}
-.bil-saldo .pill{margin-left:auto;background:rgba(255,255,255,.16);color:#fff;border-radius:99px;padding:5px 10px;font-size:12px;font-weight:800;white-space:nowrap}
-.bil-saldo .monto{font-size:38px;font-weight:800;margin:14px 0 4px;overflow-wrap:anywhere}
-.bil-saldo .txt{opacity:.7;font-size:13px;line-height:1.4}
-.bil-saldo .btn{width:100%;margin-top:18px;background:#fff;color:#3056ED}
-.bil-card{border-radius:16px;padding:14px;display:flex;gap:10px;align-items:center;margin-top:12px;border:1px solid var(--trazo);background:#fff;color:inherit;text-decoration:none;min-width:0}
-.bil-card .em{font-size:22px;flex:none}
+.bil-saldo .top span{color:#5A6278;font-size:14px;font-weight:700}
+.bil-saldo .pill{margin-left:auto;background:#E3E8FF;color:#2442C4;border-radius:99px;padding:5px 10px;font-size:12px;font-weight:800;white-space:nowrap}
+.bil-saldo .monto{font-size:44px;font-weight:800;letter-spacing:-1px;color:#1B2140;margin:10px 0 4px;overflow-wrap:anywhere}
+.bil-saldo .txt{color:#5A6278;font-size:13px;line-height:1.45}
+.bil-saldo .btn{width:100%;max-width:320px;margin-top:18px}
+.bil-card{border-radius:14px;padding:14px;display:flex;gap:10px;align-items:center;margin-top:12px;border:1px solid #E5E9F5;background:#fff;color:inherit;text-decoration:none;min-width:0}
+.bil-card .em{font-size:22px;flex:none;display:inline-flex;color:#3056ED}
 .bil-card .tx{flex:1;min-width:0;font-size:13.5px;line-height:1.35}
 .bil-card .tx b{display:block;font-size:14.5px}
 .bil-card .val{font-weight:800;font-size:17px;white-space:nowrap}
-.bil-card.regalo{background:#EEF1FF;border-color:#7E98FF;color:#2442C4;font-weight:600}
-.bil-card.bajo{background:#FFF1EC;border-color:#F3B8A5;color:#8F2A10}
-.bil-card.recibir{background:#E6F4EA;border-color:#9ED2B0}
-.bil-card.recibir .val{color:#2442C4}
-.bil-card.warn{background:var(--warn-bg);border-color:#EAD28F;color:var(--warn-fg)}
-.bil-card.promo{background:linear-gradient(90deg,#FFF6D8,#FFEFC2);border-color:#E8D9A0;color:#7A5C00;font-weight:800}
-.bil-acc{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:18px 0 6px}
-.bil-acc a,.bil-acc button{display:flex;flex-direction:column;align-items:center;gap:6px;background:none;border:0;font:inherit;color:inherit;text-decoration:none;cursor:pointer;padding:6px 2px;border-radius:14px;position:relative}
-.bil-acc .bur{width:52px;height:52px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:24px}
+.bil-card.regalo{background:#F3F5FF;border-color:#CFD7EC;color:#2442C4;font-weight:600}
+.bil-card.bajo{background:#FEF0ED;border-color:#F3C6BA;color:#C13515}
+.bil-card.recibir{background:#EAF7EF;border-color:#BFE3CD}
+.bil-card.recibir .val{color:#16804A}
+.bil-card.warn{background:#FFF4E5;border-color:#F3D9B0;color:#B25E09}
+.bil-card.promo{background:#FFF4E5;border-color:#F3D9B0;color:#B25E09;font-weight:800}
+.bil-acc{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:16px 0 6px}
+.bil-acc a,.bil-acc button{display:flex;flex-direction:column;align-items:center;gap:8px;background:#fff;border:1px solid #E5E9F5;font:inherit;color:#1B2140;text-decoration:none;cursor:pointer;padding:14px 4px;border-radius:14px;position:relative;min-width:0}
+.bil-acc a:hover,.bil-acc button:hover{border-color:#CFD7EC;box-shadow:0 1px 3px rgba(27,33,64,.06),0 4px 12px rgba(48,86,237,.05)}
+.bil-acc .bur{width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:20px;background:#F3F5FF !important;color:#3056ED}
 .bil-acc small{font-size:12px;font-weight:700;text-align:center;line-height:1.15}
-.bil-acc .ins{position:absolute;top:0;left:calc(50% + 12px);background:#B08908;color:#fff;border:1.5px solid #fff;border-radius:99px;font-size:12px;font-weight:800;padding:2px 6px}
+.bil-acc .ins{position:absolute;top:6px;left:calc(50% + 10px);background:#3056ED;color:#fff;border:1.5px solid #fff;border-radius:99px;font-size:12px;font-weight:800;padding:1px 6px}
 .bil-cupon{margin:6px 0 4px;text-align:center}
 .bil-cupon summary{display:inline-block;cursor:pointer;color:#2442C4;font-weight:700;list-style:none;padding:8px}
 .bil-cupon summary::-webkit-details-marker{display:none}
@@ -406,7 +408,7 @@ _CSS = """
 .bil-rec .otro{display:none;margin-top:12px;gap:8px;align-items:center}
 .bil-rec .otro.on{display:flex}
 .bil-rec .otro input{max-width:180px}
-.bil-rec .bono{margin-top:10px;font-size:13.5px;font-weight:700;color:#7A5C00;display:none}
+.bil-rec .bono{margin-top:10px;font-size:13.5px;font-weight:700;color:#B25E09;display:none}
 .bil-rec .err{color:var(--bad-fg);font-size:13.5px;margin-top:10px;display:none}
 .bil-rec .btn.lg{margin-top:14px}
 .bmov{border:1px solid var(--trazo);border-radius:16px;margin-bottom:10px;background:#fff}
@@ -419,10 +421,10 @@ _CSS = """
 .bmov .der{text-align:right;flex:none}
 .bmov .der b{font-size:15.5px;white-space:nowrap}
 .bmov .der small{display:block;color:var(--tenue);font-size:12px}
-.bmov .rec{margin:0 12px 12px 64px;background:#F6F7F6;border-radius:10px;padding:8px 10px;font-size:13px}
+.bmov .rec{margin:0 12px 12px 64px;background:#F6F8FC;border-radius:10px;padding:8px 10px;font-size:13px}
 .bmov .rec div{display:flex;justify-content:space-between;gap:10px;padding:2px 0}
 .bmov .rec div b{white-space:nowrap}
-.bmov .rec hr{border:0;border-top:1px solid #E2E2E2;margin:5px 0}
+.bmov .rec hr{border:0;border-top:1px solid #E5E9F5;margin:5px 0}
 .bil-vacio{text-align:center;padding:34px 16px;color:var(--tenue)}
 .bil-vacio .em{font-size:54px;display:block;margin-bottom:8px}
 .bil-vacio b{display:block;color:var(--noche);font-size:17px;margin-bottom:4px}
@@ -434,16 +436,16 @@ _CSS = """
 .pag .tx small{color:var(--tenue);font-size:12.5px;display:block}
 .pag .mt{font-weight:800;font-size:15px;white-space:nowrap;text-align:right}
 .pag .mt small{display:block;font-weight:600;font-size:12px;color:var(--tenue)}
-.pag-res{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;background:#F4F7F5;border-radius:14px;padding:12px;margin:10px 0}
+.pag-res{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;background:#F6F8FC;border:1px solid #E5E9F5;border-radius:14px;padding:12px;margin:10px 0}
 .pag-res small{display:block;color:var(--tenue);font-size:12px}
 .pag-res b{font-size:15px;overflow-wrap:anywhere}
-.pts-top{background:#2442C4;color:#fff;border-radius:18px;padding:20px;text-align:center}
-.pts-top .t{opacity:.75;font-weight:700;font-size:13px}
-.pts-top .n{font-size:44px;font-weight:900;line-height:1.1;margin:6px 0}
+.pts-top{background:#fff;color:#1B2140;border:1px solid #E5E9F5;border-radius:18px;padding:24px;text-align:center;box-shadow:0 1px 3px rgba(27,33,64,.06),0 4px 12px rgba(48,86,237,.05)}
+.pts-top .t{color:#5A6278;font-weight:700;font-size:13px}
+.pts-top .n{font-size:48px;font-weight:800;letter-spacing:-1px;line-height:1.1;margin:6px 0;color:#1B2140}
 .pts-top .v{font-size:14px}
-.pts-top .c{opacity:.75;font-size:12.5px;margin-top:4px}
-.pts-pend{background:#FBEAD2;color:#8A5A00;border-radius:12px;padding:10px 12px;font-weight:700;font-size:13px;margin-top:10px;line-height:1.35}
-.pts-como{background:#EEF1FF;border-radius:14px;padding:14px;margin-top:14px;font-size:13px;line-height:1.55}
+.pts-top .c{color:#5A6278;font-size:12.5px;margin-top:4px}
+.pts-pend{background:#FFF4E5;color:#B25E09;border-radius:12px;padding:10px 12px;font-weight:700;font-size:13px;margin-top:10px;line-height:1.35}
+.pts-como{background:#F3F5FF;border-radius:14px;padding:14px;margin-top:14px;font-size:13px;line-height:1.55}
 .pts-como b{font-size:14px}
 .pts-como summary{cursor:pointer;list-style:none;min-height:32px;display:flex;align-items:center}.pts-como summary::after{content:'⌄';margin-left:auto;font-size:18px}
 .pts-como[open] summary{margin-bottom:6px}
@@ -453,18 +455,18 @@ _CSS = """
 .pts-it .tx b{display:block;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pts-it .tx small{color:var(--tenue);font-size:12px}
 .pts-it .n{font-weight:900;font-size:15px;color:#2442C4;white-space:nowrap}
-.pts-it .n.gris{color:var(--tenue)}.pts-it .n.rojo{color:#C0392B}
+.pts-it .n.gris{color:var(--tenue)}.pts-it .n.rojo{color:#C13515}
 .pais-actual{display:flex;align-items:center;gap:14px;background:#fff;border-radius:20px;box-shadow:0 6px 20px rgba(0,0,0,.08);padding:18px}
 .pais-actual .flag{width:44px;height:30px;border-radius:5px;flex:none}
 .pais-actual b{font-size:19px;display:block}
 .pais-actual small{color:var(--tenue);font-size:13.5px}
 .pais-chips{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:18px 0}
-.pais-chips button{display:inline-flex;align-items:center;gap:8px;background:#fff;border:1px solid #E4E4E4;border-radius:22px;padding:12px 18px;font:inherit;font-weight:700;font-size:15px;color:#222;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.06)}
-.pais-chips button.sel{background:#EBEBEB;border-color:#D6D6D6;box-shadow:none}
+.pais-chips button{display:inline-flex;align-items:center;gap:8px;background:#fff;border:1px solid #E5E9F5;border-radius:22px;padding:12px 18px;font:inherit;font-weight:700;font-size:15px;color:#1B2140;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.pais-chips button.sel{background:#E5E9F5;border-color:#CFD7EC;box-shadow:none}
 .pais-chips button:disabled{opacity:.45;cursor:not-allowed}
 .pais-chips .flag{width:24px;height:16px;border-radius:3px}
 .est-tabla{width:100%;border-collapse:collapse;font-size:13.5px;margin-top:12px}
-.est-tabla th,.est-tabla td{padding:8px 6px;border-bottom:1px solid #EEE;text-align:left;vertical-align:top}
+.est-tabla th,.est-tabla td{padding:8px 6px;border-bottom:1px solid #E5E9F5;text-align:left;vertical-align:top}
 .est-tabla td.m{text-align:right;white-space:nowrap;font-weight:700}
 .est-wrap{overflow-x:auto}
 @media(max-width:560px){.bil h1{font-size:24px}.bil-saldo .monto{font-size:32px}.bmov .rec{margin-left:12px}.pag-res{grid-template-columns:minmax(0,1fr)}.bil-rec{padding:16px 14px}}
@@ -473,8 +475,8 @@ _CSS = """
 
 
 def _nav(sel: str) -> str:
-    items = (("billetera", "/mi-billetera", "👛 Mi billetera"), ("pagos", "/mis-pagos", "🧾 Mis pagos"),
-             ("puntos", "/mis-puntos", "⭐ Mis puntos"), ("pais", "/mi-pais", "🌎 Mi país"))
+    items = (("billetera", "/mi-billetera", f"{_ic('billetera')} Mi billetera"), ("pagos", "/mis-pagos", f"{_ic('recibo')} Mis pagos"),
+             ("puntos", "/mis-puntos", f"{_ic('estrella')} Mis puntos"), ("pais", "/mi-pais", f"{_ic('globo')} Mi país"))
     return "<nav class='bil-nav' aria-label='Billetera'>" + "".join(
         f"<a href='{h}'{' class=sel aria-current=page' if k == sel else ''}>{t}</a>" for k, h, t in items) + "</nav>"
 
@@ -514,8 +516,8 @@ def _fila_mov(m: dict) -> str:
     rec = m["clase"] == "recarga"
     pagada = liq and m["liquidado"]
     con_recibo = liq and m["bruto"] > 0
-    color = "#7E98FF" if rec else (("#3056ED" if pagada else "#2442C4") if liq else "#C13515")
-    ic = "⬇️" if rec else (("✅" if pagada else "👛") if liq else "⬆️")
+    color = "#3056ED" if rec else (("#3056ED" if pagada else "#2442C4") if liq else "#C13515")
+    ic = f"{_ic('descargar')}" if rec else ((f"{_ic('check')}" if pagada else f"{_ic('billetera')}") if liq else f"{_ic('subir')}")
     signo = "+" if (rec or liq) else "−"
     medio = f" · {_MEDIO[m['medio']]}" if m["medio"] in _MEDIO else ""
     cuando = _fecha_rel(m["creado_en"])
@@ -556,7 +558,7 @@ _JS_BILLETERA = (r"""
     var ok = st.monto >= C.min && st.monto <= C.max && Math.floor(st.monto) === st.monto;
     var bt = $('btnRecargar'); if(bt){ bt.disabled = !ok; bt.textContent = ok ? ('Pagar ' + fmt(st.monto)) : ('Entre ' + C.moneda + ' ' + C.min + ' y ' + C.moneda + ' ' + C.max); }
     var bb = $('recBono'), bv = ok ? bono(st.monto) : 0;
-    if(bb){ bb.style.display = bv > 0 ? 'block' : 'none'; bb.textContent = '🎁 Con esta recarga te regalamos +' + fmt(bv) + ' extra.'; }
+    if(bb){ bb.style.display = bv > 0 ? 'block' : 'none'; bb.textContent = 'Con esta recarga te regalamos +' + fmt(bv) + ' extra.'; }
   }
   document.querySelectorAll('#recChips [data-monto]').forEach(function(ch){ ch.addEventListener('click', function(){ st.otro = false; st.monto = Number(ch.dataset.monto); err(''); pintar(); }); });
   var co = $('chipOtro'); if(co) co.addEventListener('click', function(){ st.otro = true; var i = $('montoOtro'); st.monto = Number(i.value || 0); pintar(); i.focus(); });
@@ -586,7 +588,7 @@ _JS_BILLETERA = (r"""
     if(!C.pk || !C.culqiJs){ err('El pago en línea no está disponible por ahora.'); return; }
     var m = window.pcgMedioPago ? pcgMedioPago() : 'yape', monto = st.monto, bv = bono(monto);
     pcgResumenPago({moneda: C.moneda, medio: m, lineas: [{t: 'Recarga de saldo ⟦MARCA⟧', m: monto}], total: monto,
-                    nota: (bv > 0 ? '🎁 Además recibes +' + fmt(bv) + ' de bono (lo pone ⟦MARCA⟧). ' : '') + 'El saldo se acredita al instante en tu billetera, la misma de la app.'})
+                    nota: (bv > 0 ? 'Además recibes +' + fmt(bv) + ' de bono (lo pone ⟦MARCA⟧). ' : '') + 'El saldo se acredita al instante en tu billetera, la misma de la app.'})
       .then(function(ok){
         if(!ok) return;
         if(!window.Culqi){ pcgCargando('Abriendo el pago seguro…', {demora: 250}); }
@@ -602,7 +604,7 @@ _JS_BILLETERA = (r"""
         Culqi.settings({title: '⟦MARCA⟧', currency: 'PEN', amount: Math.round(monto * 100)});
         Culqi.options({lang: 'es', installments: false,
           paymentMethods: {yape: m === 'yape', tarjeta: m === 'tarjeta', bancaMovil: false, agente: false, billetera: false, cuotealo: false},
-          style: {logo: '', bannerColor: '#333333', buttonBackground: '#3056ED', buttonText: 'Pagar', buttonTextColor: '#FFFFFF'}});
+          style: {logo: '', bannerColor: '#1B2140', buttonBackground: '#3056ED', buttonText: 'Pagar', buttonTextColor: '#FFFFFF'}});
         window.culqi = function(){
           if(Culqi.token){
             var token = Culqi.token.id, medio = (Culqi.token.iin && Culqi.token.iin.card_brand) ? 'tarjeta' : 'yape';
@@ -612,8 +614,8 @@ _JS_BILLETERA = (r"""
               .then(function(p){
                 pcgCargando(false);
                 if(p.ok){
-                  pcgAvisar({titulo: '¡Recarga exitosa! ✅', icono: '👛', confirmar: 'Listo',
-                             mensaje: 'Se acreditaron ' + fmt(monto) + (p.bono_soles > 0 ? ' + ' + fmt(p.bono_soles) + ' de bono 🎁' : '') + ' a tu saldo. Nuevo saldo: ' + fmt(p.saldo_soles) + '.'})
+                  pcgAvisar({titulo: '¡Recarga exitosa!', icono: '👛', confirmar: 'Listo',
+                             mensaje: 'Se acreditaron ' + fmt(monto) + (p.bono_soles > 0 ? ' + ' + fmt(p.bono_soles) + ' de bono ' : '') + ' a tu saldo. Nuevo saldo: ' + fmt(p.saldo_soles) + '.'})
                     .then(function(){ pcgRecargar('Actualizando tu billetera…'); });
                 } else { err(p.mensaje || 'El pago no se pudo procesar. No se te cobró nada.'); }
               }).catch(function(){ pcgCargando(false); err('No pudimos confirmar la recarga. Si te cobraron, escríbenos con tu correo y la revisamos.'); });
@@ -626,7 +628,7 @@ _JS_BILLETERA = (r"""
   function recargarPasarela(){
     var monto = st.monto, bv = bono(monto);
     pcgResumenPago({moneda: C.moneda, medio: C.pasarela, medioNombre: C.pasarelaNombre, lineas: [{t: 'Recarga de saldo ⟦MARCA⟧', m: monto}], total: monto,
-                    nota: (bv > 0 ? '🎁 Además recibes +' + fmt(bv) + ' de bono (lo pone ⟦MARCA⟧). ' : '') + 'Te llevamos a la página segura de ' + C.pasarelaNombre + '; al confirmarse el pago, el saldo se acredita en tu billetera, la misma de la app.'})
+                    nota: (bv > 0 ? 'Además recibes +' + fmt(bv) + ' de bono (lo pone ⟦MARCA⟧). ' : '') + 'Te llevamos a la página segura de ' + C.pasarelaNombre + '; al confirmarse el pago, el saldo se acredita en tu billetera, la misma de la app.'})
       .then(function(ok){
         if(!ok) return;
         pcgCargando('Abriendo el pago seguro de ' + C.pasarelaNombre + '…');
@@ -638,8 +640,8 @@ _JS_BILLETERA = (r"""
   }
   if(C.recargaOk){
     try { window.history.replaceState(null, '', window.location.pathname); } catch(e){}
-    pcgAvisar({titulo: '¡Recarga exitosa! ✅', icono: '👛', confirmar: 'Listo',
-               mensaje: 'Se acreditaron ' + fmt(C.recargaOk.monto) + (C.recargaOk.bono > 0 ? ' + ' + fmt(C.recargaOk.bono) + ' de bono 🎁' : '') + ' a tu saldo. Nuevo saldo: ' + fmt(C.recargaOk.saldo) + '.'});
+    pcgAvisar({titulo: '¡Recarga exitosa!', icono: '👛', confirmar: 'Listo',
+               mensaje: 'Se acreditaron ' + fmt(C.recargaOk.monto) + (C.recargaOk.bono > 0 ? ' + ' + fmt(C.recargaOk.bono) + ' de bono ' : '') + ' a tu saldo. Nuevo saldo: ' + fmt(C.recargaOk.saldo) + '.'});
   }
   var br = $('btnRecargar'); if(br) br.addEventListener('click', recargar);
   // Cupón (código de campaña): acredita al instante.
@@ -653,13 +655,13 @@ _JS_BILLETERA = (r"""
       .then(function(r){ return r.json(); })
       .then(function(p){
         pcgCargando(false);
-        if(p.ok){ pcgAvisar({titulo: '¡Cupón canjeado! 🎁', icono: '🎟️', confirmar: 'Listo', mensaje: '+' + fmt(p.valor_soles) + ' a tu saldo ⟦MARCA⟧.'}).then(function(){ pcgRecargar(); }); }
+        if(p.ok){ pcgAvisar({titulo: '¡Cupón canjeado!', icono: '🎟️', confirmar: 'Listo', mensaje: '+' + fmt(p.valor_soles) + ' a tu saldo ⟦MARCA⟧.'}).then(function(){ pcgRecargar(); }); }
         else { pcgAvisar({titulo: 'No se pudo canjear', icono: '🎟️', confirmar: 'Entendido', mensaje: p.mensaje || 'Código inválido o vencido. Revísalo e intenta de nuevo.'}); }
       }).catch(function(){ pcgCargando(false); pcgToast('Sin conexión. Intenta de nuevo.'); });
   });
   // Lo que vive en la app (tarjetas guardadas, recarga en $/Bs): modal, nunca un enlace roto.
   document.querySelectorAll('[data-app]').forEach(function(b){ b.addEventListener('click', function(ev){ ev.preventDefault();
-    pcgConfirmar({titulo: b.dataset.titulo, mensaje: b.dataset.app, icono: b.dataset.em || '📱', confirmar: 'Abrir la app', cancelar: 'Ahora no'})
+    pcgConfirmar({titulo: b.dataset.titulo, mensaje: b.dataset.app, icono: b.dataset.em || '', confirmar: 'Abrir la app', cancelar: 'Ahora no'})
       .then(function(ok){ if(ok) window.open(C.play, '_blank', 'noopener'); }); }); });
   pintar();
 })();
@@ -695,7 +697,7 @@ def pagina_billetera(request: Request) -> HTMLResponse:
     sello = ""
     if canchas:
         sello = ("<span class='pill' title='Con saldo, tus canchas salen destacadas en el explorador.'>"
-                 + ("⭐ Tus canchas destacadas" if destacado else "⏸ Canchas sin destacar") + "</span>")
+                 + (f"{_ic('estrella')} Tus canchas destacadas" if destacado else f"{_ic('pausa')} Canchas sin destacar") + "</span>")
     tarjeta = (
         f"<div class='bil-saldo'><div class='top'><span>Saldo {MARCA}</span>{sello}</div>"
         f"<div class='monto'>{e(_dinero(sim, saldo))}</div>"
@@ -704,15 +706,15 @@ def pagina_billetera(request: Request) -> HTMLResponse:
         "<a class='btn' href='#recargar'>＋ Recargar saldo</a></div>")
     avisos = ""
     if regalo > 0:
-        avisos += (f"<div class='bil-card regalo'><span class='em'>🎁</span><span class='tx'>Tienes {e(_dinero(sim, regalo))} de saldo "
+        avisos += (f"<div class='bil-card regalo'><span class='em'>{_ic('regalo')}</span><span class='tx'>Tienes {e(_dinero(sim, regalo))} de saldo "
                    f"de REGALO por unirte a {MARCA}: tus comisiones se descuentan de aquí primero, sin tocar tu plata.</span></div>")
     # "Saldo bajo" habla de salir destacado: solo aplica a quien tiene canchas.
     if canchas and saldo <= SALDO_BAJO and regalo <= 0:
-        avisos += ("<div class='bil-card warn'><span class='em'>💡</span><span class='tx'><b>Tu saldo está bajo</b>"
+        avisos += (f"<div class='bil-card warn'><span class='em'>{_ic('luces')}</span><span class='tx'><b>Tu saldo está bajo</b>"
                    "Con saldo, tus canchas salen destacadas y las comisiones se descuentan solas. "
                    "<a href='#recargar'>Recargar ›</a></span></div>")
     for mon, v in pend.items():
-        avisos += (f"<a class='bil-card recibir' href='/anfitrion/ingresos'><span class='em'>👛</span><span class='tx'>"
+        avisos += (f"<a class='bil-card recibir' href='/anfitrion/ingresos'><span class='em'>{_ic('billetera')}</span><span class='tx'>"
                    f"<b>Por recibir</b>De reservas online, ventas y torneos ({MARCA} te transfiere aparte).</span>"
                    f"<span class='val'>{e(_dinero(mon, v))}</span></a>")
     if pend or res_cc.get("tiene"):
@@ -720,25 +722,25 @@ def pagina_billetera(request: Request) -> HTMLResponse:
         tit = "Recibes tus liquidaciones en" if res_cc.get("tiene") else "Registra tu cuenta de cobro"
         txt = (res_cc.get("etiqueta") or "") if res_cc.get("tiene") else "Tienes plata por recibir y aún no sabemos dónde transferirte."
         avisos += (f"<a class='bil-card{' warn' if urgente else ''}' href='/anfitrion/ingresos'><span class='em'>"
-                   f"{'🏦' if res_cc.get('tipo') not in ('yape', 'plin') and res_cc.get('tiene') else ('📱' if res_cc.get('tiene') else '💳')}</span>"
+                   f"{_ic('banco') if res_cc.get('tipo') not in ('yape', 'plin') and res_cc.get('tiene') else (_ic('movil') if res_cc.get('tiene') else _ic('tarjeta'))}</span>"
                    f"<span class='tx'><small>{e(tit)}</small><b>{e(txt)}</b></span><span class='val'>›</span></a>")
     for r in qr_pend:
-        avisos += (f"<div class='bil-card warn'><span class='em'>⏳</span><span class='tx'>Recarga por Yape (QR) de "
+        avisos += (f"<div class='bil-card warn'><span class='em'>{_ic('espera')}</span><span class='tx'>Recarga por Yape (QR) de "
                    f"{e(_dinero(sim, float(r.get('monto_soles') or 0)))} en revisión. Te avisamos apenas se acredite.</span></div>")
     if pct > 0:
-        avisos += (f"<div class='bil-card promo'><span class='em'>🎁</span><span class='tx'>Recarga {e(sim)} {minimo:.0f} o más y te "
+        avisos += (f"<div class='bil-card promo'><span class='em'>{_ic('regalo')}</span><span class='tx'>Recarga {e(sim)} {minimo:.0f} o más y te "
                    f"regalamos {pct:.0f}% extra (hasta {e(sim)} {tope:.0f}).</span></div>")
 
     ins = f"<span class='ins'>{'999+' if puntos > 999 else puntos}</span>" if puntos > 0 else ""
     acciones = (
         "<div class='bil-acc'>"
-        "<a href='#recargar'><span class='bur' style='background:#7E98FF24'>➕</span><small>Recargar</small></a>"
+        f"<a href='#recargar'><span class='bur' style='background:#7E98FF24'>{_ic('mas')}</span><small>Recargar</small></a>"
         "<a href='/cuenta/tarjetas'>"
-        "<span class='bur' style='background:#2442C41F'>💳</span><small>Tarjetas</small></a>"
-        f"<a href='/mis-puntos'><span class='bur' style='background:#B089081F'>⭐</span>{ins}<small>Puntos</small></a>"
-        "<a href='/mi-billetera/estado-de-cuenta'><span class='bur' style='background:#2442C41F'>🧾</span><small>Estado<br>de cuenta</small></a>"
+        f"<span class='bur' style='background:#2442C41F'>{_ic('tarjeta')}</span><small>Tarjetas</small></a>"
+        f"<a href='/mis-puntos'><span class='bur' style='background:#B089081F'>{_ic('estrella')}</span>{ins}<small>Puntos</small></a>"
+        f"<a href='/mi-billetera/estado-de-cuenta'><span class='bur' style='background:#2442C41F'>{_ic('recibo')}</span><small>Estado<br>de cuenta</small></a>"
         "</div>")
-    cupon = ("<details class='bil-cupon'><summary>🎟️ ¿Tienes un cupón? Canjéalo aquí</summary>"
+    cupon = (f"<details class='bil-cupon'><summary>{_ic('bono')} ¿Tienes un cupón? Canjéalo aquí</summary>"
              "<form id='formCupon' autocomplete='off'><input id='codCupon' maxlength='24' placeholder='CÓDIGO' aria-label='Código del cupón'>"
              "<button class='btn' type='submit'>Canjear</button></form></details>")
 
@@ -786,7 +788,7 @@ def pagina_billetera(request: Request) -> HTMLResponse:
     liqs = [m for m in movs if m["clase"] == "liquidacion"]
     mios = [m for m in movs if m["clase"] != "liquidacion"]
     if not movs:
-        lista = ("<div class='bil-vacio'><span class='em'>👛</span><b>Aún no hay movimientos</b>"
+        lista = (f"<div class='bil-vacio'><span class='em'>{_ic('billetera')}</span><b>Aún no hay movimientos</b>"
                  "Recarga tu saldo o recibe pagos y aparecerán aquí.</div>")
     else:
         lista = ""
@@ -842,7 +844,7 @@ def pagina_estado_cuenta(request: Request) -> HTMLResponse:
         f"<td class='m'>{'−' if m['clase'] == 'consumo' else '+'} {e(_dinero(m['moneda'], m['monto']))}</td></tr>" for m in movs)
     tabla = (f"<div class='est-wrap'><table class='est-tabla'><thead><tr><th>Fecha</th><th>Concepto</th><th>Tipo</th><th style='text-align:right'>Monto</th></tr></thead>"
              f"<tbody>{filas}</tbody></table></div>") if movs else (
-                 "<div class='bil-vacio'><span class='em'>👛</span><b>Tu saldo aún no tiene movimientos</b>"
+                 f"<div class='bil-vacio'><span class='em'>{_ic('billetera')}</span><b>Tu saldo aún no tiene movimientos</b>"
                  "<span class='sub'>Lo que pagaste con tarjeta o Yape está en <a href='/mis-pagos'>Mis pagos</a>.</span></div>")
     cuerpo = (f"<style>{_CSS}</style><div class='bil'>{_nav('billetera')}<h1>Estado de cuenta</h1>"
               f"<p class='sub'>{e(ses.get('nombre') or email)} · {e(email)} · generado el {e(_fecha_larga(_ahora().isoformat()))}</p>"
@@ -851,7 +853,7 @@ def pagina_estado_cuenta(request: Request) -> HTMLResponse:
               f"<div class='pag-res'><div><small>Saldo</small><b>{e(_dinero(sim, stores.saldo_centimos(email) / 100.0))}</b></div>"
               f"<div><small>Regalo</small><b>{e(_dinero(sim, stores.saldo_promo_centimos(email) / 100.0))}</b></div>"
               f"<div><small>Movimientos</small><b>{len(movs)}</b></div></div>"
-              "<div class='no-print' style='display:flex;gap:10px;flex-wrap:wrap'><button class='btn' onclick='window.print()'>🖨️ Imprimir / guardar PDF</button>"
+              f"<div class='no-print' style='display:flex;gap:10px;flex-wrap:wrap'><button class='btn' onclick='window.print()'>{_ic('imprimir')} Imprimir / guardar PDF</button>"
               "<a class='btn sec' href='/mi-billetera'>‹ Volver a Mi billetera</a></div>"
               f"{tabla}<p class='sub' style='font-size:12px;margin-top:14px'>Documento generado por {MARCA}. No es un comprobante tributario.</p></div>")
     return ui.shell("Estado de cuenta", cuerpo, sesion=ses, titulo_tab=f"Estado de cuenta · {MARCA}")
@@ -902,7 +904,7 @@ def recargar_web(request: Request, body: dict = Body(...)) -> JSONResponse:
                          "charge_id": r.get("charge_id")})
 
 
-_MSJ_CUPON = {"ya_lo_canjeaste": "Ese cupón ya lo canjeaste antes.", "cupon_agotado": "Ese cupón ya se agotó 😔",
+_MSJ_CUPON = {"ya_lo_canjeaste": "Ese cupón ya lo canjeaste antes.", "cupon_agotado": "Ese cupón ya se agotó ",
               "cupon_solo_soles": "Los cupones son en soles: tu billetera es de otro país."}
 
 
@@ -954,7 +956,7 @@ def armar_pagos(email: str) -> list[dict]:
     for b in bonos:
         d = _parse(b["creado"]) or _ahora()
         out.append({"fecha": d, "titulo": f"Bono de {b['horas_total']} horas", "sub": b["club"],
-                    "moneda": mon_club.get(b["club"], "S/"), "monto": b["precio"], "estado": "pagado", "href": "", "em": "🎟️"})
+                    "moneda": mon_club.get(b["club"], "S/"), "monto": b["precio"], "estado": "pagado", "href": "", "em": f"{_ic('bono')}"})
     filas = [r for r in datos.reservas_de_usuario(email) if str(r.get("estado") or "") not in ("noShow", "no_show")]
     canchas = nombres_de_canchas([r.get("cancha_id") for r in filas])
     for r in _agrupar_reservas(filas):
@@ -974,7 +976,7 @@ def armar_pagos(email: str) -> list[dict]:
                            + (f" · {turnos} turnos" if turnos > 1 else ""),
                     "moneda": r.get("moneda") or "S/", "monto": 0.0 if es_bono else total,
                     "estado": "bono" if es_bono else ("pagado" if pagado else "pendiente"),
-                    "href": f"/reserva/{ref}" if (con_comp and ref) else "", "em": "🎾"})
+                    "href": f"/reserva/{ref}" if (con_comp and ref) else "", "em": f"{_ic('tenis')}"})
     from web.academia import _moneda as _mon_aca
     acas: dict[str, dict] = {}
     for m in matriculas_que_pago(email):
@@ -995,17 +997,17 @@ def armar_pagos(email: str) -> list[dict]:
             monto = float(cu.get("monto") or 0) + float(cu.get("cargoServicio") or 0)
             out.append({"fecha": d, "titulo": f"{a.get('nombre') or 'Academia'} · {cu.get('concepto') or 'Cuota'}",
                         "sub": alumno, "moneda": sim, "monto": monto, "estado": "pagado" if pagada else "pendiente_aca",
-                        "href": f"/academia/{aid}/matricula/{m['id']}", "em": "🎓"})
+                        "href": f"/academia/{aid}/matricula/{m['id']}", "em": f"{_ic('academias')}"})
     for v in stores.ventas:
         if (v.comprador_email or "").strip().lower() == email:
             out.append({"fecha": _parse(v.creado_en) or _ahora(), "titulo": f"Compra · {v.producto_nombre}",
                         "sub": f"Vende {v.vendedor_nombre or v.vendedor_email}", "moneda": "S/", "monto": float(v.monto_soles or 0),
-                        "estado": "pagado", "href": "", "em": "🛍️"})
+                        "estado": "pagado", "href": "", "em": f"{_ic('tienda')}"})
     for p in stores.pagos:
         if p.tipo == "recarga" and p.estado == "aprobado" and p.dueno_id == email:
             out.append({"fecha": _parse(p.creado_en) or _ahora(), "titulo": "Recarga de saldo",
                         "sub": f"Comprobante N.º {p.id}", "moneda": SIMBOLO.get(_pagos.moneda_iso(p.moneda), "S/"),
-                        "monto": p.monto_centimos / 100.0, "estado": "pagado", "href": "/mi-billetera", "em": "👛"})
+                        "monto": p.monto_centimos / 100.0, "estado": "pagado", "href": "/mi-billetera", "em": f"{_ic('billetera')}"})
     out.sort(key=lambda x: x["fecha"], reverse=True)
     return out
 
@@ -1017,13 +1019,13 @@ def _hoy() -> date:
 def _tarjeta_pago(p: dict) -> str:
     sim = p["moneda"]
     if p["estado"] == "bono":
-        color, ic, mt, sub = "#2442C4", "🎟️", "Con bono", f"{p['sub']} · descontado de tu bono"
+        color, ic, mt, sub = "#2442C4", f"{_ic('bono')}", "Con bono", f"{p['sub']} · descontado de tu bono"
     elif p["estado"] == "pendiente":
-        color, ic, mt, sub = "#C13515", "⏳", _dinero(sim, p["monto"]), f"{p['sub']} · por pagar en la cancha"
+        color, ic, mt, sub = "#C13515", f"{_ic('espera')}", _dinero(sim, p["monto"]), f"{p['sub']} · por pagar en la cancha"
     elif p["estado"] == "pendiente_aca":
-        color, ic, mt, sub = "#C13515", "⏳", _dinero(sim, p["monto"]), f"{p['sub']} · por pagar" if p["sub"] else "Por pagar"
+        color, ic, mt, sub = "#C13515", f"{_ic('espera')}", _dinero(sim, p["monto"]), f"{p['sub']} · por pagar" if p["sub"] else "Por pagar"
     else:
-        color, ic, mt, sub = "#3056ED", p.get("em") or "✅", f"− {_dinero(sim, p['monto'])}", p["sub"]
+        color, ic, mt, sub = "#3056ED", p.get("em") or f"{_ic('check')}", f"− {_dinero(sim, p['monto'])}", p["sub"]
     inner = (f"<span class='ic' style='background:{color}1F'>{ic}</span><span class='tx'><b>{e(p['titulo'])}</b>"
              f"<small>{e(sub)}</small></span><span class='mt' style='color:{color}'>{e(mt)}"
              + ("<small>Comprobante ›</small>" if p["href"] and p["href"] != "/mi-billetera" else "") + "</span>")
@@ -1039,7 +1041,7 @@ def pagina_mis_pagos(request: Request) -> HTMLResponse:
     pagos = armar_pagos(email)
     hoy = _hoy()
     if not pagos:
-        lista = ("<div class='bil-vacio'><span class='em'>🧾</span><b>Aún no tienes pagos</b>"
+        lista = (f"<div class='bil-vacio'><span class='em'>{_ic('recibo')}</span><b>Aún no tienes pagos</b>"
                  "Aquí verás tus compras de bonos y tus reservas, con lo que pagaste en cada una.</div>")
         resumen = ""
     else:
@@ -1065,7 +1067,7 @@ def pagina_mis_pagos(request: Request) -> HTMLResponse:
               "<p class='sub' style='font-size:14px'>Tu estado de cuenta: bonos que compraste, reservas (pagadas en línea, con bono "
               "o por pagar en la cancha), cuotas de academia, compras y recargas.</p>"
               + resumen
-              + ("<div class='no-print' style='margin:4px 0 6px'><button class='btn sec chico' onclick='window.print()'>🖨️ Imprimir / guardar PDF</button></div>" if pagos else "")
+              + (f"<div class='no-print' style='margin:4px 0 6px'><button class='btn sec chico' onclick='window.print()'>{_ic('imprimir')} Imprimir / guardar PDF</button></div>" if pagos else "")
               + lista + f"<p class='sub' style='font-size:12px;margin-top:16px'>Documento generado por {MARCA}. No es un comprobante tributario.</p></div>")
     return ui.shell("Mis pagos", cuerpo, sesion=ses, titulo_tab=f"Mis pagos · {MARCA}")
 
@@ -1101,37 +1103,37 @@ def pagina_mis_puntos(request: Request) -> HTMLResponse:
         c = canchas.get(r["cancha_id"]) or {}
         nom = c.get("club") or c.get("nombre") or "Reserva"
         hist.append((_parse(r["fecha"]) or _ahora(),
-                     f"<div class='pts-it'><span class='em'>{'🎾' if r['pagado'] else '⏳'}</span><span class='tx'><b>{e(nom)}</b>"
+                     f"<div class='pts-it'><span class='em'>{_ic('tenis') if r['pagado'] else _ic('espera')}</span><span class='tx'><b>{e(nom)}</b>"
                      f"<small>{e(_fecha_corta(r['fecha']))} · {e(r['hora_inicio'])}{'' if r['pagado'] else ' · por confirmar'}</small></span>"
                      f"<span class='n{'' if r['pagado'] else ' gris'}'>+{r['puntos']}</span></div>"))
     for p in bodega:
         hist.append((_parse(p["creado"]) or _ahora(),
-                     f"<div class='pts-it'><span class='em'>🧃</span><span class='tx'><b>Bodega · {e(p['resumen'])}</b>"
-                     f"<small>{e(_fecha_corta(p['creado']))} · pagado con saldo 💳</small></span><span class='n'>+{p['puntos']}</span></div>"))
+                     f"<div class='pts-it'><span class='em'>{_ic('bodega')}</span><span class='tx'><b>Bodega · {e(p['resumen'])}</b>"
+                     f"<small>{e(_fecha_corta(p['creado']))} · pagado con saldo {_ic('tarjeta')}</small></span><span class='n'>+{p['puntos']}</span></div>"))
     for c in canjes:
         if c["puntos"] < 0:
             # Devolución de un canje (reserva web cancelada a tiempo): fila negativa.
             hist.append((_parse(c["creado"]) or _ahora(),
-                         f"<div class='pts-it'><span class='em'>↩️</span><span class='tx'><b>Te devolvimos tus puntos</b>"
+                         f"<div class='pts-it'><span class='em'>{_ic('deshacer')}</span><span class='tx'><b>Te devolvimos tus puntos</b>"
                          f"<small>{e(_fecha_corta(c['creado']))} · cancelaste la reserva a tiempo</small></span><span class='n'>+{-c['puntos']}</span></div>"))
             continue
         hist.append((_parse(c["creado"]) or _ahora(),
-                     f"<div class='pts-it'><span class='em'>🎁</span><span class='tx'><b>Canje · S/ {c['soles']:.2f} de descuento</b>"
+                     f"<div class='pts-it'><span class='em'>{_ic('regalo')}</span><span class='tx'><b>Canje · S/ {c['soles']:.2f} de descuento</b>"
                      f"<small>{e(_fecha_corta(c['creado']))} · en tu reserva</small></span><span class='n rojo'>−{c['puntos']}</span></div>"))
     hist.sort(key=lambda x: x[0], reverse=True)
     lista = "".join(h for _, h in hist) if hist else (
-        "<div class='bil-vacio'><span class='em'>⭐</span><b>Aún no tienes puntos</b>Reserva y paga por la app o la web "
+        f"<div class='bil-vacio'><span class='em'>{_ic('estrella')}</span><b>Aún no tienes puntos</b>Reserva y paga por la app o la web "
         "(o paga tu pedido de bodega con saldo) para empezar a acumular. Cada sol pagado es un punto.</div>")
     otra = ("" if iso == "PE" else
             f"<br>• Tus reservas en {e(PAISES[iso]['moneda'])} también suman (1 punto por cada {e(PAISES[iso]['moneda'])} 1); "
             "el canje hoy aplica al pagar en línea reservas en soles (Perú).")
     cuerpo = (
         f"<style>{_CSS}</style><div class='bil'>{_nav('puntos')}<h1>Mis puntos</h1>"
-        f"<div class='pts-top'><div class='t'>⭐ Puntos {MARCA}</div><div class='n'>{disponibles}</div>"
+        f"<div class='pts-top'><div class='t'>{_ic('estrella')} Puntos {MARCA}</div><div class='n'>{disponibles}</div>"
         + (f"<div class='v'>Valen S/ {valor:.2f} en descuentos al reservar en línea</div>" if iso == "PE"
            else "<div class='v'>Se canjean como descuento en reservas pagadas en línea en soles (Perú)</div>")
-        + (f"<div class='c'>Ya canjeaste {canjeados} puntos 🎉</div>" if canjeados > 0 else "") + "</div>"
-        + (f"<div class='pts-pend'>⏳ +{pendientes} por confirmar: pídele al local que marque tu pago en efectivo para acreditarlos.</div>"
+        + (f"<div class='c'>Ya canjeaste {canjeados} puntos</div>" if canjeados > 0 else "") + "</div>"
+        + (f"<div class='pts-pend'>{_ic('espera')} +{pendientes} por confirmar: pídele al local que marque tu pago en efectivo para acreditarlos.</div>"
            if pendientes > 0 else "")
         + "<details class='pts-como'><summary><b>Cómo funcionan</b></summary>"
           "• Ganas 1 punto por cada S/ 1 que pagas por la app o la web (últimos 12 meses).<br>"
@@ -1166,7 +1168,7 @@ def pagina_mi_pais(request: Request) -> HTMLResponse:
         aviso = ("<p class='sub' style='text-align:center'>Define la moneda de tu billetera y cómo recargas "
                  "(Yape/tarjeta, PayPhone o Libélula). El país que exploras en el mapa se elige en el buscador.</p>")
     else:
-        aviso = (f"<div class='bil-card warn'><span class='em'>👛</span><span class='tx'><b>Tu billetera tiene saldo</b>"
+        aviso = (f"<div class='bil-card warn'><span class='em'>{_ic('billetera')}</span><span class='tx'><b>Tu billetera tiene saldo</b>"
                  f"Tienes saldo en {e(P['moneda'])}. Para cambiar tu país primero úsalo o solicita su liquidación; después podrás "
                  "elegir otro país y tu próxima recarga será en su moneda.</span></div>")
     chips = "".join(

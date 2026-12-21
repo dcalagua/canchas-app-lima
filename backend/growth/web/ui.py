@@ -9,10 +9,12 @@ PDF "Soluciones EBIM" del diseñador; ver `docs/plan/REDISENO_AZUL.md`):
   `--teal` = CTA oscuro, `--noche` = texto, `--tinte` = fondo suave) para no
   tocar los ~200 lugares que ya los usan; el verde queda SOLO para estados
   (pagado, correcto: `--ok-*`).
-- Cabecera (`cabecera()`): barra azul (logo blanco · Cómo funciona · Centro de
-  ayuda · Modo anfitrión · Iniciar sesión/avatar · ☰), pastillas por deporte
-  con ícono en una fila blanca y el buscador en una franja celeste con las
-  amenidades rápidas; se compacta al hacer scroll.
+- Cabecera (`cabecera()`, rediseño v3 dic-2026): barra BLANCA fija con línea de
+  acento azul (logo azul · secciones al centro · Modo anfitrión · mensajes y
+  avisos · pastilla ☰ + avatar), buscador flotante sobre blanco y categorías
+  por deporte con subrayado azul; al hacer scroll queda la pastilla chica. En
+  el celular, barra inferior fija (`barra_movil()`). Estilos en
+  `web/estilos_v3.py`.
 - Logo CanchaLibre (`static/brand/cl_*`) cuando la marca es CanchaLibre; con
   otra marca (`MARCA_NOMBRE`) vuelve al isotipo de la torre + el nombre.
 
@@ -31,25 +33,29 @@ from config import MARCA  # noqa: E402 — nombre y dominio de marca (un solo lu
 
 TOKENS = ("""
 :root{
-  /* Paleta del rediseño ⟦MARCA⟧ (nov-2026): azul #3056ED · azul claro #7E98FF · tinte #E3E8FF · carbón #333333 */
-  --azul:#3056ED;--azul-osc:#2442C4;--azul-claro:#7E98FF;--azul-tinte:#E3E8FF;--carbon:#333333;--azul-suave:#F3F5FF;
-  --blanco:#FFFFFF;--noche:#333333;--esmeralda:#3056ED;--teal:#2442C4;--lima:#7E98FF;--naranja:#F28C28;--dorado:#D9B45A;
-  --papel:#FFFFFF;--trazo:#DCE1F0;--tenue:#5E6573;--tinte:#E3E8FF;--gris:#F1F3F9;--gris-txt:#5C6370;
+  /* Paleta ⟦MARCA⟧ (rediseño v3, dic-2026): azul #3056ED · hover #2442C4 · tinte #E3E8FF · suave #F3F5FF ·
+     tinta #1B2140 · texto secundario #5A6278 · bordes #E5E9F5 / #CFD7EC · superficie #F6F8FC.
+     Los nombres históricos (--esmeralda, --noche, --tinte, --trazo…) siguen: ~200 selectores los usan. */
+  --azul:#3056ED;--azul-osc:#2442C4;--azul-claro:#7E98FF;--azul-tinte:#E3E8FF;--carbon:#1B2140;--azul-suave:#F3F5FF;
+  --blanco:#FFFFFF;--noche:#1B2140;--esmeralda:#3056ED;--teal:#2442C4;--lima:#7E98FF;--naranja:#F28C28;--dorado:#D9B45A;
+  --papel:#FFFFFF;--trazo:#E5E9F5;--borde-fuerte:#CFD7EC;--tenue:#5A6278;--tinte:#E3E8FF;--gris:#F6F8FC;--gris-txt:#5A6278;
+  --corazon:#E5484D;--sombra-sm:0 1px 3px rgba(27,33,64,.06),0 4px 12px rgba(48,86,237,.05);--sombra-md:0 8px 24px rgba(27,33,64,.10);
+  --sombra-lg:0 16px 40px rgba(27,33,64,.18);--sombra-pill:0 4px 18px rgba(48,86,237,.11),0 1px 3px rgba(27,33,64,.06);
   /* = tokens del APK (lib/theme.dart · lib/ui/ds.dart): CTA AA, texto dorado legible, foco visible */
   --verde:var(--esmeralda);--borde:var(--trazo);--dorado-txt:#8A6A12;--info-bg:#E7F0FB;--info-fg:#1E5FB0;--foco:0 0 0 3px rgba(48,86,237,.35);
   --esp-1:4px;--esp-2:8px;--esp-3:12px;--esp-4:16px;--esp-5:24px;--esp-6:32px;--r-sm:10px;--r-pill:999px;--dur:.18s;
-  --ok-bg:#E9F4EE;--ok-fg:#1F6E49;--warn-bg:#FDF2D6;--warn-fg:#946200;--bad-bg:#FBE7E7;--bad-fg:#C0392B;
+  --ok-bg:#EAF7EF;--ok-fg:#16804A;--warn-bg:#FFF4E5;--warn-fg:#9A4F08;--bad-bg:#FEF0ED;--bad-fg:#C13515;
   --rojo:#C13515;--sombra:0 2px 14px rgba(15,27,45,.06);--sombra2:0 10px 30px rgba(15,27,45,.10);
   --r:16px;--r-lg:20px;--r-btn:12px;
   /* Modo anfitrión (diseñador, 16-nov-2026): fondo celeste, texto tinta, bordes suaves y colores de estado */
-  --anf-fondo:#F2F5FF;--anf-texto:#1B2140;--anf-tenue:#4B5468;--anf-borde:#E4E9F7;--anf-linea:#EEF1FA;
+  --anf-fondo:#F6F8FC;--anf-texto:#1B2140;--anf-tenue:#5A6278;--anf-borde:#E5E9F5;--anf-linea:#EEF1FA;
   --anf-verde:#16A15A;--anf-naranja:#EE8A12;--anf-rojo:#D92D20;--anf-morado:#7B61FF;
 }
 """).replace('⟦MARCA⟧', MARCA)
 
 CSS = TOKENS + """
 *{box-sizing:border-box}html{-webkit-text-size-adjust:100%;overflow-x:hidden}body{overflow-x:clip;max-width:100%}
-body{margin:0;background:var(--papel);color:var(--noche);font-family:"DM Sans","Airbnb Cereal VF","Circular",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-weight:500;line-height:1.45}
+body{margin:0;background:var(--papel);color:var(--noche);font-family:"DM Sans","Circular",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-weight:500;line-height:1.45}
 a{color:var(--esmeralda)}img{max-width:100%}
 .wrap{max-width:1080px;margin:0 auto;padding:0 20px}
 h1,h2,h3{font-weight:800;letter-spacing:-.3px;color:var(--noche);margin:0}
@@ -76,7 +82,7 @@ h1{font-size:28px;line-height:1.15}h2{font-size:20px}h3{font-size:16px}
 .chip:hover{border-color:#C9D3E0}.chip.sel{background:var(--tinte);border-color:var(--esmeralda);color:var(--teal)}
 .chip.off{opacity:.38;cursor:not-allowed;text-decoration:line-through}.chip small{font-weight:600;color:var(--tenue)}
 .chip.sel small{color:var(--teal)}.chips{display:flex;flex-wrap:wrap;gap:10px}
-/* Mis reservas = "Viajes" de Airbnb: lista a la izquierda, mapa a la derecha */
+/* Mis reservas = "Viajes": lista a la izquierda, mapa a la derecha */
 .viajes{display:grid;grid-template-columns:minmax(0,520px) minmax(0,1fr);gap:40px;align-items:start;padding-top:8px}
 .viajes h1{font-size:26px;margin-top:6px}
 .viajes-lista{min-width:0}
@@ -111,8 +117,8 @@ h1{font-size:28px;line-height:1.15}h2{font-size:20px}h3{font-size:16px}
 /* Mis reservas (tarjetas simples, se conservan para otras páginas) */
 .res{background:var(--blanco);border:1px solid var(--trazo);border-radius:var(--r);padding:16px 18px;margin-top:12px;box-shadow:var(--sombra)}
 .res.pasada{opacity:.85}
-.res-cab{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}.res-cab b{font-size:16px}
-.res-cuando{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px;font-size:14px;font-weight:600;color:var(--noche)}
+
+
 .res .acciones{margin-top:10px}.res .acciones .btn{flex:0 0 auto;min-width:0;padding:9px 14px;font-size:13.5px}
 .pill.warn{background:var(--warn-bg);color:var(--warn-fg)}.pill.bad{background:var(--bad-bg);color:var(--bad-fg)}.pill.ok{background:var(--ok-bg);color:var(--ok-fg)}
 /* mapa de "Cómo llegar" dentro de la ficha */
@@ -263,7 +269,7 @@ ul.datos li{margin:6px 0;display:flex;gap:8px;align-items:flex-start}
 @keyframes pop{0%{transform:scale(.4);opacity:0}100%{transform:scale(1);opacity:1}}
 .acciones{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
 .acciones .btn{flex:1;min-width:160px}
-/* ── footer (columnas, estilo Airbnb) ── */
+/* ── footer ── */
 footer.pie{margin-top:56px;background:var(--blanco);border-top:1px solid var(--trazo);color:var(--tenue);font-size:13.5px;font-weight:600}
 .pie-cols{display:grid;grid-template-columns:repeat(4,1fr);gap:24px;padding:36px 0 24px}
 @media(max-width:900px){.pie-cols{grid-template-columns:1fr 1fr}}@media(max-width:560px){.pie-cols{grid-template-columns:1fr}}
@@ -272,10 +278,10 @@ footer.pie{margin-top:56px;background:var(--blanco);border-top:1px solid var(--t
 .pie-cols .wm{font-size:20px;margin-bottom:8px}.pie-redes{display:flex;align-items:center;gap:8px;margin-top:14px;font-size:12.5px}.pie-redes a{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;border:1px solid var(--trazo);background:var(--blanco);color:var(--noche);margin:0}.pie-redes a:hover{background:var(--noche);color:#fff;border-color:var(--noche)}.pie-redes svg{width:16px;height:16px}.pie-cols a.libro{display:inline-flex;align-items:center;gap:8px;padding:6px 12px 6px 8px;border:1.5px solid #C8102E;border-radius:10px;color:#C8102E;font-weight:800;margin-top:10px}.pie-cols a.libro:hover{background:#C8102E;color:#fff;text-decoration:none}
 .pie-bajo{border-top:1px solid var(--trazo);padding:16px 0 22px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:12.5px}
 .pie-bajo a{color:var(--tenue);text-decoration:none;margin-right:12px}.pie-bajo a:hover{text-decoration:underline}
-/* ── explorador tipo Airbnb (raíz del dominio) ── */
+/* ── explorador (raíz del dominio) ── */
 .wrap-xl{max-width:none;margin:0 auto;padding:0 80px}
 @media(max-width:1128px){.wrap-xl{padding:0 40px}}@media(max-width:744px){.wrap-xl{padding:0 24px}}@media(max-width:560px){.wrap-xl{padding:0 16px}}
-/* ── cabecera tal cual airbnb.com: logo · pestañas con ícono · Modo dueño + avatar + ☰ · buscador grande centrado ── */
+/* ── cabecera: logo · pestañas con ícono · Modo dueño + avatar + ☰ · buscador grande centrado ── */
 .nav.abnb{border-bottom:0;box-shadow:0 1px 0 var(--trazo);background:var(--blanco)}
 .cab{display:grid;grid-template-columns:minmax(max-content,1fr) minmax(0,auto) minmax(max-content,1fr);grid-template-areas:"logo tabs der" "busq busq busq";align-items:center;column-gap:16px;padding-top:8px;padding-bottom:14px}
 .cab-logo{grid-area:logo;display:flex;align-items:center;height:64px}
@@ -294,9 +300,9 @@ footer.pie{margin-top:56px;background:var(--blanco);border-top:1px solid var(--t
 .cat.sel{color:var(--noche);font-weight:700}.cat.sel:after{content:"";position:absolute;left:10px;right:10px;bottom:-2px;height:2px;background:var(--noche)}
 .cab-der a.host{color:var(--noche);text-decoration:none;font-weight:600;font-size:14px;padding:10px 14px;border-radius:999px;white-space:nowrap}
 .cab-der a.host:hover{background:var(--gris)}
-.redondo{width:40px;height:40px;border-radius:50%;border:0;background:var(--gris);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0;color:var(--noche);text-decoration:none;flex:none;overflow:hidden}
-.redondo:hover{background:#E3E8E4}.redondo svg{width:18px;height:18px}
-.redondo img,.redondo .ini{width:100%;height:100%;object-fit:cover;display:inline-flex;align-items:center;justify-content:center;background:var(--tinte);color:var(--teal);font-weight:800;font-size:15px}
+
+
+
 .menu{position:relative}
 .menu-panel{display:none;position:absolute;right:0;top:48px;width:264px;max-height:calc(100vh - 110px);max-height:calc(100dvh - 110px);overflow-y:auto;overscroll-behavior:contain;background:var(--blanco);border-radius:16px;box-shadow:0 8px 28px rgba(15,27,45,.18);border:1px solid var(--trazo);padding:8px 0;z-index:40;text-align:left}
 .menu-panel.open{display:block}
@@ -339,7 +345,7 @@ footer.pie{margin-top:56px;background:var(--blanco);border-top:1px solid var(--t
 .sug.centro{left:0;right:0;width:auto}
 .sug.der{left:auto;right:0;width:min(560px,100%)}
 .busq .seg.cuando,.busq .seg.hora{flex:1;min-width:0}.busq .seg input[readonly]{cursor:pointer}
-/* calendario tipo Airbnb (dos meses) */
+/* calendario (dos meses) */
 .cal-panel{padding:18px 24px 20px}
 .cal-modo{display:flex;justify-content:center;margin-bottom:8px}
 .cal-modo button{border:0;background:var(--gris);color:var(--noche);font-family:inherit;font-weight:600;font-size:14px;padding:10px 26px;cursor:pointer}
@@ -374,7 +380,7 @@ footer.pie{margin-top:56px;background:var(--blanco);border-top:1px solid var(--t
   .cal-d{width:36px;height:36px}
   .sug.der{width:100%}
 }
-/* pastilla compacta (páginas interiores, como Airbnb al hacer scroll) */
+/* pastilla compacta */
 .busq-mini{display:inline-flex;align-items:center;height:48px;border:1px solid var(--trazo);border-radius:999px;box-shadow:0 1px 2px rgba(15,27,45,.08),0 4px 12px rgba(15,27,45,.05);padding:0 8px 0 20px;color:var(--noche);text-decoration:none;font-size:14px;font-weight:600;white-space:nowrap;min-width:0;transition:box-shadow .15s}
 .busq-mini:hover{box-shadow:0 2px 4px rgba(15,27,45,.12),0 6px 16px rgba(15,27,45,.1)}
 .busq-mini span{padding:0 16px 0 0;min-width:0;overflow:hidden;text-overflow:ellipsis}
@@ -386,7 +392,7 @@ footer.pie{margin-top:56px;background:var(--blanco);border-top:1px solid var(--t
 /* compacta (al hacer scroll) y simple (páginas interiores): logo · pastilla chica · derecha */
 .cab.chica,.cab.simple{grid-template-columns:1fr auto 1fr;grid-template-areas:"logo mini der";padding-bottom:8px}
 .cab.chica .cab-tabs,.cab.chica .cab-busq{display:none}.cab.chica .cab-mini,.cab.simple .cab-mini{display:flex}
-/* modo anfitrión (airbnb.com/hosting): logo · Hoy/Calendario/Reservas/Ingresos/Canchas · derecha */
+/* modo anfitrión: logo · Hoy/Calendario/Reservas/Ingresos/Canchas · derecha */
 .cab.anfitrion{grid-template-columns:1fr auto 1fr;grid-template-areas:"logo tabs der";padding-bottom:0}
 .cab.anfitrion .cat{padding:22px 12px 20px;font-size:14px}
 @media(max-width:900px){.cab.anfitrion{grid-template-columns:1fr auto;grid-template-areas:"logo der" "tabs tabs"}.cab.anfitrion .cab-tabs{justify-content:flex-start;margin:0 -20px;padding:0 20px}.cab.anfitrion .cat{padding:12px 10px 10px}}
@@ -402,7 +408,7 @@ footer.pie{margin-top:56px;background:var(--blanco);border-top:1px solid var(--t
 .anf-hero h1{color:#fff;font-size:30px;display:inline-block;vertical-align:middle;margin:0}
 .anf-hero .volver{color:#fff;text-decoration:none;font-size:34px;line-height:1;margin-right:14px;vertical-align:middle;display:inline-block}
 .anf-hero p{margin:8px 0 0;font-size:17px;opacity:.92;max-width:640px}
-.anf-menu{display:flex;flex-direction:column;gap:14px;max-width:760px;margin:22px auto 0}
+
 .anf-item{display:flex;align-items:center;gap:16px;background:var(--blanco);border-radius:18px;padding:16px 18px;text-decoration:none;color:inherit;box-shadow:0 2px 12px rgba(15,27,45,.08);border:1px solid var(--trazo);transition:box-shadow .15s,transform .15s}
 .anf-item:hover{box-shadow:0 8px 24px rgba(15,27,45,.14);transform:translateY(-1px)}
 .anf-item .ico,.anf-item-ico{flex:none;width:56px;height:56px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:26px;color:#fff}
@@ -412,10 +418,10 @@ footer.pie{margin-top:56px;background:var(--blanco);border-top:1px solid var(--t
 .anf-back{display:inline-block;margin-top:18px;color:var(--tenue);font-weight:700;text-decoration:none;font-size:14px}.anf-back:hover{color:var(--noche)}
 /* panel del anfitrión */
 .anf-hola{font-size:28px;margin:26px 0 4px}
-.anf-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0 12px}
-.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
-.anf-tabs .chip.sel small{color:inherit;opacity:.85}
-.anf-tabs .chip.sel{background:var(--noche);color:#fff;border-color:var(--noche)}
+
+
+
+
 .anf-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:14px}
 .anf-res{background:var(--blanco);border:1px solid var(--trazo);border-radius:16px;padding:14px 16px;box-shadow:var(--sombra);min-width:0}
 .anf-res .hora{font-size:20px;font-weight:800}
@@ -429,26 +435,26 @@ footer.pie{margin-top:56px;background:var(--blanco);border-top:1px solid var(--t
 .kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(200px,100%),1fr));gap:14px;margin-top:16px}
 .kpi{background:var(--blanco);border:1px solid var(--trazo);border-radius:16px;padding:16px 18px;box-shadow:var(--sombra)}
 .kpi small{display:block;color:var(--tenue);font-weight:600;font-size:12.5px}.kpi b{font-size:24px;display:block;margin-top:4px}
-.cal-sem{overflow-x:auto;margin-top:12px;border:1px solid var(--trazo);border-radius:16px}
-.cal-sem table{border-collapse:collapse;min-width:760px;width:100%;font-size:12.5px}
-.cal-sem th{position:sticky;top:0;background:var(--blanco);padding:10px 6px;border-bottom:1px solid var(--trazo);font-weight:700;text-align:center}
-.cal-sem th.hoy{color:var(--esmeralda)}
-.cal-sem td{border-top:1px solid var(--trazo);border-left:1px solid var(--trazo);padding:4px;height:44px;vertical-align:top;min-width:96px}
-.cal-sem td:first-child{border-left:0;font-weight:700;white-space:nowrap;background:var(--papel);width:64px;vertical-align:middle;text-align:center}
-.cal-sem .oc{background:var(--tinte);border-radius:8px;padding:5px 7px;font-weight:700;color:var(--teal);line-height:1.2}
-.cal-sem .oc small{display:block;font-weight:600;color:var(--tenue)}
-.cal-sem .oc.ef{background:var(--warn-bg);color:var(--warn-fg)}.cal-sem .oc.ef small{color:#8a6d1f}
-.cal-sem .bl{background:var(--gris);border-radius:8px;padding:5px 7px;font-weight:700;color:var(--tenue)}
-.cal-sem td.pasado{background:#FAFBFA}
+
+
+
+
+
+
+
+
+
+
+
 .cal-nav2{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:14px}
 .cal-nav2 .btn{padding:8px 12px;font-size:13.5px}
-.anf-cancha{display:flex;gap:14px;background:var(--blanco);border:1px solid var(--trazo);border-radius:16px;padding:12px;box-shadow:var(--sombra);min-width:0}
-.anf-cancha .f{flex:none;width:110px;height:110px;border-radius:12px;overflow:hidden;background:var(--tinte);display:flex;align-items:center;justify-content:center;font-size:40px}
-.anf-cancha .f img{width:100%;height:100%;object-fit:cover}
-.anf-cancha .acciones .btn{flex:0 0 auto;min-width:0;padding:8px 12px;font-size:13px}.anf-local{background:var(--blanco);border:1px solid var(--trazo);border-radius:18px;padding:14px;box-shadow:var(--sombra);min-width:0}.anf-local .cab{display:flex;gap:14px;align-items:flex-start}.anf-local .cab .f{flex:none;width:84px;height:84px;border-radius:12px;overflow:hidden;background:var(--tinte);display:flex;align-items:center;justify-content:center;font-size:34px}.anf-local .cab .f img{width:100%;height:100%;object-fit:cover}.anf-local .cab .ico{display:inline-flex;color:var(--verde);flex:none;vertical-align:-3px}.anf-local .cab .tit{display:flex;gap:8px;align-items:center;min-width:0}.anf-local .filas{margin-top:12px;border-top:1px solid var(--trazo)}.anf-dep{font-size:12px;font-weight:800;color:var(--tenue);text-transform:uppercase;letter-spacing:.4px;padding:12px 0 2px}.anf-fila{display:flex;gap:10px;padding:12px 0;border-bottom:1px solid var(--trazo)}.anf-fila .ico{flex:none;width:32px;height:32px;border-radius:50%;background:var(--tinte);display:flex;align-items:center;justify-content:center;font-size:16px}.anf-local .acciones .btn{flex:0 0 auto;min-width:0;padding:8px 12px;font-size:13px}
+
+
+
+
 /* calendario interactivo del anfitrión */
-.cal-act td[data-t]{cursor:pointer}.cal-act td.libre:hover{background:var(--tinte)}.cal-act td .li{opacity:0;font-size:12px;color:var(--teal);font-weight:800;text-align:center}
-.cal-act td.libre:hover .li{opacity:1}.cal-act td.res:hover .oc,.cal-act td.bloq:hover .bl{filter:brightness(.95)}
+
+
 .modal .quien .av{width:36px;height:36px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:var(--tinte);color:var(--teal);font-weight:800;flex:none}
 .chk{display:flex;align-items:center;gap:10px;font-weight:700;font-size:14px;cursor:pointer}.chk input{width:18px;height:18px;padding:0;margin:0;accent-color:var(--esmeralda)}.chk small{font-weight:500;color:var(--tenue)}
 .aviso.warn{background:var(--warn-bg);color:var(--warn-fg);border-radius:14px;padding:12px 16px;font-weight:600}
@@ -467,14 +473,14 @@ footer.pie{margin-top:56px;background:var(--blanco);border-top:1px solid var(--t
 .tabla{overflow-x:auto;border:1px solid var(--trazo);border-radius:14px}.tabla table{width:100%;border-collapse:collapse;font-size:14px}
 .tabla th{text-align:left;font-size:12.5px;color:var(--tenue);padding:10px 12px;border-bottom:1px solid var(--trazo);white-space:nowrap}.tabla td{padding:10px 12px;border-bottom:1px solid var(--trazo);vertical-align:top}
 .tabla tr:last-child td{border-bottom:0}
-.planes{display:flex;flex-direction:column;gap:12px;margin-top:12px}.plan-card{border:1px solid var(--trazo);border-radius:14px;padding:14px 16px}
-.plan-card label{margin-top:10px}.plan-card .mini{width:30px;height:30px;border-radius:50%;border:1px solid var(--trazo);background:#fff;cursor:pointer;font-family:inherit;font-weight:800}
+.planes{display:flex;flex-direction:column;gap:12px;margin-top:12px}
+
 /* Programas y tarifario (Mi academia): programa = tarjeta, tarifas = filas adentro */
 .prog-card{border:1px solid var(--trazo);border-radius:14px;padding:14px 16px}.prog-card label{margin-top:10px}
 .prog-head{display:flex;justify-content:space-between;align-items:center;gap:8px}.prog-head b{font-size:16px}
 .prog-card .mini{width:30px;height:30px;border-radius:50%;border:1px solid var(--trazo);background:#fff;cursor:pointer;font-family:inherit;font-weight:800;flex:none}
 .tarifas{display:flex;flex-direction:column;gap:10px;margin-top:6px}.tarifa{background:#F5F7FA;border:1px solid var(--trazo);border-radius:12px;padding:10px 12px 12px}
-.tarifa-top{display:flex;justify-content:space-between;align-items:center;gap:8px}.tarifa .tnombre{font-weight:800;color:var(--noche)}.tarifa label{margin-top:8px}
+.tarifa label{margin-top:8px}
 .btn.chico{padding:9px 14px;font-size:13.5px}
 .lst .badge.aca{background:var(--tinte);color:var(--teal)}
 /* Ficha de academia: tarifario por programa + comprobante de matrícula */
@@ -487,8 +493,8 @@ footer.pie{margin-top:56px;background:var(--blanco);border-top:1px solid var(--t
 .frecs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(180px,100%),1fr));gap:10px;margin-top:6px}.frec{display:flex;align-items:center;gap:10px}.frec b{min-width:58px}.frec .inp-moneda{flex:1}
 .sueltos{margin-top:14px}.suelto{display:flex;justify-content:space-between;align-items:center;gap:8px;border:1px dashed var(--trazo);border-radius:12px;padding:8px 12px;margin-top:6px}
 .suelto .mini{width:30px;height:30px;border-radius:50%;border:1px solid var(--trazo);background:#fff;cursor:pointer;font-family:inherit;font-weight:800;flex:none}
-/* editor de cancha (como el editor de anuncios de Airbnb) */
-.edit-top{margin-top:22px}.volver-lnk{font-weight:700;color:var(--noche);text-decoration:none;font-size:14px}.volver-lnk:hover{text-decoration:underline}
+/* editor de cancha */
+
 .edit-grid{display:grid;grid-template-columns:240px minmax(0,1fr);gap:28px;align-items:start;margin-top:18px}
 .edit-nav{position:sticky;top:96px;display:flex;flex-direction:column;gap:2px}
 .edit-nav-it{display:block;padding:10px 14px;border-radius:12px;color:var(--noche);text-decoration:none;font-weight:600;font-size:14.5px}
@@ -517,7 +523,7 @@ footer.pie{margin-top:56px;background:var(--blanco);border-top:1px solid var(--t
 .mov{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--trazo);font-size:14px}
 .mov small{display:block;color:var(--tenue);font-weight:600}
 @media(max-width:1400px){
-  /* las 8 pestañas ya no caben junto al logo: pasan a su propia fila, centradas bajo el buscador (como las categorías de Airbnb) */
+  /* las 8 pestañas ya no caben junto al logo: pasan a su propia fila, centradas bajo el buscador */
   .cab{grid-template-columns:1fr auto;grid-template-areas:"logo der" "busq busq" "tabs tabs";column-gap:8px;padding-top:4px;padding-bottom:0}
   .cab-tabs{border-top:1px solid var(--trazo);margin-top:8px}
   .cat{padding:12px 10px 10px}
@@ -533,7 +539,7 @@ footer.pie{margin-top:56px;background:var(--blanco);border-top:1px solid var(--t
   .busq .lupa{width:44px;height:44px;padding:0;margin-right:6px}.busq .lupa span{display:none}
   .sug{top:64px;width:100%;border-radius:18px}
   .busq-mini span.tenue{display:none}
-  /* páginas interiores en móvil (como airbnb.com en el celular): logo + avatar arriba y la pastilla a TODO el ancho debajo;
+  /* páginas interiores en móvil: logo + avatar arriba y la pastilla a TODO el ancho debajo;
      al hacer scroll en la portada queda solo la pastilla. Antes las tres cosas iban en una fila y el logo se montaba sobre la pastilla. */
   .cab.simple{grid-template-columns:1fr auto;grid-template-areas:"logo der" "mini mini";padding-bottom:10px}
   .cab.chica{grid-template-columns:1fr;grid-template-areas:"mini";padding-top:8px;padding-bottom:8px}
@@ -547,7 +553,7 @@ footer.pie{margin-top:56px;background:var(--blanco);border-top:1px solid var(--t
 }
 @media(max-width:560px){.cab-logo .wm{font-size:20px!important}.cab-der .av{width:34px;height:34px}}
 /* pantallas de app (shell(pantalla=…)): en móvil la mensajería no lleva la pastilla de búsqueda y el chat
-   ocupa toda la pantalla con su propia cabecera (como WhatsApp / la bandeja de Airbnb en el celular) */
+   ocupa toda la pantalla con su propia cabecera */
 @media(max-width:899px){
   body.pcg-msj .cab.simple{grid-template-columns:1fr auto;grid-template-areas:"logo der";padding-bottom:8px}
   body.pcg-msj .cab.simple .cab-mini{display:none}
@@ -577,7 +583,7 @@ body.sin-scroll{overflow:hidden}
 .modal-cuerpo h4{margin:0 0 14px;font-size:18px;font-weight:600}
 /* Accesibilidad (W2.7): foco visible en TODO lo interactivo, no solo en inputs */
 a:focus-visible,button:focus-visible,summary:focus-visible,[role=button]:focus-visible,.chip:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--esmeralda);outline-offset:2px}
-button.btn,a.btn,button.chip,a.chip,.redondo{min-height:44px}.redondo{min-width:44px}
+button.btn,a.btn,button.chip,a.chip,.redondo{min-height:44px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 /* Pago con comprobante (cobro directo al club) */
 .vch-ov{position:fixed;inset:0;background:rgba(10,27,61,.5);z-index:78;display:flex;align-items:center;justify-content:center;padding:24px 16px}
@@ -601,12 +607,12 @@ button.btn,a.btn,button.chip,a.chip,.redondo{min-height:44px}.redondo{min-width:
 @media (max-width:600px){.vch-ov{align-items:flex-end;padding:0}.vch{border-radius:22px 22px 0 0;max-height:92dvh;padding:16px 18px calc(16px + env(safe-area-inset-bottom,0px))}}
 .pcg-dlg{display:none;position:fixed;inset:0;background:rgba(10,27,61,.5);z-index:80;align-items:center;justify-content:center;padding:24px 16px}.pcg-dlg.open{display:flex}
 .pcg-dlg .caja{background:var(--blanco);border-radius:24px;width:100%;max-width:420px;padding:28px 24px 20px;text-align:center;box-shadow:0 12px 40px rgba(10,27,61,.3);animation:pop .18s ease-out;display:flex;flex-direction:column;align-items:center;max-height:calc(100vh - 48px);max-height:calc(100dvh - 48px)}
-.pcg-dlg .ico{width:56px;height:56px;border-radius:50%;background:var(--tinte);display:inline-flex;align-items:center;justify-content:center;font-size:26px;margin-bottom:12px;flex:none}.pcg-dlg .ico.mal{background:#FDECE8}
+.pcg-dlg .ico{width:56px;height:56px;border-radius:50%;background:var(--tinte);display:inline-flex;align-items:center;justify-content:center;font-size:26px;margin-bottom:12px;flex:none}.pcg-dlg .ico.mal{background:#FDECE8}.pcg-dlg .ico svg{color:var(--azul)}.pcg-dlg .ico.mal svg{color:#C13515}.pcg-ic{vertical-align:-.2em;flex:none}
 .pcg-dlg .ico.marca{background:var(--blanco);box-shadow:0 2px 10px rgba(10,27,61,.12)}.pcg-dlg .ico img{width:38px;height:38px;object-fit:contain;display:block}
 .pcg-dlg h3{margin:0 0 8px;font-size:19px;color:var(--noche);flex:none}.pcg-dlg p,.pcg-dlg .msg{margin:0 0 20px;color:var(--tenue);font-size:15px;line-height:1.45}
 .pcg-dlg .msg{width:100%;min-height:0;flex:0 1 auto;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:0 2px}
 .pcg-dlg .btn{width:100%;padding:14px 18px;font-size:15.5px;flex:none}.pcg-dlg .btn.mal{background:var(--rojo)}.pcg-dlg .txt{display:block;width:100%;margin-top:6px;padding:12px;border:0;background:transparent;color:var(--noche);font-weight:700;font-size:15px;cursor:pointer;font-family:inherit;border-radius:12px;flex:none}.pcg-dlg .txt:hover{background:var(--gris)}
-/* Móvil: el diálogo es una HOJA INFERIOR (como Airbnb en el celular). El contenido largo (p. ej. el
+/* Móvil: el diálogo es una HOJA INFERIOR. El contenido largo (p. ej. el
    resumen de pago con el desglose abierto) se desplaza DENTRO de la hoja y los botones quedan
    siempre a la vista (queja del director, 28-sep-2026: "la web debe de ser responsiva"). */
 @media (max-width:600px){.pcg-dlg{align-items:flex-end;padding:0}.pcg-dlg .caja{max-width:none;border-radius:22px 22px 0 0;padding:12px 18px calc(14px + env(safe-area-inset-bottom,0px));max-height:92vh;max-height:92dvh;animation:subir .22s ease-out;box-shadow:0 -8px 30px rgba(10,27,61,.25)}
@@ -625,10 +631,10 @@ button.btn,a.btn,button.chip,a.chip,.redondo{min-height:44px}.redondo{min-width:
 .tile{display:flex;flex-direction:column;align-items:center;gap:10px;padding:16px 8px 14px;border:1px solid var(--trazo);border-radius:14px;background:var(--blanco);cursor:pointer;font-family:inherit;font-size:13.5px;font-weight:500;color:var(--noche);text-align:center;transition:border-color .12s,box-shadow .12s}
 .tile .ico{font-size:40px;line-height:1}
 .tile:hover{border-color:var(--noche)}.tile.sel{border-color:var(--noche);box-shadow:inset 0 0 0 1px var(--noche);background:var(--gris)}
-.segm{display:flex;border:1px solid var(--trazo);border-radius:14px;padding:4px;background:var(--blanco)}
-.segm button{flex:1;border:0;background:transparent;padding:12px 8px;border-radius:12px;font-family:inherit;font-weight:500;font-size:14px;cursor:pointer;color:var(--noche);position:relative}
-.segm button+button:before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:1px;background:var(--trazo)}
-.segm button:hover{background:var(--gris)}.segm button.on{background:var(--gris);box-shadow:inset 0 0 0 2px var(--noche);font-weight:600}.segm button.on:before,.segm button.on+button:before{display:none}
+
+
+
+
 .histo{display:flex;align-items:flex-end;gap:2px;height:64px;padding:0 8px;margin-bottom:-6px}
 .histo i{flex:1;background:#D9DFDC;border-radius:3px 3px 0 0;min-width:0}.histo i.on{background:var(--esmeralda)}
 .rango{position:relative;height:28px;margin:0 8px}
@@ -759,6 +765,14 @@ from web.anfitrion_inicio import CSS as _CSS_INICIO_ANF  # noqa: E402 — tabler
 CSS += _CSS_INICIO_ANF
 from web.vista_anfitrion import CSS_TODO as _CSS_VISTAS_ANF  # noqa: E402 — kit + vistas del modo anfitrión (16-nov-2026)
 CSS += _CSS_VISTAS_ANF
+from web.estilos_v2 import CSS as _CSS_V2  # noqa: E402 — capa visual v2 (21-dic-2026): lo último, gana
+CSS += _CSS_V2
+from web.estilos_v3 import CSS as _CSS_V3  # noqa: E402 — rediseño v3 (dic-2026): lo último, gana
+CSS += _CSS_V3
+from web.estilos_v3_jugador import CSS as _CSS_V3_JUG  # noqa: E402 — v3: páginas del jugador
+CSS += _CSS_V3_JUG
+from web.estilos_v3_anfitrion import CSS as _CSS_V3_ANF  # noqa: E402 — v3: modo anfitrión
+CSS += _CSS_V3_ANF
 
 
 def e(s) -> str:
@@ -823,11 +837,14 @@ def enlace_whatsapp(texto: str, tel: str = "", pc: bool = False) -> str:
     return f"https://wa.me/{digitos}?text={_up.quote(t)}"
 
 
-def boton_whatsapp(texto: str, etiqueta: str = "💬 WhatsApp", clase: str = "btn",
+def boton_whatsapp(texto: str, etiqueta: str = "", clase: str = "btn",
                    tel: str = "", extra: str = "") -> str:
     """Botón de WhatsApp de la web: el `href` es la versión de ESCRITORIO (sin
     emojis) y `data-wa-movil` la completa; `JS_NAV` cambia al móvil por UA al
     hacer clic. Así el mensaje nunca llega con "�" en ninguna plataforma."""
+    if not etiqueta:
+        from web import iconos as _ic
+        etiqueta = _ic.svg("whatsapp", 18) + " WhatsApp"
     return (f"<a class='{e(clase)}' href='{e(enlace_whatsapp(texto, tel, pc=True))}' "
             f"data-wa-movil='{e(enlace_whatsapp(texto, tel))}' target='_blank' "
             f"rel='noopener'{(' ' + extra) if extra else ''}>{etiqueta}</a>")
@@ -864,12 +881,12 @@ def wordmark(tam: int = 22, href: str = "/", color: str = "blanco") -> str:
 
 
 def logo_apilado(href: str = "/") -> str:
-    """Logo grande de dos líneas del pie ("CANCHA / LIBRE" en blanco); con otra
-    marca, el wordmark normal."""
+    """Logo de dos líneas del pie ("CANCHA / LIBRE", azul sobre el pie claro
+    del rediseño v3); con otra marca, el wordmark normal."""
     if _logo_propio_cl():
         return (f"<a class='wm-apilado' href='{href}' aria-label='{MARCA}'>"
-                f"<img src='/static/brand/cl_apilado_blanco.png' alt='{MARCA}' width='236' height='101'></a>")
-    return wordmark(24, href)
+                f"<img src='/static/brand/cl_apilado_azul.png' alt='{MARCA}' width='236' height='101'></a>")
+    return wordmark(24, href, color="azul")
 
 
 def _logo_url() -> str:
@@ -939,7 +956,7 @@ def desglose_cargo_html(desglose: list, simbolo: str, regla: str = "") -> str:
 def marcas_pago() -> str:
     return ("<div class='marcas'><span class='yape'>Yape</span><span class='visa'>VISA</span>"
             "<span class='mc'><i></i><i></i></span>"
-            "<span class='candado'>🔒 Pago seguro · Culqi</span></div>")
+            "<span class='candado'>Pago seguro · Culqi</span></div>")
 
 
 def selector_medio_pago(pasarela: str = "culqi", nombre: str = "", etiqueta: str = "") -> str:
@@ -964,12 +981,12 @@ def selector_medio_pago(pasarela: str = "culqi", nombre: str = "", etiqueta: str
             nom = "el pago de prueba"
         elif pasarela == "libelula":
             chip = f"📱 {e(etiqueta or 'Libélula · QR o tarjeta')}"
-            pie = f"🔒 Pago seguro · {e(nombre or 'Libélula')} (QR interoperable, tarjeta o Tigo Money)"
+            pie = f"Pago seguro · {e(nombre or 'Libélula')} (QR interoperable, tarjeta o Tigo Money)"
             corto = "📱 " + e(nombre or "Libélula")
             nom = nombre or "Libélula"
         else:
             chip = f"💳 {e(etiqueta or nombre or pasarela)}"
-            pie = f"🔒 Pago seguro · {e(nombre or pasarela)} (tarjeta Visa, Mastercard o Diners)"
+            pie = f"Pago seguro · {e(nombre or pasarela)} (tarjeta Visa, Mastercard o Diners)"
             corto = "💳 " + e(nombre or pasarela)
             nom = nombre or pasarela
         return (f"<div class='medio-pago' id='medioPago'><div class='mp-t'>¿Cómo quieres pagar?</div><div class='chips'>"
@@ -978,7 +995,7 @@ def selector_medio_pago(pasarela: str = "culqi", nombre: str = "", etiqueta: str
     return ("<div class='medio-pago' id='medioPago'><div class='mp-t'>¿Cómo quieres pagar?</div><div class='chips'>"
             "<button type='button' class='chip sel' data-medio='yape'><span class='yape'>Yape</span> Yape <small>Recomendado</small></button>"
             "<button type='button' class='chip' data-medio='tarjeta'><span class='visa'>VISA</span><span class='mc'><i></i><i></i></span> Tarjeta</button>"
-            "</div><div class='sub' style='font-size:12px;margin-top:8px'>🔒 Pago seguro · Culqi</div></div>")
+            "</div><div class='sub' style='font-size:12px;margin-top:8px'>Pago seguro · Culqi</div></div>")
 
 
 def medio_pago_mini(pasarela: str = "culqi") -> str:
@@ -1062,9 +1079,11 @@ def selector_medio_directo(directo: dict) -> str:
         chips += ("<button type='button' class='chip sel' data-medio='yape'><span class='yape'>Yape</span> Yape <small>Recomendado</small></button>"
                   "<button type='button' class='chip' data-medio='tarjeta'><span class='visa'>VISA</span><span class='mc'><i></i><i></i></span> Tarjeta</button>")
     if medios:
+        from web import iconos as _ic
+        recibo = _ic.svg("recibo", 16)
         chips += (f"<button type='button' class='chip{'' if culqi else ' sel'}' data-medio='voucher' data-nombre='comprobante' "
-                  f"data-corto='🧾 Comprobante'>🧾 Pagar con comprobante</button>")
-    pie = ("🔒 Pagas directo al club" + (" · Culqi" if culqi else "")
+                  f"data-corto='{e(recibo)} Comprobante'>{recibo} Pagar con comprobante</button>")
+    pie = ("Pagas directo al club" + (" · Culqi" if culqi else "")
            + (f". Con comprobante: {nombres}; el club lo confirma." if medios else "."))
     return ("<div class='medio-pago' id='medioPago'><div class='mp-t'>¿Cómo quieres pagar?</div>"
             f"<div class='chips'>{chips}</div><div class='sub' style='font-size:12px;margin-top:8px'>{pie}</div></div>")
@@ -1156,7 +1175,7 @@ def footer() -> str:
         f"</div><div class='pie-bajo'><div>© {em['anio']} {MARCA} · {em['razon_social']} · {em['doc_etiqueta']} {em['ruc']} · {em['ciudad']} · "
         f"<a href='mailto:{em['correo']}'>{em['correo']}</a></div>"
         "<div><a href='/legal/terminos'>Términos</a><a href='/legal/privacidad'>Privacidad</a><a href='/legal/devoluciones'>Devoluciones</a>"
-        "<a href='/libro-de-reclamaciones'>Libro de Reclamaciones</a></div>"
+        f"<a class='libro-b' href='/libro-de-reclamaciones'>{_iconos.svg('libro', 15)}Libro de Reclamaciones</a></div>"
         "</div></div></footer>")
 
 
@@ -1195,43 +1214,63 @@ def chip_sesion(ses: dict | None, volver: str = "/") -> str:
 PLAY_URL = "https://play.google.com/store/apps/details?id=pe.ebim.pichangol"
 
 
+def _mi(nombre: str) -> str:
+    """Ícono de línea de un ítem del menú ☰ (rediseño v3: sin emoji)."""
+    from web import iconos
+    return iconos.svg(nombre, 18)
+
+
 def menu_cuenta(ses: dict | None, volver: str = "/", modo: str = "") -> str:
-    """Lado derecho de la cabecera, como Airbnb: "Modo anfitrión" · avatar (la
-    foto de Google si hay sesión) · botón ☰ con el menú desplegable."""
+    """Lado derecho de la cabecera (rediseño v3): pastilla suave "Modo
+    anfitrión" · mensajes y avisos con contador (con sesión) o "Iniciar sesión"
+    (sin ella) · pastilla [☰ + avatar] que abre el menú desplegable."""
     from web import sesion as _s
     from urllib.parse import quote as _q
     entrar = f"/entrar?volver={_q(volver, safe='')}"
     if ses:
         nombre = ses.get("nombre") or ses.get("email") or ""
         cuenta = (f"<div class='yo'>{_avatar(ses)}<div><b>{e(nombre)}</b><small>{e(ses.get('email'))}</small></div></div>"
-                  "<hr><a class='b' href='/perfil'>👤 Perfil</a><a class='b' href='/mensajes'>💬 Mensajes <span class='bdg-msj' data-badge-mensajes hidden style='background:#E0245E;color:#fff;border-radius:99px;font-size:12px;font-weight:800;padding:1px 7px;margin-left:6px'></span></a><a class='b' href='/buscar'>🔎 Busca tu cancha</a><a class='b' href='/novedades'>📰 Novedades</a><a class='b' href='/canales'>📢 Canales</a><a class='b' href='/partidos'>⚽ Juega ya</a><a class='b' href='/notificaciones'>🔔 Notificaciones <span data-badge-avisos hidden style='background:#E0245E;color:#fff;border-radius:99px;font-size:12px;font-weight:800;padding:1px 7px;margin-left:6px'></span></a><a class='b' href='/mis-reservas'>📅 Mis reservas</a><a class='b' href='/mis-favoritos'>♥ Mis favoritos</a>"
-                  "<button type='button' onclick='window.pcgSalir&&pcgSalir()'>Cerrar sesión</button>")
-        avatar = f"<a class='redondo' href='/perfil' title='{e(ses.get('email'))}' aria-label='Tu perfil'>{_avatar(ses)}</a>"
+                  f"<hr><a class='b' href='/perfil'>{_mi('v3_usuario')}Perfil</a>"
+                  f"<a class='b' href='/mensajes'>{_mi('chat')}Mensajes <span class='bdg' data-badge-mensajes hidden></span></a>"
+                  f"<a class='b' href='/mis-reservas'>{_mi('calendario')}Mis reservas</a>"
+                  f"<a class='b' href='/mis-favoritos'>{_mi('v3_corazon')}Mis favoritos</a>"
+                  f"<a class='b' href='/notificaciones'>{_mi('campana')}Notificaciones <span class='bdg' data-badge-avisos hidden></span></a>"
+                  f"<a href='/buscar'>{_mi('lupa')}Busca tu cancha</a><a href='/partidos'>{_mi('futbol')}Juega ya</a>"
+                  f"<a href='/novedades'>{_mi('v3_noticias')}Novedades</a><a href='/canales'>{_mi('v3_megafono')}Canales</a>"
+                  f"<button type='button' onclick='window.pcgSalir&&pcgSalir()'>{_mi('v3_salir')}Cerrar sesión</button>")
+        medio = (f"<a class='cab-ic' href='/mensajes' aria-label='Mensajes' title='Mensajes'>{_mi('chat')}"
+                 "<span class='pt' data-badge-mensajes hidden></span></a>"
+                 f"<a class='cab-ic' href='/notificaciones' aria-label='Notificaciones' title='Notificaciones'>{_mi('campana')}"
+                 "<span class='pt' data-badge-avisos hidden></span></a>")
     else:
         if _s.activo():
             cuenta = f"<a class='b' href='{entrar}'>Iniciar sesión o registrarse</a>"
         else:
             cuenta = f"<a class='b' href='{PLAY_URL}' rel='noopener'>Iniciar sesión en la app</a>"
-        # Rediseño azul: sin sesión va la pastilla "Iniciar sesión o registrarse" (en el celular, "Entrar").
-        avatar = (f"<a class='entrar-pill' href='{entrar if _s.activo() else PLAY_URL}'>"
-                  "<span class='l'>Iniciar sesión o registrarse</span><span class='c'>Entrar</span></a>")
-    # "Modo anfitrión" abre el panel del dueño EN LA WEB (como airbnb.com/hosting);
-    # dentro del panel el enlace se vuelve "Cambiar a modo jugador".
+        # Sin sesión: botón azul "Iniciar sesión" (en el celular, "Entrar").
+        medio = (f"<a class='entrar-pill' href='{entrar if _s.activo() else PLAY_URL}'>"
+                 "<span class='l'>Iniciar sesión</span><span class='c'>Entrar</span></a>")
+    # "Modo anfitrión" abre el panel del dueño EN LA WEB; dentro del panel el
+    # enlace se vuelve "Cambiar a modo jugador".
     host = ("<a class='host' href='/'>Cambiar a modo jugador</a>" if modo == "anfitrion"
             else f"<a class='host' href='{'/anfitrion' if (ses or _s.activo()) else PLAY_URL}'>Modo anfitrión</a>")
+    import academia_plan as _ap
     return (
         "<div class='cab-der'>"
         f"{host}"
-        f"{avatar}"
-        "<div class='menu'><button type='button' class='redondo' id='btnMenu' aria-label='Menú' aria-expanded='false'>"
-        f"{_HAMB_SVG}</button>"
+        f"{medio}"
+        "<div class='menu'><button type='button' class='usr-pill' id='btnMenu' aria-label='Menú de la cuenta' aria-expanded='false'>"
+        f"{_HAMB_SVG}<span class='av'>{_avatar(ses)}</span></button>"
         f"<div class='menu-panel' id='menuPanel' role='menu'>{cuenta}<hr>"
-        f"<a href='/tenis'>🎾 {e(_titulo_raquetas())}</a><a href='/#como'>Cómo funciona</a><a href='/ayuda'>Centro de ayuda</a><hr>"
+        f"<a href='/canchas'>{_mi('cancha')}Canchas</a>"
+        + (f"<a href='/canchas?deporte=academias'>{_mi('academias')}Academias</a>" if _ap.paises_habilitados() else "")
+        + f"<a href='/tenis'>{_mi('tenis')}{e(_titulo_raquetas())}</a><a href='/marketplace'>{_mi('tienda')}Tienda</a>"
+        "<a href='/#como'>Cómo funciona</a><a href='/ayuda'>Centro de ayuda</a><hr>"
         + ("<a class='b' href='/'>Cambiar a modo jugador</a>" if modo == "anfitrion" else "<a class='b' href='/anfitrion'>Modo anfitrión</a>")
         + f"<a href='/anfitrion/nueva'>Pon tu cancha en {MARCA}</a>"
         f"<a href='{PLAY_URL}' rel='noopener'>Descarga la app</a><hr>"
         "<a href='/legal/terminos'>Términos y condiciones</a><a href='/legal/devoluciones'>Cambios y devoluciones</a>"
-        "<a href='/libro-de-reclamaciones'>📕 Libro de Reclamaciones</a>"
+        f"<a href='/libro-de-reclamaciones'>{_mi('libro')}Libro de Reclamaciones</a>"
         "</div></div></div>")
 
 
@@ -1241,50 +1280,174 @@ def busq_mini(href: str = "/canchas", id_: str = "") -> str:
     # la izquierda + dos líneas ("¿Dónde juegas?" / "Cualquier zona · …").
     from web import iconos
     return (f"<a class='busq-mini' href='{href}'{(' id=' + chr(39) + id_ + chr(39)) if id_ else ''}><i class='lupa-mov'>{LUPA_SVG}</i>"
-            "<div class='mov'><b>¿Dónde juegas?</b><small>Cualquier zona · Cualquier deporte · Cuándo quieras</small></div>"
+            "<div class='mov'><b>¿Dónde juegas hoy?</b><small>Cualquier zona · Cualquier deporte · Cuándo quieras</small></div>"
             f"<span>{iconos.svg('pin', 18)}Dónde</span><span>{iconos.svg('calendario', 18)}Cuándo</span>"
             f"<span>{iconos.svg('reloj', 18)}Hora</span><i>{LUPA_SVG}<b>Buscar</b></i></a>")
 
 
-_CAB_LINKS = "<nav class='cab-links' aria-label='Ayuda'><a href='/#como'>Cómo funciona</a><a href='/ayuda'>Centro de ayuda</a></nav>"
+def _cab_links(seccion: str = "") -> str:
+    """Enlaces del centro de la barra (portada y explorador): las secciones del
+    sitio. `seccion` marca la activa ("canchas" | "academias" | "raquetas" |
+    "liga" | "tienda")."""
+    import academia_plan as _ap
+    items = [("canchas", "/canchas", "Canchas")]
+    if _ap.paises_habilitados():
+        items.append(("academias", "/canchas?deporte=academias", "Academias"))
+    items += [("raquetas", "/tenis", _titulo_raquetas()), ("liga", "/liga", "Liga y retos"), ("tienda", "/marketplace", "Tienda")]
+    return ("<nav class='cab-links' aria-label='Secciones'>"
+            + "".join(f"<a href='{h}'{' class=' + chr(39) + 'sel' + chr(39) + ' aria-current=' + chr(39) + 'page' + chr(39) if k == seccion else ''}>{e(t)}</a>"
+                      for k, h, t in items) + "</nav>")
 
 
 def cabecera(*, tabs: str = "", busq: str = "", ses: dict | None = None, volver: str = "/", modo: str = "",
-             extra_banda: str = "") -> str:
-    """Cabecera del rediseño azul (PDF del diseñador, nov-2026), en franjas:
-    1. barra azul: logo blanco · Cómo funciona / Centro de ayuda · Modo
-       anfitrión + Iniciar sesión (o avatar) + ☰;
-    2. fila blanca con las pastillas por deporte (`tabs`, solo explorador);
-    3. franja celeste con el buscador grande (`busq`) y las amenidades rápidas
-       (`extra_banda`) o, en las páginas interiores, el buscador chico.
-    En modo anfitrión las pestañas (Hoy, Calendario…) van dentro de la barra y
-    no hay franja. Al hacer scroll en el explorador se compacta: quedan la
-    barra y la pastilla chica al centro (`.cab.chica` + `header.compacta`)."""
-    anf = modo == "anfitrion"
-    if anf:
-        # Rediseño del modo anfitrión (16-nov-2026): barra blanca con los cinco desplegables.
+             extra_banda: str = "", hero: str = "", seccion: str = "") -> str:
+    """Cabecera pública del rediseño v3 (dic-2026): BLANCA y fija, con una
+    línea de acento azul arriba.
+    1. barra: logo azul · secciones del sitio (portada / explorador) o la
+       pastilla chica del buscador (páginas interiores) · "Modo anfitrión" +
+       mensajes / avisos (o "Iniciar sesión") + pastilla [☰ + avatar];
+    2. franja blanca con el buscador flotante (`busq`, solo explorador);
+    3. fila de categorías por deporte (`tabs`) con "Filtros" a la derecha
+       (`extra_banda`).
+    Ya no hay banner oscuro: el catálogo entra en el primer pantallazo (`hero`
+    se conserva en la firma por compatibilidad y no se pinta). En modo
+    anfitrión delega en `nav_anfitrion.barra`. Al hacer scroll en el
+    explorador la barra se compacta (`.cab.chica` + `header.compacta`)."""
+    if modo == "anfitrion":
         from web import nav_anfitrion
         return nav_anfitrion.barra(ses, tabs, volver)
-    clase = "" if busq else (" anfitrion" if anf else " simple")
+    clase = "" if busq else " simple"
     barra = (f"<div class='cl-barra'><div class='wrap-xl cab{clase}'>"
-             f"<div class='cab-logo'>{wordmark(24, '/anfitrion' if anf else '/')}</div>"
-             + (f"<nav class='cab-tabs' aria-label='Secciones'>{tabs}</nav>" if (tabs and anf) else "")
-             + ("" if anf else _CAB_LINKS)
-             + (f"<div class='cab-mini'>{busq_mini('#', 'busqMini')}</div>" if busq else "")
+             f"<div class='cab-logo'>{wordmark(24, '/', color='azul')}</div>"
+             + (_cab_links(seccion or "canchas") if busq else "")
+             + f"<div class='cab-mini'>{busq_mini('#', 'busqMini') if busq else busq_mini('/canchas')}</div>"
              + f"{menu_cuenta(ses, volver, modo)}</div></div>")
-    fila_tabs = (f"<div class='cl-fila-tabs'><div class='wrap-xl'><nav class='cab-tabs cl-pills' aria-label='Deportes'>{tabs}</nav></div></div>"
-                 if (tabs and not anf) else "")
-    banda = ("" if anf else
-             f"<div class='cl-banda{' grande' if busq else ''}'><div class='wrap-xl cl-banda-in'>"
-             + (f"<div class='cab-busq'>{busq}</div>{extra_banda}" if busq else busq_mini('/canchas'))
-             + "</div></div>")
-    return (f"<header class='nav abnb cl{' cl-anf' if anf else ''}'>{barra}{fila_tabs}{banda}"
+    banda = (f"<div class='cl-banda grande'><div class='wrap-xl cl-banda-in'><div class='cab-busq'>{busq}</div></div></div>"
+             if busq else "")
+    fila_tabs = (f"<div class='cl-fila-tabs'><div class='wrap-xl cl-fila-in'><nav class='cab-tabs cl-cats' aria-label='Deportes'>{tabs}</nav>"
+                 f"{extra_banda}</div></div>" if tabs else "")
+    return (f"<header class='nav abnb cl'>{barra}{banda}{fila_tabs}"
             f"</header><script src='{_seg().url_nav()}'></script>")
+
+
+def barra_movil(ses: dict | None = None) -> str:
+    """Barra inferior fija del celular (≤900 px): Explorar · Favoritos ·
+    Reservas · Anfitrión · Perfil. La pone `shell()` en las páginas públicas y
+    de la cuenta; no va en el chat a pantalla completa, en el modo anfitrión ni
+    donde hay barra fija de reserva (`con_barra`)."""
+    from web import iconos
+    ruta = RUTA_REQUEST.get() or "/"
+    items = (("/", "Explorar", "lupa", ruta in ("/", "/canchas") or ruta.startswith("/canchas/") or ruta.startswith("/reservar")),
+             ("/mis-favoritos", "Favoritos", "v3_corazon", ruta.startswith("/mis-favoritos")),
+             ("/mis-reservas", "Reservas", "calendario", ruta.startswith("/mis-reservas") or ruta.startswith("/reserva/")),
+             ("/anfitrion", "Anfitrión", "v3_casa", False),
+             ("/perfil", "Perfil", "v3_usuario", ruta.startswith("/perfil") or ruta.startswith("/cuenta")))
+    return ("<nav class='tabbar' aria-label='Navegación principal'>"
+            + "".join(f"<a href='{h}'{' class=' + chr(39) + 'sel' + chr(39) + ' aria-current=' + chr(39) + 'page' + chr(39) if on else ''}>"
+                      f"{iconos.svg(ic, 22)}<span>{t}</span></a>" for h, t, ic, on in items)
+            + "</nav>")
 
 
 # JS de la cabecera: menú ☰ (abre/cierra, se cierra al hacer clic fuera o con
 # Esc), desplegable del buscador y cerrar sesión.
+# Emoji que aún mandan los diálogos (`pcgConfirmar({icono: '…'})`) → ícono de línea de web/iconos.py.
+_ICONO_DE_EMOJI = {
+    "⚠": "alerta",
+    "✅": "check",
+    "👛": "billetera",
+    "🏆": "trofeo",
+    "🔔": "campana",
+    "📍": "pin",
+    "✍": "escribir",
+    "⚔": "reto",
+    "🧾": "recibo",
+    "📷": "camara",
+    "💳": "tarjeta",
+    "🔁": "intercambio",
+    "🛡": "escudo",
+    "🚪": "salir",
+    "📶": "senal",
+    "📣": "megafono",
+    "💜": "corazon",
+    "👥": "usuarios",
+    "👑": "corona",
+    "⏳": "espera",
+    "🚫": "alerta",
+    "🔒": "candado",
+    "📋": "portapapeles",
+    "💬": "chat",
+    "🔎": "lupa",
+    "🎾": "tenis",
+    "🎟": "bono",
+    "🎁": "regalo",
+    "🌎": "globo",
+    "⭐": "estrella",
+    "☝": "mano",
+    "⏱": "reloj",
+    "ℹ": "info",
+    "🪪": "identidad",
+    "🧹": "basura",
+    "🗄": "archivo",
+    "🔐": "candado",
+    "🔌": "interruptor",
+    "📝": "lapiz",
+    "📆": "calendario",
+    "📅": "calendario",
+    "📄": "documento",
+    "💰": "billete",
+    "👤": "usuario",
+    "🏷": "etiqueta",
+    "🏃": "racha",
+    "✉": "chat",
+    "☀": "luces",
+    "↩": "deshacer",
+    "🚩": "bandera",
+    "🙈": "ojo",
+    "🙂": "saludo",
+    "🗑": "basura",
+    "🔢": "lista",
+    "🔄": "intercambio",
+    "📲": "movil",
+    "📨": "chat",
+    "❓": "info",
+    "📦": "paquete",
+    "💸": "billete",
+    "💵": "billete",
+    "🏟": "cancha",
+    "📊": "barras",
+    "🎓": "academias",
+    "🔗": "enlace",
+    "⚙": "ajustes",
+    "🎉": "chispa",
+    "📱": "movil",
+    "🖨": "imprimir",
+    "🛒": "carrito",
+    "👋": "saludo",
+    "🕒": "reloj",
+    "📞": "telefono",
+}
+
+
+def _iconos_js() -> str:
+    import json
+    from web import iconos as _ic
+    return json.dumps(_ic._I, ensure_ascii=True, separators=(",", ":"))
+
+
+def _emoji_js() -> str:
+    import json
+    return json.dumps(_ICONO_DE_EMOJI, ensure_ascii=True, separators=(",", ":"))
+
+
 JS_NAV = (r"""
+// Íconos de línea para el JavaScript (los mismos trazos de web/iconos.py): pcgIcono('regalo', 18) → <svg>.
+// `pcgIconoDe(x)` acepta el nombre del ícono o el emoji que aún mandan los diálogos viejos (`icono: '…'`).
+(function(){
+  var I = ⟦ICONOS⟧, E = ⟦ICONOS_EMOJI⟧;
+  window.pcgIcono = function(n, tam){ var c = I[n]; if(!c) return ''; tam = tam || 18;
+    return '<svg class="ic-l pcg-ic" viewBox="0 0 24 24" width="' + tam + '" height="' + tam + '" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + c + '</svg>'; };
+  window.pcgIconoDe = function(em, tam){ var k = String(em || '').replace(/\uFE0F/g, ''); return I[k] ? pcgIcono(k, tam) : pcgIcono(E[k] || 'info', tam); };
+})();
 (function(){
   // Medio de pago del checkout web (Yape por defecto, pedido del director 27-sep-2026):
   // `pcgMedioPago()` → 'yape' | 'tarjeta'. El selector (#medioPago) y el chip de la barra
@@ -1325,7 +1488,7 @@ JS_NAV = (r"""
     window.addEventListener('unhandledrejection', function(ev){ enviar('promesa: ' + ((ev && ev.reason && (ev.reason.message || ev.reason)) || '')); });
   })();
   function bordesTabs(){
-    document.querySelectorAll('.cab-tabs').forEach(function(t){
+    document.querySelectorAll('.cab-tabs,.anf-nav').forEach(function(t){
       var mas = t.scrollWidth > t.clientWidth + 2;
       t.classList.toggle('mas-izq', mas && t.scrollLeft > 4);
       t.classList.toggle('mas-der', mas && t.scrollLeft + t.clientWidth < t.scrollWidth - 4);
@@ -1374,7 +1537,7 @@ JS_NAV = (r"""
     document.body.appendChild(d); return d; }
   function abrirDlg(o, conCancelar){ return new Promise(function(res){ var d = dlg(), ok = d.querySelector('#pcgDlgOk'), no = d.querySelector('#pcgDlgNo'), ico = d.querySelector('#pcgDlgIco');
     d.querySelector('#pcgDlgTit').textContent = o.titulo || (conCancelar ? '¿Seguro?' : 'Aviso'); var msgEl = d.querySelector('#pcgDlgMsg'); if(o.html){ msgEl.innerHTML = o.html; } else { msgEl.textContent = o.mensaje || ''; }
-    if(o.logo){ ico.innerHTML = "<img src='/marca/logo.png' alt='⟦MARCA⟧'>"; } else { ico.textContent = o.icono || (o.destructivo ? '🗑' : (conCancelar ? '❓' : 'ℹ️')); }
+    if(o.logo){ ico.innerHTML = "<img src='/marca/logo.png' alt='⟦MARCA⟧'>"; } else { ico.innerHTML = pcgIconoDe(o.icono || (o.destructivo ? 'basura' : 'info'), 26); }
     ico.classList.toggle('mal', !!o.destructivo); ico.classList.toggle('marca', !!o.logo);
     ok.textContent = o.confirmar || (conCancelar ? 'Sí, continuar' : 'Entendido'); ok.classList.toggle('mal', !!o.destructivo); no.textContent = o.cancelar || 'Cancelar'; no.style.display = conCancelar ? '' : 'none';
     // Accesible: el foco queda DENTRO del diálogo (Tab da la vuelta) y vuelve al botón que lo abrió.
@@ -1457,6 +1620,128 @@ JS_NAV = (r"""
       var fin = function(){ clearTimeout(t); nBar = Math.max(0, nBar - 1); if(!nBar) barra(false); };
       return f0.apply(this, arguments).then(function(r){ fin(); return r; }, function(err){ fin(); throw err; }); };
     fw.__pcg = true; window.fetch = fw; }
+  // ── Compartir (copia el enlace) y Guardar ♥ (favoritos) en fichas: [data-compartir] / [data-fav='<id>'] ──
+  (function(){
+    function favs(){ try { return JSON.parse(localStorage.getItem('pcg_fav') || '{}') || {}; } catch(e){ return {}; } }
+    function pintar(b, on){ b.classList.toggle('on', !!on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      var t = b.querySelector('.tx'); if(t) t.textContent = on ? 'Guardado' : 'Guardar'; }
+    var bf = document.querySelectorAll('[data-fav]'), conCuenta = false;
+    if(bf.length){
+      var f0 = favs(); bf.forEach(function(b){ pintar(b, f0[b.dataset.fav]); });
+      fetch('/web/favoritos').then(function(r){ return r.ok ? r.json() : null; }).then(function(j){
+        if(!j || !j.ok) return; conCuenta = true;
+        bf.forEach(function(b){ if((j.ids || []).indexOf(b.dataset.fav) >= 0) pintar(b, true); });
+      }).catch(function(){});
+    }
+    document.addEventListener('click', function(ev){
+      var c = ev.target.closest && ev.target.closest('[data-compartir]');
+      if(c){ ev.preventDefault();
+        var url = c.dataset.compartir || location.href, ok = function(){ window.pcgToast && pcgToast('Enlace copiado'); };
+        if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(ok, function(){ window.pcgToast && pcgToast(url); });
+        else { var ta = document.createElement('textarea'); ta.value = url; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select();
+          try { document.execCommand('copy'); ok(); } catch(e){ window.pcgToast && pcgToast(url); } ta.remove(); }
+        return; }
+      var b = ev.target.closest && ev.target.closest('[data-fav]'); if(!b) return;
+      ev.preventDefault();
+      var id = b.dataset.fav, f = favs(), on = !b.classList.contains('on');
+      if(on) f[id] = 1; else delete f[id];
+      try { localStorage.setItem('pcg_fav', JSON.stringify(f)); } catch(e){}
+      pintar(b, on);   // optimista: se pinta ya y, si la cuenta no lo guarda, se revierte
+      if(conCuenta) fetch('/web/favoritos', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({id: id, on: on})})
+        .then(function(r){ if(!r.ok) throw 0; }).catch(function(){ pintar(b, !on); window.pcgToast && pcgToast('No se pudo guardar. Inténtalo de nuevo.'); });
+      if(on && window.pcgToast) pcgToast(conCuenta ? 'Guardado en tus favoritos' : 'Guardado en este navegador. Inicia sesión para tenerlo en tu cuenta.');
+    });
+  })();
+  // ── Doble envío (v3.5): un formulario se manda UNA vez. Mientras viaja queda `aria-busy` y sus
+  // botones de enviar se apagan; si el navegador vuelve con "atrás", se rehabilita. ──
+  (function(){
+    function soltar(f){ f.removeAttribute('aria-busy'); delete f.dataset.enviando;
+      f.querySelectorAll('[data-apagado]').forEach(function(b){ b.disabled = false; b.removeAttribute('data-apagado'); }); }
+    document.addEventListener('submit', function(ev){
+      var f = ev.target; if(!f || f.tagName !== 'FORM' || f.hasAttribute('data-reenviable')) return;
+      if(f.dataset.enviando){ ev.preventDefault(); return; }
+      // Se marca en el siguiente tic: si otro manejador canceló el envío (validación), no se bloquea.
+      setTimeout(function(){ if(ev.defaultPrevented) return;
+        f.dataset.enviando = '1'; f.setAttribute('aria-busy', 'true');
+        f.querySelectorAll('button[type=submit],button:not([type]),input[type=submit]').forEach(function(b){ if(!b.disabled){ b.disabled = true; b.setAttribute('data-apagado', '1'); } });
+        setTimeout(function(){ soltar(f); }, 12000); }, 0);
+    }, true);
+    window.addEventListener('pageshow', function(){ document.querySelectorAll('form[data-enviando]').forEach(soltar); });
+    // Botones que disparan un fetch: `pcgOcupado(boton, true)` evita el doble toque mientras responde.
+    window.pcgOcupado = function(b, on){ if(!b) return false;
+      if(on){ if(b.getAttribute('aria-busy') === 'true') return false; b.setAttribute('aria-busy', 'true'); b.disabled = true; return true; }
+      b.removeAttribute('aria-busy'); b.disabled = false; return true; };
+    // Notificaciones: al tocar la campana el contador se apaga al instante (la página lo confirma al abrir).
+    document.addEventListener('click', function(ev){
+      var a = ev.target.closest && ev.target.closest('a[href="/notificaciones"]'); if(!a) return;
+      document.querySelectorAll('[data-badge-avisos]').forEach(function(b){ b.hidden = true; });
+    });
+  })();
+  // ── Visor de fotos (galerías `.galeria[data-fotos]` de la ficha y la academia) ──
+  // Diálogo accesible: foco atrapado, ← → Esc, contador "1 / N" y el foco vuelve a la foto.
+  (function(){
+    var lb = null, fotos = [], idx = 0, antes = null;
+    function marcar(){ document.querySelectorAll('.galeria[data-fotos] img').forEach(function(im){
+      if(im.dataset.lb) return; im.dataset.lb = '1'; im.tabIndex = 0; im.setAttribute('role', 'button'); im.setAttribute('aria-label', 'Ampliar foto'); }); }
+    window.pcgGaleria = marcar;
+    function crear(){
+      lb = document.createElement('div'); lb.className = 'pcg-lb'; lb.setAttribute('role', 'dialog'); lb.setAttribute('aria-modal', 'true'); lb.setAttribute('aria-label', 'Fotos');
+      lb.innerHTML = '<div class="lb-top"><span class="lb-n" id="pcgLbN" aria-live="polite"></span><button type="button" class="lb-b lb-x" aria-label="Cerrar fotos">' + pcgIcono('cerrar', 22) + '</button></div>'
+        + '<button type="button" class="lb-b lb-ant" aria-label="Foto anterior">' + pcgIcono('flecha', 24) + '</button>'
+        + '<img class="lb-img" id="pcgLbImg" alt="">'
+        + '<button type="button" class="lb-b lb-sig" aria-label="Foto siguiente">' + pcgIcono('flecha', 24) + '</button>';
+      document.body.appendChild(lb);
+      lb.addEventListener('click', function(ev){
+        if(ev.target.closest('.lb-x') || ev.target === lb){ cerrar(); return; }
+        if(ev.target.closest('.lb-ant')) ir(-1); else if(ev.target.closest('.lb-sig')) ir(1);
+      });
+      var x0 = null;
+      lb.addEventListener('touchstart', function(ev){ x0 = ev.touches[0].clientX; }, {passive: true});
+      lb.addEventListener('touchend', function(ev){ if(x0 === null) return; var d = ev.changedTouches[0].clientX - x0; x0 = null; if(Math.abs(d) > 45) ir(d < 0 ? 1 : -1); }, {passive: true});
+    }
+    function pintar(){
+      var im = lb.querySelector('#pcgLbImg'); im.src = fotos[idx]; im.alt = 'Foto ' + (idx + 1) + ' de ' + fotos.length;
+      lb.querySelector('#pcgLbN').textContent = (idx + 1) + ' / ' + fotos.length;
+      var una = fotos.length < 2; lb.querySelector('.lb-ant').hidden = una; lb.querySelector('.lb-sig').hidden = una;
+    }
+    function ir(d){ if(fotos.length < 2) return; idx = (idx + d + fotos.length) % fotos.length; pintar(); }
+    function tecla(ev){
+      if(ev.key === 'Escape'){ ev.preventDefault(); cerrar(); return; }
+      if(ev.key === 'ArrowLeft'){ ir(-1); return; }
+      if(ev.key === 'ArrowRight'){ ir(1); return; }
+      if(ev.key === 'Tab'){
+        var f = Array.prototype.filter.call(lb.querySelectorAll('button'), function(b){ return !b.hidden; });
+        var pri = f[0], ult = f[f.length - 1];
+        if(ev.shiftKey && document.activeElement === pri){ ev.preventDefault(); ult.focus(); }
+        else if(!ev.shiftKey && document.activeElement === ult){ ev.preventDefault(); pri.focus(); }
+        else if(!lb.contains(document.activeElement)){ ev.preventDefault(); pri.focus(); }
+      }
+    }
+    function abrir(g, i){
+      try { fotos = JSON.parse(g.dataset.fotos || '[]'); } catch(e){ fotos = []; }
+      if(!fotos.length) return;
+      if(!lb) crear();
+      antes = document.activeElement; idx = Math.max(0, Math.min(i || 0, fotos.length - 1)); pintar();
+      lb.classList.add('open'); document.documentElement.classList.add('pcg-lb-on');
+      document.addEventListener('keydown', tecla); lb.querySelector('.lb-x').focus();
+    }
+    function cerrar(){
+      lb.classList.remove('open'); document.documentElement.classList.remove('pcg-lb-on');
+      document.removeEventListener('keydown', tecla);
+      try { if(antes && antes.focus) antes.focus(); } catch(e){}
+    }
+    function desde(ev){
+      var g = ev.target.closest && ev.target.closest('.galeria[data-fotos]'); if(!g) return null;
+      if(ev.target.closest('.gal-todas')) return [g, 0];
+      var im = ev.target.closest('img'); if(!im) return null;
+      return [g, Array.prototype.indexOf.call(g.querySelectorAll('img'), im)];
+    }
+    document.addEventListener('click', function(ev){ var d = desde(ev); if(d){ ev.preventDefault(); abrir(d[0], d[1]); } });
+    document.addEventListener('keydown', function(ev){
+      if((ev.key !== 'Enter' && ev.key !== ' ') || !ev.target.matches || !ev.target.matches('.galeria[data-fotos] img')) return;
+      var d = desde(ev); if(d){ ev.preventDefault(); abrir(d[0], d[1]); } });
+    if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', marcar); else marcar();
+  })();
   if(!window.pcgToast){ window.pcgToast = function(t){ var el = document.createElement('div'); el.className = 'toast'; el.textContent = t; document.body.appendChild(el); setTimeout(function(){ el.classList.add('on'); }, 10); setTimeout(function(){ el.classList.remove('on'); setTimeout(function(){ el.remove(); }, 300); }, 2600); }; }
 })();
 """).replace('⟦MARCA⟧', MARCA)
@@ -1539,6 +1824,7 @@ from web.nav_anfitrion import JS as _JS_NAV_ANF  # noqa: E402
 JS_NAV = JS_NAV + _JS_NAV_ANF
 from web.vista_anfitrion import JS as _JS_VISTAS_ANF  # noqa: E402
 JS_NAV = JS_NAV + _JS_VISTAS_ANF
+JS_NAV = JS_NAV.replace('⟦ICONOS⟧', _iconos_js()).replace('⟦ICONOS_EMOJI⟧', _emoji_js())
 
 
 def nav_simple(ses: dict | None = None, volver: str = "/canchas") -> str:
@@ -1553,6 +1839,9 @@ BASE_REQUEST: _cv.ContextVar[str] = _cv.ContextVar("pcg_base_request", default="
 # poner la barra del modo anfitrión en TODO `/anfitrion/*` y marcar el módulo actual.
 RUTA_REQUEST: _cv.ContextVar[str] = _cv.ContextVar("pcg_ruta_request", default="")
 
+RUTAS_CUENTA = ("/perfil", "/mis-reservas", "/mi-billetera", "/mis-pagos", "/mis-puntos", "/mis-bonos", "/mis-ordenes",
+                "/mi-nivel", "/mi-pais", "/mis-clases", "/mis-pedidos-bodega", "/mis-favoritos", "/notificaciones",
+                "/referidos", "/novedades", "/canales", "/mensajes", "/cuenta", "/pro", "/liga", "/partidos", "/pichangas", "/reserva")
 META_NOINDEX = "<meta name='robots' content='noindex,nofollow'>"
 
 
@@ -1594,7 +1883,12 @@ def shell(titulo: str, cuerpo: str, *, desc: str = "", extra_head: str = "",
     if anf and not nav:
         nav = cabecera(ses=sesion, volver="/anfitrion", modo="anfitrion")
     anf = anf or "class='nav anf-cab'" in (nav or "")
-    clases = " ".join(c for c in ("con-barra" if con_barra else "", "pcg-anf" if anf else "",
+    # Páginas de la CUENTA del jugador: fondo suave, sin buscador y pie compacto (estilos_v2).
+    ruta = RUTA_REQUEST.get() or ""
+    cuenta = bool(sesion) and not anf and not pantalla and any(ruta == p or ruta.startswith(p + "/") for p in RUTAS_CUENTA)
+    # Barra inferior del celular (v3): públicas y de cuenta; nunca con la barra fija de reserva, el chat ni el anfitrión.
+    con_tabbar = not anf and not con_barra and pantalla != "chat"
+    clases = " ".join(c for c in ("pcg-cta" if cuenta else "", "con-barra" if con_barra else "", "pcg-anf" if anf else "",
                                   {"chat": "pcg-chat", "mensajes": "pcg-msj"}.get(pantalla, "")) if c)
     vp_extra = ",interactive-widget=resizes-content" if pantalla == "chat" else ""
     import config as _cfg
@@ -1624,7 +1918,8 @@ def shell(titulo: str, cuerpo: str, *, desc: str = "", extra_head: str = "",
         + "</head><body" + (f" class='{clases}'" if clases else "") + ">"
         f"{nav or nav_simple(sesion)}"
         f"<main class='{'wrap-xl' if ancho else 'wrap'}'>{cuerpo}</main>"
-        + ("" if pantalla == "chat" else footer()) +
+        + ("" if pantalla == "chat" else footer())
+        + ("<div class='tabbar-esp' aria-hidden='true'></div>" + barra_movil(sesion) if con_tabbar else "") +
         "</body></html>")
     if "data-badge-avisos" in page:
         # Avisos nuevos desde el último que se vio en /notificaciones (localStorage).

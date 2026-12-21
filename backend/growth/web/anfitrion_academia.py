@@ -39,6 +39,24 @@ import config
 import paises
 from web import almacen, catalogos, datos, sesion, ui
 from web import vista_anfitrion as _va
+
+
+def _ib(nombre: str, tam: int = 16) -> str:
+    """Ícono de línea dentro de un botón (en vez de un emoji)."""
+    from web import iconos
+    return iconos.svg(nombre, tam, 'ic-l anf-ib')
+
+
+def _ix(tam: int = 14) -> str:
+    """La equis de línea de los botones redondos de quitar."""
+    from web import iconos
+    return iconos.svg('cerrar', tam, 'ic-l').replace("<svg ", "<svg style='vertical-align:-2px' ", 1)
+
+
+def _ico_dep(dep: str, tam: int = 16, clase: str = 'ic-l anf-ib') -> str:
+    """Ícono de línea del deporte (o el genérico de academias)."""
+    from web import iconos
+    return iconos.svg(dep if iconos.existe(dep) else 'academias', tam, clase)
 from web.anfitrion import JS_PAGAR, _en_segundo_plano, _sesion_o_entrar
 from web.router import DEPORTES, PLAY_URL, e
 
@@ -46,7 +64,6 @@ router = APIRouter(tags=["web-anfitrion-academia"])
 _GEO_DIR = Path(__file__).parent / "geo"
 _LEAFLET = ("<link rel='stylesheet' href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css' crossorigin=''>"
             "<script src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js' crossorigin=''></script>")
-_EMOJI = {**{k: v[1] for k, v in DEPORTES.items()}, "natacion": "🏊"}
 _NOMBRE = {**{k: v[0] for k, v in DEPORTES.items()}, "natacion": "Natación"}
 # Claves de `Academia.toJson` que la web NO edita y conserva tal cual.
 _CONSERVAR = ("sedes", "horarios", "preciosSede", "partidos", "categorias", "landingUrl")
@@ -73,7 +90,7 @@ def _seccion_cobro(cd: dict, iso: str) -> str:
         for p, lista in _ap.QR_APPS.items())
     es_qr = _ap.medio_cobro_de_pais(iso) == "qr"
     img_qr = f"<img src='{e(qr_url)}' alt='Tu QR de cobro'>" if qr_url else "<span>▦</span>"
-    return ("<section class='panel edit-sec' id='sec-cobro'><h2>💜 Cobro directo a tu academia</h2>"
+    return ("<section class='panel edit-sec' id='sec-cobro'><h2>Cobro directo a tu academia</h2>"
             f"<div id='cdYapeBox'{' hidden' if es_qr else ''}>"
             f"<p class='sub'>Tus alumnos te pagan directo a tu Yape (escaneando tu QR o con tu número) y reportan en {MARCA} el "
             "código de seguridad de su comprobante; tú lo comparas con la notificación de tu Yape y confirmas con un toque. "
@@ -88,8 +105,8 @@ def _seccion_cobro(cd: dict, iso: str) -> str:
             f"<span class='req' id='cdQrReq'>{'obligatorio' if es_qr else 'opcional · el de tu Yape'}</span></label>"
             "<div style='display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin-top:8px'>"
             f"<div class='logo-pick' id='cdQrImg' style='border-radius:14px'>{img_qr}</div>"
-            f"<div><label class='btn sec' for='inQr' style='margin:0'>📷 {'Cambiar QR' if qr_url else 'Subir mi QR'}</label><input type='file' id='inQr' accept='image/*' hidden{'' if almacen.disponible() else ' disabled'}>"
-            + (" <button type='button' class='btn sec' id='btnQuitarQr' style='margin:0 0 0 6px'>✕ Quitar</button>" if qr_url else "")
+            f"<div><label class='btn sec' for='inQr' style='margin:0'>{_ib('camara')}{'Cambiar QR' if qr_url else 'Subir mi QR'}</label><input type='file' id='inQr' accept='image/*' hidden{'' if almacen.disponible() else ' disabled'}>"
+            + (f" <button type='button' class='btn sec' id='btnQuitarQr' style='margin:0 0 0 6px'>{_ib('cerrar')}Quitar</button>" if qr_url else "")
             + "<div class='sub' id='qrMsg' style='margin:6px 0 0;font-size:12.5px'>Una captura nítida de tu QR (en Yape: Mi QR → Descargar).</div></div></div>"
             f"<div id='cdAppsBox'{'' if es_qr else ' hidden'}><label style='margin-top:14px;display:block'>¿Dónde recibes los pagos?</label>"
             + apps + "</div>"
@@ -385,15 +402,15 @@ def _chips(g: str, ops, sel, fmt=None, multi: bool = False) -> str:
 def _editor(ses: dict, a: dict, *, nueva: bool) -> HTMLResponse:
     iso = _pais_de(a) if a.get("lat") is not None else "PE"
     dep = str(a.get("deporte") or "tenis")
-    logo = f"<img src='{e(a['logoUrl'])}' alt=''>" if a.get("logoUrl") else f"<span>{_EMOJI.get(dep, '🏟️')}</span>"
+    logo = f"<img src='{e(a['logoUrl'])}' alt=''>" if a.get("logoUrl") else f"<span>{_ico_dep(dep, 30, 'ic-l')}</span>"
     fotos = [str(u) for u in (a.get("fotos") or []) if str(u).startswith("http")]
-    fotos_html = "".join(f"<div class='foto' data-url='{e(u)}'><img src='{e(u)}' alt=''><div class='acc'><button type='button' class='mini' data-acc='quitar' title='Quitar'>✕</button></div></div>" for u in fotos)
+    fotos_html = "".join(f"<div class='foto' data-url='{e(u)}'><img src='{e(u)}' alt=''><div class='acc'><button type='button' class='mini' data-acc='quitar' title='Quitar' aria-label='Quitar'>{_ix()}</button></div></div>" for u in fotos)
     redes = {k: str(v) for k, v in (a.get("redes") or {}).items() if v}
     redes_html = "".join(
         f"<div class='serv{' sel' if k in redes else ''}' data-red='{k}'><button type='button' class='chip{' sel' if k in redes else ''}' data-g='redes' data-v='{k}'>{e(n)}</button>"
         f"<label class='precio-serv'{'' if k in redes else ' hidden'}><input type='text' name='red_{k}' aria-label='Usuario o enlace de {e(k)}' maxlength='120' value='{e(redes.get(k, ''))}' placeholder='{'https://…' if k == 'web' else '@usuario o enlace'}' style='width:260px'></label></div>"
         for k, n in catalogos.REDES.items())
-    cfg = {"qr": str((a.get("cobroDirecto") or {}).get("qr_url") or "") if isinstance(a.get("cobroDirecto"), dict) else "",
+    cfg = {"icx": _ix(), "qr": str((a.get("cobroDirecto") or {}).get("qr_url") or "") if isinstance(a.get("cobroDirecto"), dict) else "",
            "id": a["id"], "nueva": nueva, "lat": a.get("lat"), "lng": a.get("lng"), "iso": iso, "zona": a.get("zona") or "", "buscar": bool(config.PLACES_API_KEY), "recargo": float(a.get("recargoInvitado") or 0),
            "planes": [p for p in (a.get("planes") or []) if isinstance(p, dict)], "fotos": fotos, "logo": a.get("logoUrl") or "",
            "moneda": _moneda(a), "storage": almacen.disponible(), "tipos": catalogos.TIPOS_PLAN, "meses": catalogos.MESES_PREPAGO,
@@ -404,7 +421,7 @@ def _editor(ses: dict, a: dict, *, nueva: bool) -> HTMLResponse:
     if _ap.es_suscripcion():
         secciones.append(("cobro", "Cobro directo"))
     nav = "".join(f"<a href='#sec-{k}' class='edit-nav-it'>{n}</a>" for k, n in secciones)
-    dep_ops = [(d, f"{_EMOJI.get(d, '')} {_NOMBRE.get(d, d.capitalize())}") for d in catalogos.DEPORTES_ACADEMIA]
+    dep_ops = [(d, f"{_ico_dep(d)}{_NOMBRE.get(d, d.capitalize())}") for d in catalogos.DEPORTES_ACADEMIA]
     pct = lambda v: "Sin descuento" if v == 0 else f"{v} %"  # noqa: E731
     cuerpo = f"""
 {_va.cabecera('Crear academia' if nueva else 'Editar academia', 'Tu marca independiente: puede rotar de sede sin perder alumnos ni historia.' if nueva else (a.get('nombre') or ''), volver='/anfitrion/academia')}
@@ -412,23 +429,23 @@ def _editor(ses: dict, a: dict, *, nueva: bool) -> HTMLResponse:
 <form id='fAc' class='edit-form' autocomplete='off' novalidate>
  <section class='panel edit-sec' id='sec-identidad'><h2>Identidad</h2>
   <div style='display:flex;gap:18px;align-items:center;margin-top:14px;flex-wrap:wrap'><div class='logo-pick' id='logoBox'>{logo}</div>
-   <div><label class='btn sec' for='inLogo' style='margin:0'>🖼️ {'Subir logo' if not a.get('logoUrl') else 'Cambiar logo'}</label><input type='file' id='inLogo' accept='image/*' hidden{'' if almacen.disponible() else ' disabled'}>
+   <div><label class='btn sec' for='inLogo' style='margin:0'>{_ib('camara')}{'Subir logo' if not a.get('logoUrl') else 'Cambiar logo'}</label><input type='file' id='inLogo' accept='image/*' hidden{'' if almacen.disponible() else ' disabled'}>
    <div class='sub' id='logoMsg' style='margin:6px 0 0;font-size:12.5px'>{'Opcional. Se ve en la app, el chat y tu landing.' if almacen.disponible() else 'La subida de imágenes no está disponible en este ambiente; súbelas desde la app.'}</div></div></div>
   <label>Deporte</label>{_chips('deporte', dep_ops, dep)}
   <label for='nombre'>Nombre de la academia</label><input id='nombre' maxlength='80' value='{e(a.get('nombre') or '')}' placeholder='Ej. Academia de Tenis Baseline'>
   <label for='desc'>Descripción <span class='req'>opcional</span></label><textarea id='desc' rows='3' maxlength='600' placeholder='Niveles, horarios, para quién es…'>{e(a.get('descripcion') or '')}</textarea>
  </section>
  <section class='panel edit-sec' id='sec-sede'><h2>Sede y contacto</h2><p class='sub'>Dónde entrenas ahora. Del punto en el mapa salen el país, la moneda y la zona del ranking.</p>
-  <label for='sede'>Club / local donde entrenas{" <span class='req'>🔎 escribe y elige tu club de Google Maps: el pin se pone solo</span>" if config.PLACES_API_KEY else ''}</label><input id='sede' maxlength='80' value='{e(a.get('sedeClub') or '')}' placeholder='Ej. ESMON, Club Lawn Tennis de la Exposición' autocomplete='off'><div id='resSede' class='res-busca' hidden></div>
+  <label for='sede'>Club / local donde entrenas{" <span class='req'>escribe y elige tu club de Google Maps: el pin se pone solo</span>" if config.PLACES_API_KEY else ''}</label><input id='sede' maxlength='80' value='{e(a.get('sedeClub') or '')}' placeholder='Ej. ESMON, Club Lawn Tennis de la Exposición' autocomplete='off'><div id='resSede' class='res-busca' hidden></div>
   <label>Ubicación de la sede</label><div id='mapaSede' class='mapa-sede' style='margin-top:6px'></div>
-  <div class='acciones' style='margin-top:8px'><button type='button' class='btn sec' id='btnUbic'>📍 Usar mi ubicación</button><span class='sub' id='ubicTxt' style='margin:0'>{'Toca el mapa para fijar la sede.' if a.get('lat') is None else f"{float(a['lat']):.5f}, {float(a['lng']):.5f}"}</span></div>
+  <div class='acciones' style='margin-top:8px'><button type='button' class='btn sec' id='btnUbic'>{_ib('cerca')}Usar mi ubicación</button><span class='sub' id='ubicTxt' style='margin:0'>{'Toca el mapa para fijar la sede.' if a.get('lat') is None else f"{float(a['lat']):.5f}, {float(a['lng']):.5f}"}</span></div>
   <label>Zona <span class='req'>para el ranking por ciudad</span></label>
   <div class='row' id='geoRow' style='grid-template-columns:1fr 1fr 1fr'><select id='g1' aria-label='Zona: nivel 1'><option value=''>—</option></select><select id='g2' aria-label='Zona: nivel 2'><option value=''>—</option></select><select id='g3' aria-label='Zona: nivel 3'><option value=''>—</option></select></div>
   <label for='wa'>WhatsApp de contacto</label><div class='inp-moneda' style='max-width:300px'><span id='telPre'>+{catalogos.TEL_PREFIJO.get(iso, '51')}</span><input id='wa' inputmode='tel' maxlength='15' value='{e(a.get('whatsapp') or '')}' placeholder='999 888 777'></div>
  </section>
  <section class='panel edit-sec' id='sec-fotos'><h2>Fotos</h2><p class='sub'>Feed de tu academia dentro de {MARCA} (hasta 8).</p>
   <div class='edit-fotos' id='fotos'>{fotos_html}</div>
-  <div class='acciones' style='margin-top:12px'><label class='btn sec' for='inFotos'>📷 Agregar fotos</label><input type='file' id='inFotos' accept='image/*' multiple hidden{'' if almacen.disponible() else ' disabled'}><span class='sub' id='fotosMsg' style='margin:0'></span></div>
+  <div class='acciones' style='margin-top:12px'><label class='btn sec' for='inFotos'>{_ib('camara')}Agregar fotos</label><input type='file' id='inFotos' accept='image/*' multiple hidden{'' if almacen.disponible() else ' disabled'}><span class='sub' id='fotosMsg' style='margin:0'></span></div>
  </section>
  <section class='panel edit-sec' id='sec-redes'><h2>Redes sociales</h2><p class='sub'>Elige las que usas y pon tu usuario o enlace.</p><div class='servs'>{redes_html}</div></section>
  <section class='panel edit-sec' id='sec-planes'><h2>Programas y tarifario</h2><p class='sub'>Igual que en la app: un <b>programa</b> agrupa a los alumnos de un mismo nivel o etapa (Bola Roja y Naranja, Avanzados…) y dentro va el <b>precio socio por frecuencia</b> (2x, 3x, 4x o 5x por semana). Cada frecuencia con precio es un plan que el alumno elige al matricularse; el invitado se calcula con el recargo de la academia.</p>
@@ -444,12 +461,12 @@ def _editor(ses: dict, a: dict, *, nueva: bool) -> HTMLResponse:
   <label>Descuento por prepago</label>{_chips('descuentoPrepago', catalogos.DESCUENTOS_ACADEMIA, int(float(a.get('descuentoPrepago') or 0)), pct)}
   <label>Desde cuántos meses adelantados aplica</label>{_chips('mesesMinPrepago', catalogos.MESES_MIN_PREPAGO, int(a.get('mesesMinPrepago') or 3), lambda v: f"{v} mes{'es' if v != 1 else ''}")}
   <label for='retri'>Retribución al club / sede <span class='req'>% de lo cobrado · 0 = no aplica</span></label><div class='inp-moneda' style='max-width:160px'><input id='retri' type='number' min='0' max='50' step='1' value='{float(a.get('retribucionClubPct') or 0):.0f}'><span>%</span></div>
-  <p class='sub' style='font-size:12.5px;margin-top:14px'>Sedes adicionales, horarios y precios por sede se editan en «📍 Sedes y horarios» y el ranking interno en «🏆 Ranking» (en la tarjeta de tu academia); se conservan al guardar aquí.</p>
+  <p class='sub' style='font-size:12.5px;margin-top:14px'>Sedes adicionales, horarios y precios por sede se editan en «Sedes y horarios» y el ranking interno en «Ranking» (en la tarjeta de tu academia); se conservan al guardar aquí.</p>
  </section>
 {_seccion_cobro(cd, iso) if _ap.es_suscripcion() else ''}
 </form></div>
 <div class='barra-guardar'><div class='wrap-xl'><span class='sub' id='msgGuardar' style='margin:0'>Los cambios se ven al instante en la app y en tu landing.</span>
-{'' if nueva else "<button type='button' class='btn sec' id='btnEliminar' style='color:var(--rojo);margin-right:8px'>🗑 Eliminar</button>"}<button type='button' class='btn' id='btnGuardar'>{'Crear academia' if nueva else 'Guardar cambios'}</button></div></div>
+{'' if nueva else "<button type='button' class='btn sec' id='btnEliminar' style='color:var(--rojo);margin-right:8px'>" + _ib('basura') + "Eliminar</button>"}<button type='button' class='btn' id='btnGuardar'>{'Crear academia' if nueva else 'Guardar cambios'}</button></div></div>
 <script>var CFG={ui.json_js(cfg, ensure_ascii=False)};</script><script>{JS_PAGAR}</script><script>{_JS_EDITOR}</script>"""
     cuerpo = _va.vista(cuerpo, "vac vac-editor")
     return ui.shell("Academia", cuerpo, sesion=ses, ancho=True, extra_head=_LEAFLET,
@@ -500,7 +517,7 @@ cargarGeo();
 // ── fotos + logo ──
 function comprimir(file,M){return new Promise(function(res,rej){var img=new Image(),url=URL.createObjectURL(file);img.onload=function(){var w=img.width,h=img.height,k=Math.min(1,M/Math.max(w,h));var cv=document.createElement('canvas');cv.width=Math.round(w*k);cv.height=Math.round(h*k);cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);URL.revokeObjectURL(url);cv.toBlob(function(b){b?res(b):rej(new Error('img'))},'image/jpeg',0.85)};img.onerror=function(){URL.revokeObjectURL(url);rej(new Error('img'))};img.src=url})}
 async function subir(file,tipo,M){var blob=await comprimir(file,M);var r=await fetch('/anfitrion/academia/'+encodeURIComponent(CFG.id)+'/foto?tipo='+tipo,{method:'POST',body:blob,headers:{'Content-Type':'image/jpeg'}});return r.json()}
-function pintarFotos(){$('fotos').innerHTML=fotos.map(function(u){return "<div class='foto' data-url='"+esc(u)+"'><img src='"+esc(u)+"' alt=''><div class='acc'><button type='button' class='mini' data-acc='quitar' title='Quitar'>✕</button></div></div>"}).join('')}
+function pintarFotos(){$('fotos').innerHTML=fotos.map(function(u){return "<div class='foto' data-url='"+esc(u)+"'><img src='"+esc(u)+"' alt=''><div class='acc'><button type='button' class='mini' data-acc='quitar' title='Quitar' aria-label='Quitar'>"+CFG.icx+"</button></div></div>"}).join('')}
 document.addEventListener('click',function(ev){var a=ev.target.closest('.foto .mini');if(!a)return;var u=a.closest('.foto').dataset.url,i=fotos.indexOf(u);if(i>=0)fotos.splice(i,1);pintarFotos()});
 $('inLogo').addEventListener('change',async function(){var f=this.files&&this.files[0];this.value='';if(!f)return;subiendo++;$('logoMsg').textContent='Subiendo logo…';try{var j=await subir(f,'logo',600);if(j.ok){logo=j.url;$('logoBox').innerHTML="<img src='"+esc(logo)+"' alt=''>";$('logoMsg').textContent='Listo.'}else $('logoMsg').textContent=j.error||'No se pudo subir.'}catch(e){$('logoMsg').textContent='No se pudo subir el logo.'}subiendo--});
 $('inFotos').addEventListener('change',async function(){var files=Array.prototype.slice.call(this.files||[]);this.value='';var msg=$('fotosMsg');
@@ -533,7 +550,7 @@ function agrupar(pl){var out=[],idx={},sueltos=[];pl.forEach(function(p){var pro
 var agr=agrupar(planes), programas=agr.programas, sueltos=agr.sueltos;
 function pintarProgramas(){
   $('programas').innerHTML=programas.length?programas.map(function(g,i){return "<div class='prog-card' data-i='"+i+"'>"+
-    "<div class='prog-head'><b class='prog-tit'>"+(g.nombre?esc(g.nombre):'Programa '+(i+1))+"</b><button type='button' class='mini' data-quitar-prog='"+i+"' title='Quitar programa'>✕</button></div>"+
+    "<div class='prog-head'><b class='prog-tit'>"+(g.nombre?esc(g.nombre):'Programa '+(i+1))+"</b><button type='button' class='mini' data-quitar-prog='"+i+"' title='Quitar programa' aria-label='Quitar programa'>"+CFG.icx+"</button></div>"+
     "<label>Programa</label><input data-k='nombre' aria-label='Nombre del programa' maxlength='60' value='"+esc(g.nombre)+"' placeholder='Ej. Bola Roja y Naranja'>"+
     "<label>Etapa / edad</label><input data-k='etapaEdad' aria-label='Etapa o edad del programa' maxlength='80' value='"+esc(g.etapaEdad)+"' placeholder='Ej. Iniciación e intermedio · 5 a 10 años'>"+
     "<label>Duración de clase</label>"+chips('prog_dur_'+i,[''].concat(CFG.durs),g.duracionClase||'',function(v){return v||'—'})+
@@ -542,7 +559,7 @@ function pintarProgramas(){
     "<div class='frecs'>"+FRECS.map(function(f){return "<div class='frec'><b>"+f+"x/sem</b><div class='inp-moneda'><span>"+esc(CFG.moneda)+"</span><input data-f='"+f+"' aria-label='Precio socio por mes, "+f+" veces por semana' type='number' min='0' step='1' inputmode='numeric' placeholder='socio / mes' value='"+(g.precios[f]>0?esc(g.precios[f]):'')+"'></div></div>"}).join('')+"</div>"+
     (CFG.recargo>0?"<p class='sub' style='margin:8px 0 0;font-size:12.5px'>El precio de invitado se calcula sumando el recargo de la academia ("+esc(CFG.moneda)+" "+esc(CFG.recargo)+").</p>":"")+"</div>"}).join('')
   :"<div class='anf-vacio'>Aún no agregas programas. Ejemplo: «Bola Roja y Naranja» con precio para 2x y 3x por semana.</div>";
-  var sb=$('sueltos');if(sb){sb.hidden=!sueltos.length;sb.innerHTML=sueltos.length?"<label>Planes sueltos <span class='req'>creados con el editor anterior; vuelve a armarlos como programa y quítalos</span></label>"+sueltos.map(function(p,i){return "<div class='suelto'><span><b>"+esc(p.nombre||'Plan')+"</b> · "+esc(CFG.moneda)+" "+esc(p.precioMes||0)+(p.programa?" · "+esc(p.programa):"")+"</span><button type='button' class='mini' data-quitar-suelto='"+i+"' title='Quitar'>✕</button></div>"}).join(''):''}}
+  var sb=$('sueltos');if(sb){sb.hidden=!sueltos.length;sb.innerHTML=sueltos.length?"<label>Planes sueltos <span class='req'>creados con el editor anterior; vuelve a armarlos como programa y quítalos</span></label>"+sueltos.map(function(p,i){return "<div class='suelto'><span><b>"+esc(p.nombre||'Plan')+"</b> · "+esc(CFG.moneda)+" "+esc(p.precioMes||0)+(p.programa?" · "+esc(p.programa):"")+"</span><button type='button' class='mini' data-quitar-suelto='"+i+"' title='Quitar' aria-label='Quitar'>"+CFG.icx+"</button></div>"}).join(''):''}}
 function leerProgramas(){document.querySelectorAll('.prog-card').forEach(function(c){var i=+c.dataset.i,g=programas[i];
   c.querySelectorAll('input[data-k]').forEach(function(inp){g[inp.dataset.k]=inp.value.trim()});
   var d=c.querySelector(".chip.sel[data-g='prog_dur_"+i+"']");g.duracionClase=d?d.dataset.v:'';

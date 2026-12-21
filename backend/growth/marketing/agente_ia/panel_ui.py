@@ -11,9 +11,9 @@ BLOQUE = (r"""
   #page-marketing .mk-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 14px}
   #page-marketing .mk-pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:5px 11px;font-size:12px;
     font-weight:700;border:1px solid var(--border);background:#fff;color:var(--muted)}
-  #page-marketing .mk-pill.ok{background:#E7F8EE;border-color:#BBE8CF;color:#1F8F4E}
-  #page-marketing .mk-pill.no{background:#FDECEE;border-color:#F3C9CE;color:#9A1722}
-  #page-marketing .mk-pill.warn{background:#FFF6DA;border-color:#F2DF9B;color:#8A6D00}
+  #page-marketing .mk-pill.ok{background:#EAF7EF;border-color:#EAF7EF;color:#16804A}
+  #page-marketing .mk-pill.no{background:#FEF0ED;border-color:rgba(193,53,21,.3);color:#C13515}
+  #page-marketing .mk-pill.warn{background:#FFF4E5;border-color:#9A4F08;color:#9A4F08}
   #page-marketing .mk-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 16px}
   #page-marketing .mk-tab{border:1px solid var(--border);background:#fff;border-radius:999px;padding:7px 14px;font:inherit;
     font-weight:700;font-size:13px;cursor:pointer;color:var(--text)}
@@ -21,17 +21,17 @@ BLOQUE = (r"""
   #page-marketing .mk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:14px}
   #page-marketing .mk-card{background:#fff;border:1px solid var(--border);border-radius:16px;padding:14px;display:flex;
     flex-direction:column;gap:8px;min-width:0}
-  #page-marketing .mk-img{width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:12px;background:#eef3f0}
+  #page-marketing .mk-img{width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:12px;background:#F6F8FC}
   #page-marketing .mk-meta{display:flex;flex-wrap:wrap;gap:5px}
-  #page-marketing .mk-tag{font-size:11px;font-weight:700;border-radius:8px;padding:3px 8px;background:#eef3f0;color:var(--green-deep)}
+  #page-marketing .mk-tag{font-size:11px;font-weight:700;border-radius:8px;padding:3px 8px;background:#F6F8FC;color:var(--green-deep)}
   #page-marketing .st{font-size:11px;font-weight:800;border-radius:999px;padding:3px 9px}
-  #page-marketing .st-PENDING_APPROVAL{background:#FBEAD2;color:#9A5B12}
-  #page-marketing .st-APPROVED,#page-marketing .st-PUBLISHING{background:#DDEBFF;color:#1E4FA3}
-  #page-marketing .st-PUBLISHED{background:#D7F5E3;color:#1F8F4E}
-  #page-marketing .st-REJECTED,#page-marketing .st-FAILED{background:#FAD7DB;color:#9A1722}
-  #page-marketing .st-CANCELLED,#page-marketing .st-DRAFT{background:#eee;color:#666}
-  #page-marketing .mk-why{font-size:12.5px;color:var(--muted);background:#f7faf9;border-radius:10px;padding:8px 10px}
-  #page-marketing .mk-err{font-size:12.5px;color:#9A1722;background:#FDECEE;border-radius:10px;padding:8px 10px}
+  #page-marketing .st-PENDING_APPROVAL{background:#FFF4E5;color:#9A4F08}
+  #page-marketing .st-APPROVED,#page-marketing .st-PUBLISHING{background:#E3E8FF;color:#2442C4}
+  #page-marketing .st-PUBLISHED{background:#EAF7EF;color:#16804A}
+  #page-marketing .st-REJECTED,#page-marketing .st-FAILED{background:#FEF0ED;color:#C13515}
+  #page-marketing .st-CANCELLED,#page-marketing .st-DRAFT{background:#E5E9F5;color:#5A6278}
+  #page-marketing .mk-why{font-size:12.5px;color:var(--muted);background:#F6F8FC;border-radius:10px;padding:8px 10px}
+  #page-marketing .mk-err{font-size:12.5px;color:#C13515;background:#FEF0ED;border-radius:10px;padding:8px 10px}
   #page-marketing textarea,#page-marketing input,#page-marketing select{width:100%;font:inherit;font-size:13px;border:1px solid var(--border);
     border-radius:10px;padding:8px 10px;background:#fff;color:var(--text)}
   #page-marketing textarea{min-height:130px;resize:vertical}
@@ -39,18 +39,18 @@ BLOQUE = (r"""
   #page-marketing .mk-acts button{flex:1 1 auto;border-radius:12px;padding:8px 10px;font:inherit;font-weight:800;font-size:12.5px;
     cursor:pointer;border:1px solid var(--border);background:#fff;color:var(--bosque)}
   #page-marketing .mk-acts button.pri{background:var(--verde);border-color:var(--verde);color:#fff}
-  #page-marketing .mk-acts button.dan{color:var(--rojo);border-color:#F3C9CE}
+  #page-marketing .mk-acts button.dan{color:var(--rojo);border-color:rgba(193,53,21,.3)}
   #page-marketing .mk-cal{display:grid;grid-template-columns:repeat(7,minmax(120px,1fr));gap:8px;overflow-x:auto}
   #page-marketing .mk-dia{background:#fff;border:1px solid var(--border);border-radius:12px;padding:8px;min-height:140px}
   #page-marketing .mk-dia h4{margin:0 0 6px;font-size:12px;color:var(--muted);text-transform:capitalize}
-  #page-marketing .mk-ev{font-size:12px;border-radius:8px;padding:6px;margin-bottom:6px;cursor:pointer;background:#f4f7f6}
+  #page-marketing .mk-ev{font-size:12px;border-radius:8px;padding:6px;margin-bottom:6px;cursor:pointer;background:#F6F8FC}
   #page-marketing .mk-kv{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px}
-  #page-marketing .mk-kv div{background:#f7faf9;border-radius:10px;padding:6px 8px;font-size:11.5px;color:var(--muted)}
+  #page-marketing .mk-kv div{background:#F6F8FC;border-radius:10px;padding:6px 8px;font-size:11.5px;color:var(--muted)}
   #page-marketing .mk-kv b{display:block;font-size:15px;color:var(--text)}
   #page-marketing .mk-form{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
   #page-marketing .mk-form label{font-size:12px;font-weight:700;color:var(--muted);display:flex;flex-direction:column;gap:4px}
   #page-marketing details summary{cursor:pointer;font-size:12px;color:var(--muted)}
-  #page-marketing pre{white-space:pre-wrap;font-size:11.5px;background:#f7faf9;border-radius:10px;padding:8px;margin:6px 0 0;max-height:220px;overflow:auto}
+  #page-marketing pre{white-space:pre-wrap;font-size:11.5px;background:#F6F8FC;border-radius:10px;padding:8px;margin:6px 0 0;max-height:220px;overflow:auto}
   #page-marketing table{width:100%;border-collapse:collapse;font-size:12.5px}
   #page-marketing td,#page-marketing th{border-bottom:1px solid var(--border);padding:6px;text-align:left;vertical-align:top}
   #page-marketing{min-width:0;max-width:100%}
@@ -64,28 +64,28 @@ BLOQUE = (r"""
 const MK = {tab:'bandeja', resumen:null, piezas:[], semana:0};
 const MK_ESTADO = {DRAFT:'Borrador', PENDING_APPROVAL:'Por aprobar', APPROVED:'Aprobada', PUBLISHED:'Publicada',
   REJECTED:'Rechazada', FAILED:'Falló', CANCELLED:'Cancelada', PUBLISHING:'Publicando…'};
-const MK_ORIGEN = {foto_real:'📷 Foto real', foto_dueno:'🏟️ Foto del dueño', diseno:'🎨 Diseño de marca', ia_conceptual:'✨ IA conceptual', ia_ambientada:'✨ Foto del local ambientada con IA', video_ia:'🎬 Video IA del local'};
+const MK_ORIGEN = {foto_real:'⟦i:camara⟧ Foto real', foto_dueno:'⟦i:cancha⟧ Foto del dueño', diseno:'⟦i:imagen⟧ Diseño de marca', ia_conceptual:'⟦i:destello⟧ IA conceptual', ia_ambientada:'⟦i:destello⟧ Foto del local ambientada con IA', video_ia:'⟦i:video⟧ Video IA del local'};
 const MK_AVISO_IA = '✨ Contenido creado con IA a partir de fotos reales del local.';
 function mkVideo(p){
   const v = ((p.oportunidad||{}).media||{}).video_ia; if(!v) return '';
   if(v.estado==='generando' && v.proveedor==='escenas'){
     const es = v.escenas||[], n = es.filter(e=>e.estado==='listo').length, esp = es.some(e=>e.estado==='esperando');
-    return `<div class="row">🎬 Veo 3 está grabando 3 escenas (presentador IA, acción y tu local): ${n} de ${es.length} listas${esp?' · Veo saturado, reintentando':''}. Tarda unos minutos; se podrá aprobar cuando termine.</div>`
-      + (v.linea ? `<div class="row">🎙️ Dirá: “${esc(v.linea)}”</div>` : '');
+    return `<div class="row">⟦i:video⟧ Veo 3 está grabando 3 escenas (presentador IA, acción y tu local): ${n} de ${es.length} listas${esp?' · Veo saturado, reintentando':''}. Tarda unos minutos; se podrá aprobar cuando termine.</div>`
+      + (v.linea ? `<div class="row">⟦i:megafono⟧ Dirá: “${esc(v.linea)}”</div>` : '');
   }
   if(v.estado==='generando') return v.proveedor==='veo'
     ? (v.veo_intentos && !v.operacion
-        ? `<div class="row">🎬 Veo de Google está saturado; reintento ${v.veo_intentos} de 4 en unos minutos (si no responde, se arma en casa).</div>`
-        : `<div class="row">🎬 Veo de Google está generando el video del local… suele tardar de 1 a 6 minutos; se podrá aprobar cuando termine.</div>`)
-    : `<div class="row">🎬 Armando el video (fotos con movimiento y música)… tarda alrededor de un minuto; se podrá aprobar cuando termine.</div>`;
+        ? `<div class="row">⟦i:video⟧ Veo de Google está saturado; reintento ${v.veo_intentos} de 4 en unos minutos (si no responde, se arma en casa).</div>`
+        : `<div class="row">⟦i:video⟧ Veo de Google está generando el video del local… suele tardar de 1 a 6 minutos; se podrá aprobar cuando termine.</div>`)
+    : `<div class="row">⟦i:video⟧ Armando el video (fotos con movimiento y música)… tarda alrededor de un minuto; se podrá aprobar cuando termine.</div>`;
   if(v.estado==='listo'){
-    const mus = v.musica==='drive' ? `🎵 ${esc(v.musica_nombre||'Mi música')}` : '🎵 Música original';
-    const tipo = v.proveedor==='escenas' ? `✨ Video IA por escenas (${(v.escenas_hechas||[]).join(' + ')}) · Veo de Google`
-      : v.proveedor==='veo' ? '✨ Video generado por Veo de Google' : '🎞️ Video armado con las fotos (no generado por IA)';
-    const aviso = v.nota_veo ? `<div class="row">⚠ Veo no pudo generarlo (${esc(v.nota_veo)}); se armó en casa con las fotos.</div>` : '';
+    const mus = v.musica==='drive' ? `⟦i:musica⟧ ${esc(v.musica_nombre||'Mi música')}` : '⟦i:musica⟧ Música original';
+    const tipo = v.proveedor==='escenas' ? `⟦i:destello⟧ Video IA por escenas (${(v.escenas_hechas||[]).join(' + ')}) · Veo de Google`
+      : v.proveedor==='veo' ? '⟦i:destello⟧ Video generado por Veo de Google' : '⟦i:video⟧ Video armado con las fotos (no generado por IA)';
+    const aviso = v.nota_veo ? `<div class="row">⟦i:alerta⟧ Veo no pudo generarlo (${esc(v.nota_veo)}); se armó en casa con las fotos.</div>` : '';
     return aviso+`<div class="row">${tipo} · ${mus}</div>`+mkVideoTag(v);
   }
-  if(v.estado==='fallo') return `<div class="row">🎬 No se pudo generar el video (${esc(v.motivo||'')}); se publicará con la foto.</div>`;
+  if(v.estado==='fallo') return `<div class="row">⟦i:video⟧ No se pudo generar el video (${esc(v.motivo||'')}); se publicará con la foto.</div>`;
   return '';
 }
 function mkVideoTag(v){
@@ -116,15 +116,15 @@ function mkBar(){
   return `<div class="mk-bar">
     ${pill(c.activo, c.activo?'● Agente activo':'○ Agente apagado')}
     ${pill(c.modo==='aprobar', c.modo==='aprobar'?'Modo: aprobación humana':'Modo: automático validado', true)}
-    ${c.pausa?pill(false,'⏸ Publicación en pausa'):''}
+    ${c.pausa?pill(false,'⟦i:pausa⟧ Publicación en pausa'):''}
     ${pill(R.facebook_listo, R.facebook_listo?'Facebook conectado':'Facebook sin token')}
     ${pill(R.instagram_listo, R.instagram_listo?'Instagram conectado':'Instagram apagado', true)}
     ${pill(R.ia, R.ia?'IA disponible':'Sin IA: reglas + plantillas', true)}
     ${pill(R.atribucion.length===3, R.atribucion.length===3?'Atribución de reservas lista':'Falta SQL de atribución', true)}
-    ${R.agente_viejo_activo?pill(false,'⚠ El agente de calendario fijo sigue activo'):''}
+    ${R.agente_viejo_activo?pill(false,'⟦i:alerta⟧ El agente de calendario fijo sigue activo'):''}
     <span style="flex:1"></span>
     <select id="mkPais" style="width:auto">${['PE','BO','EC'].map(p=>`<option ${c.paises.includes(p)?'':'disabled'}>${p}</option>`).join('')}</select>
-    <button class="mk-tab" onclick="mkCorrer()">▶ Correr ahora</button>
+    <button class="mk-tab" onclick="mkCorrer()">⟦i:play⟧ Correr ahora</button>
   </div>`;
 }
 function mkRender(){
@@ -168,25 +168,25 @@ function mkCard(p){
   const acts = [];
   const generando = (((p.oportunidad||{}).media||{}).video_ia||{}).estado==='generando';
   if(p.status==='PENDING_APPROVAL' && !generando) acts.push(`<button class="pri" onclick="mkAccion('${p.id}','aprobar')">✓ Aprobar</button>`);
-  if(['PENDING_APPROVAL','APPROVED'].includes(p.status)) acts.push(`<button onclick="mkAccion('${p.id}','publicar')">🚀 Publicar ya</button>`);
+  if(['PENDING_APPROVAL','APPROVED'].includes(p.status)) acts.push(`<button onclick="mkAccion('${p.id}','publicar')">⟦i:enviar⟧ Publicar ya</button>`);
   const vid = (((p.oportunidad||{}).media||{}).video_ia||{}).estado;
   const vidIa = (((p.oportunidad||{}).media||{}).video_ia||{}), mi = (MK.resumen||{}).media_ia||{};
   const rehacerVeo = vid==='listo' && ['veo','escenas'].includes(mi.motor_efectivo) && vidIa.proveedor!==mi.motor_efectivo;
   if(['ia_ambientada','video_ia'].includes(p.media_origen) && (!['generando','listo'].includes(vid) || rehacerVeo) && ['PENDING_APPROVAL','APPROVED','FAILED','REJECTED'].includes(p.status))
-    acts.push(`<button onclick="mkAccion('${p.id}','video')">${rehacerVeo?(mi.motor_efectivo==='escenas'?'🎬 Rehacer con presentador IA':'🎬 Rehacer con Veo'):'🎬 Hacer video'}</button>`);
-  if(['PENDING_APPROVAL','APPROVED','FAILED'].includes(p.status)) acts.push(`<button onclick="mkReprogramar('${p.id}')">🗓 Reprogramar</button>`);
-  if(editable) acts.push(`<button onclick="mkGuardar('${p.id}')">💾 Guardar edición</button>`);
-  if(p.status!=='PUBLISHED') acts.push(`<button onclick="mkAccion('${p.id}','regenerar')">↻ Otra versión</button>`);
+    acts.push(`<button onclick="mkAccion('${p.id}','video')">${rehacerVeo?(mi.motor_efectivo==='escenas'?'⟦i:video⟧ Rehacer con presentador IA':'⟦i:video⟧ Rehacer con Veo'):'⟦i:video⟧ Hacer video'}</button>`);
+  if(['PENDING_APPROVAL','APPROVED','FAILED'].includes(p.status)) acts.push(`<button onclick="mkReprogramar('${p.id}')">⟦i:calendario⟧ Reprogramar</button>`);
+  if(editable) acts.push(`<button onclick="mkGuardar('${p.id}')">⟦i:guardar⟧ Guardar edición</button>`);
+  if(p.status!=='PUBLISHED') acts.push(`<button onclick="mkAccion('${p.id}','regenerar')">⟦i:refrescar⟧ Otra versión</button>`);
   if(['PENDING_APPROVAL','APPROVED','FAILED'].includes(p.status)) acts.push(`<button class="dan" onclick="mkRechazar('${p.id}')">✕ Rechazar</button>`);
   if(['PENDING_APPROVAL','APPROVED','FAILED','REJECTED'].includes(p.status)) acts.push(`<button class="dan" onclick="mkAccion('${p.id}','cancelar')">Cancelar</button>`);
   const f = (id,val,tope)=>`<input id="mk_${id}_${p.id}" value="${esc(val||'').replace(/"/g,'&quot;')}" maxlength="${tope}" ${editable?'':'disabled'}>`;
   return `<div class="mk-card">
     <div class="mk-meta"><span class="st st-${p.status}">${MK_ESTADO[p.status]||p.status}</span>
       <span class="mk-tag">${p.platform}</span><span class="mk-tag">${p.audiencia==='duenos'?'Dueños':'Jugadores'}</span>
-      <span class="mk-tag">🎯 ${esc(p.objetivo)} · KPI ${esc(p.kpi)}</span>${p.zona?`<span class="mk-tag">📍 ${esc(p.zona)}</span>`:''}
-      <span class="mk-tag">${MK_ORIGEN[p.media_origen]||''}</span><span class="mk-tag">${{ia:'✍️ Copy IA', banco:'✍️ Plantilla'}[(p.fuente||'').split('+')[0]]||esc(p.fuente)}${(p.fuente||'').includes('editado')?' · editado':''}</span></div>
+      <span class="mk-tag">⟦i:etiqueta⟧ ${esc(p.objetivo)} · KPI ${esc(p.kpi)}</span>${p.zona?`<span class="mk-tag">⟦i:pin⟧ ${esc(p.zona)}</span>`:''}
+      <span class="mk-tag">${MK_ORIGEN[p.media_origen]||''}</span><span class="mk-tag">${{ia:'⟦i:lapiz⟧ Copy IA', banco:'⟦i:lapiz⟧ Plantilla'}[(p.fuente||'').split('+')[0]]||esc(p.fuente)}${(p.fuente||'').includes('editado')?' · editado':''}</span></div>
     <img class="mk-img" data-mk="${p.id}" alt="">${mkVideo(p)}
-    <div class="row">🕒 ${p.status==='PUBLISHED'?'Publicada '+mkFecha(p.published_at):'Programada '+mkFecha(p.scheduled_at)}
+    <div class="row">⟦i:reloj⟧ ${p.status==='PUBLISHED'?'Publicada '+mkFecha(p.published_at):'Programada '+mkFecha(p.scheduled_at)}
       ${/^https:\/\/[^"'<>\s]+$/.test(p.permalink||'')?` · <a href="${p.permalink}" target="_blank" rel="noopener">ver post</a>`:''}</div>
     <div class="mk-why"><b>¿Por qué?</b> ${esc(op.por_que||op.razon||'')}</div>
     ${(v.errores||[]).length?`<div class="mk-err"><b>No pasa la validación:</b><br>${v.errores.map(esc).join('<br>')}</div>`:''}
@@ -195,10 +195,10 @@ function mkCard(p){
     ${f('title',p.title,36)}${f('subtitle',p.subtitle,80)}${f('etiqueta',p.etiqueta,14)}
     <textarea id="mk_texto_${p.id}" ${editable?'':'disabled'}>${esc(texto)}</textarea>
     ${f('call_to_action',p.call_to_action,90)}
-    <div class="row">🔗 ${esc(p.link_url||'')} · ${(p.hashtags||[]).map(esc).join(' ')}</div>
+    <div class="row">⟦i:enlace⟧ ${esc(p.link_url||'')} · ${(p.hashtags||[]).map(esc).join(' ')}</div>
     ${mkMetricas(p.metricas)}
     <details><summary>Datos reales que respaldan la pieza</summary><pre>${esc(JSON.stringify(p.hechos,null,2))}</pre>
-      ${(p.targets||[]).length?`<div class="row">Canchas asociadas: ${p.targets.map(t=>esc(t.cancha_id)+(t.rol==='destacada'?' ★':'')).join(', ')}</div>`:''}</details>
+      ${(p.targets||[]).length?`<div class="row">Canchas asociadas: ${p.targets.map(t=>esc(t.cancha_id)+(t.rol==='destacada'?' ⟦i:estrella⟧':'')).join(', ')}</div>`:''}</details>
     <div class="mk-acts">${acts.join('')}</div>
   </div>`;
 }
@@ -258,7 +258,7 @@ function mkConfig(){
     ${chk('activo','Agente activo (reemplaza al calendario fijo)')}
     <label>Modo<select id="mkc_modo"><option value="aprobar" ${c.modo==='aprobar'?'selected':''}>Aprobación humana</option>
       <option value="auto_validado" ${c.modo==='auto_validado'?'selected':''}>Automático validado (fase 6)</option></select></label>
-    ${chk('pausa','⏸ Pausar toda publicación (freno de emergencia)')}
+    ${chk('pausa','⟦i:pausa⟧ Pausar toda publicación (freno de emergencia)')}
     <label>Hora de planificación (hora local)<input id="mkc_hora_plan" value="${c.hora_plan}"></label>
     <label>Países (coma)<input id="mkc_paises" value="${c.paises.join(',')}"></label>
     <label>Redes (coma)<input id="mkc_plataformas" value="${c.plataformas.join(',')}"></label>
@@ -290,13 +290,13 @@ function mkConfig(){
   </div>
   <p class="row">Gastado este mes: <b>$ ${(MK.resumen.media_ia||{}).usd||0}</b> de $ ${(MK.resumen.media_ia||{}).tope_usd||0}
     · ${(MK.resumen.media_ia||{}).imagenes||0} imágenes · ${(MK.resumen.media_ia||{}).videos||0} videos
-    ${(MK.resumen.media_ia||{}).disponible?'':' · ⚠ falta OPENAI_API_KEY en este ambiente'}.
+    ${(MK.resumen.media_ia||{}).disponible?'':' · ⟦i:alerta⟧ falta OPENAI_API_KEY en este ambiente'}.
     El costo por imagen es estimado: confírmalo con el precio vigente de OpenAI.
     Video: “En casa” lo arma el servidor con las fotos (gratis; la duración aplica a este motor). “Veo de Google” anima la foto ambientada
     (clip de 8 s, modelo <code>${esc(mi.veo_modelo||'')}</code>) y le pone logo, intro, cierre y música; “Veo 3 por escenas” hace 3 tomas
     con sonido —un presentador ficticio que habla como vocero de la marca y solo dice el título y subtítulo ya validados, gente jugando y tu local real— con subtítulos (el texto avisa que el presentador es IA); se cobra por segundo
     (confirma el precio vigente en Google AI Studio). Si Veo falla, no alcanza el tope o tarda más de 20 min, el video se arma en casa.
-    ${['veo','escenas'].includes(c.video_motor) && mi.motor_efectivo==='movimiento' ? '<br>⚠ Elegiste Veo pero falta GEMINI_API_KEY en este ambiente: se usa “En casa”.' : ''}</p><div class="mk-acts" style="margin-top:14px"><button class="pri" onclick="mkGuardarConfig()">Guardar configuración</button></div></div>`;
+    ${['veo','escenas'].includes(c.video_motor) && mi.motor_efectivo==='movimiento' ? '<br>⟦i:alerta⟧ Elegiste Veo pero falta GEMINI_API_KEY en este ambiente: se usa “En casa”.' : ''}</p><div class="mk-acts" style="margin-top:14px"><button class="pri" onclick="mkGuardarConfig()">Guardar configuración</button></div></div>`;
 }
 function mkEnlazarVideo(){
   const v = document.getElementById('mkc_video_ia'), a = document.getElementById('mkc_ia_ambientar');
@@ -326,7 +326,7 @@ async function mkLogs(){
   const box = document.getElementById('mkLogs'); if(!box) return;
   try{ const j = await mkApi('/logs');
     box.innerHTML = `<table><tr><th>Cuándo</th><th>Agente</th><th>Acción</th><th>Detalle</th></tr>${j.logs.map(l=>`<tr><td>${mkFecha(l.created_at)}</td><td>${esc(l.agente)}</td>
-      <td>${l.nivel!=='info'?'⚠ ':''}${esc(l.accion)}</td><td><small>${esc(JSON.stringify(l.detalle)).slice(0,300)}</small></td></tr>`).join('')}</table>`;
+      <td>${l.nivel!=='info'?'⟦i:alerta⟧ ':''}${esc(l.accion)}</td><td><small>${esc(JSON.stringify(l.detalle)).slice(0,300)}</small></td></tr>`).join('')}</table>`;
   }catch(e){}
 }
 </script>
@@ -344,7 +344,7 @@ SECCION = f"""    <section id="page-marketing" class="page" style="display:none"
     </section>
 """
 
-BOTON = """      <button class="topnav-tab" data-sec="marketing" onclick="mostrarSeccion('marketing')" title="Marketing IA"><span class="ico">📣</span> <span class="tx">Marketing IA</span></button>
+BOTON = """      <button class="topnav-tab" data-sec="marketing" onclick="mostrarSeccion('marketing')" title="Marketing IA"><span class="ico">⟦i:megafono⟧</span> <span class="tx">Marketing IA</span></button>
 """
 
 

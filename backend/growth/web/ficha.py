@@ -133,7 +133,7 @@ _JS_RESERVA = (r"""
   }
   function pintarFidelidad(){
     var box = $('fidBox'); if(!box || !C.fidelidad) return;
-    var f = C.fidelidad, h = '<b>🎁 Tarjeta de fidelidad de ' + esc((fid && fid.local) || f.local || '') + '</b>';
+    var f = C.fidelidad, h = '<b>' + pcgIcono("regalo") + ' Tarjeta de fidelidad de ' + esc((fid && fid.local) || f.local || '') + '</b>';
     if(!fid){ h += '<div class="sub" style="margin:2px 0 0">Cada ' + f.meta + ' reservas pagadas, ' + esc(f.nombrePremio) + '. Inicia sesión para ver tu progreso.</div>'; box.innerHTML = h; return; }
     var sellos = ''; for(var i = 0; i < fid.meta; i++) sellos += '<span class="sello' + (i < fid.conteo ? ' on' : '') + '">' + (i < fid.conteo ? '✓' : '') + '</span>';
     h += '<div class="sellos">' + sellos + '</div>';
@@ -177,7 +177,7 @@ _JS_RESERVA = (r"""
     var n = Object.keys(sel).length, h = '';
     if(ben && ben.activo && ben.bono && ben.bono.horas > 0){
       var hb = ben.bono.horas, hTxt = hb + (hb === 1 ? ' hora' : ' horas');
-      h += '<div class="ben-it"><b>🎟️ Tienes ' + hTxt + ' de bono en ' + esc(ben.local || 'este local') + '</b>';
+      h += '<div class="ben-it"><b>' + pcgIcono("bono") + ' Tienes ' + hTxt + ' de bono en ' + esc(ben.local || 'este local') + '</b>';
       if(!n) h += '<div class="sub">Elige tus turnos y úsalo aquí: cada turno descuenta 1 hora, sin volver a pagar.</div>';
       else if(bolSel) h += '<div class="sub">Para usar tu bono quita el ' + esc(C.nombreBoleador.toLowerCase()) + ': se paga en línea.</div>';
       else if(hb < n) h += '<div class="sub">Tu bono cubre hasta ' + hTxt + ': elige ' + hb + (hb === 1 ? ' turno' : ' turnos') + ' o menos para usarlo.</div>';
@@ -186,7 +186,7 @@ _JS_RESERVA = (r"""
     }
     var pm = puntosMotivo();
     if(pm !== 'no'){
-      h += '<div class="ben-it"><b>⭐ Tienes ' + ben.puntos.disponibles + ' puntos ⟦MARCA⟧</b>';
+      h += '<div class="ben-it"><b>' + pcgIcono("estrella") + ' Tienes ' + ben.puntos.disponibles + ' puntos ⟦MARCA⟧</b>';
       if(pm) h += '<div class="sub">Canjea ' + ben.puntos.canje + ' puntos por ' + fmt(ben.puntos.descuento) + ' de descuento pagando todo en línea (no aplica ' + esc(pm) + ').</div>';
       else h += '<label class="fid-usar"><input type="checkbox" id="benPts"' + (usarPts ? ' checked' : '') + '> Usar ' + ben.puntos.canje + ' puntos: −' + fmt(ben.puntos.descuento) + ' en esta reserva</label>';
       h += '</div>';
@@ -253,10 +253,10 @@ _JS_RESERVA = (r"""
       ks.forEach(function(k){ var s = sel[k];
         h += '<div class="linea"><span>' + esc(C.etiquetas[s.fecha] || s.fecha) + ' · ' + s.hora + '–' + s.fin + '</span><b>' + fmt(s.precio) + '</b></div>'; });
       extrasSel().forEach(function(x){ h += '<div class="linea"><span>' + esc(x.nombre) + (x.cantidad > 1 ? ' × ' + x.cantidad : '') + '</span><b>' + fmt(x.precio) + '</b></div>'; });
-      var bl = bolLinea(); if(bl) h += '<div class="linea"><span>🎾 ' + esc(bl.nombre) + (bl.cantidad > 1 ? ' × ' + bl.cantidad : '') + '</span><b>' + fmt(bl.precio) + '</b></div>';
-      var fd = fidDescuento(); if(fd > 0) h += '<div class="linea" style="color:var(--verde)"><span>🎁 ' + esc(fid.premioCorto) + ' · fidelidad</span><b>−' + fmt(fd) + '</b></div>';
-      if(bonoActivo()) h += '<div class="linea" style="color:var(--verde)"><span>🎟️ Pagado con tu bono · ' + n + (n === 1 ? ' hora' : ' horas') + '</span><b>−' + fmt(turnosSel()) + '</b></div>';
-      if(pd > 0) h += '<div class="linea" style="color:var(--verde)"><span>⭐ Canje de ' + ben.puntos.canje + ' puntos</span><b>−' + fmt(pd) + '</b></div>';
+      var bl = bolLinea(); if(bl) h += '<div class="linea"><span>' + pcgIcono("tenis") + ' ' + esc(bl.nombre) + (bl.cantidad > 1 ? ' × ' + bl.cantidad : '') + '</span><b>' + fmt(bl.precio) + '</b></div>';
+      var fd = fidDescuento(); if(fd > 0) h += '<div class="linea" style="color:var(--verde)"><span>' + pcgIcono("regalo") + ' ' + esc(fid.premioCorto) + ' · fidelidad</span><b>−' + fmt(fd) + '</b></div>';
+      if(bonoActivo()) h += '<div class="linea" style="color:var(--verde)"><span>' + pcgIcono("bono") + ' Pagado con tu bono · ' + n + (n === 1 ? ' hora' : ' horas') + '</span><b>−' + fmt(turnosSel()) + '</b></div>';
+      if(pd > 0) h += '<div class="linea" style="color:var(--verde)"><span>' + pcgIcono("estrella") + ' Canje de ' + ben.puntos.canje + ' puntos</span><b>−' + fmt(pd) + '</b></div>';
       if(C.senaPct > 0 && !bonoActivo()){
         if(bl) h += '<div class="linea" style="color:var(--tenue);font-size:13px"><span>Con ' + esc(C.nombreBoleador.toLowerCase()) + ' la reserva se paga completa en línea (quítalo si prefieres solo la seña).</span></div>';
         else {
@@ -275,8 +275,8 @@ _JS_RESERVA = (r"""
     var tt = base + (base > 0 ? cargo : 0);
     $('tot').textContent = fmt(tt); $('totBarra').textContent = fmt(tt);
     $('totLbl').textContent = sn > 0 ? 'A pagar hoy' : 'Total'; if($('totBarraLbl')) $('totBarraLbl').textContent = sn > 0 ? 'Seña hoy' : 'Total';
-    var txt = n ? (sn > 0 ? ('Pagar seña ' + fmt(tt) + ' y reservar') : tt > 0 ? ('Reservar y pagar ' + fmt(tt)) : (bonoActivo() ? 'Reservar con mi bono 🎟️' : 'Reservar gratis 🎁')) : 'Elige un horario';
-    var corto = n ? (sn > 0 ? 'Pagar seña' : tt > 0 ? 'Reservar' : (bonoActivo() ? 'Usar mi bono 🎟️' : 'Reservar gratis 🎁')) : 'Elige un horario';
+    var txt = n ? (sn > 0 ? ('Pagar seña ' + fmt(tt) + ' y reservar') : tt > 0 ? ('Reservar y pagar ' + fmt(tt)) : (bonoActivo() ? 'Reservar con mi bono' : 'Reservar gratis')) : 'Elige un horario';
+    var corto = n ? (sn > 0 ? 'Pagar seña' : tt > 0 ? 'Reservar' : (bonoActivo() ? 'Usar mi bono' : 'Reservar gratis')) : 'Elige un horario';
     // PAGO DIVIDIDO (bloque de `web/dividir_pago.py`): cuánto paga cada uno y el texto del botón.
     if(window.pcgDividirPinta && pcgDividirPinta(tt, n, {sena: sn > 0, bono: bonoActivo(), puntos: pd > 0, fid: fidDescuento() > 0, bol: !!bl})){ txt = 'Apartar y dividir el pago'; corto = 'Dividir'; }
     $('btnPagar').disabled = !n; $('btnPagar').textContent = txt;
@@ -306,6 +306,8 @@ _JS_RESERVA = (r"""
             cargar();
           }); });
   }
+  var bSig = $('btnSiguiente');
+  if(bSig) bSig.addEventListener('click', function(){ C._auto = true; liberar(); fechaSel = C.hoy; pintarDias(); cargar(); });
   function cargar(){
     sel = {}; pintarResumen();
     $('slots').innerHTML = '<span class="skel"></span><span class="skel"></span><span class="skel"></span><span class="skel"></span>';
@@ -316,14 +318,17 @@ _JS_RESERVA = (r"""
         slots = j.slots;
         var enEspera = {}, propia = {}; (j.espera || []).forEach(function(h){ enEspera[h] = 1; }); (j.propias || []).forEach(function(h){ propia[h] = 1; });
         var libres = slots.filter(function(s){ return !s.ocupado; }).length;
+        // Atajo "Siguiente turno libre": si hoy no queda nada (o está cerrado), prueba mañana una vez.
+        var libresAuto = slots.filter(function(s){ return !s.ocupado && s.fecha === fechaSel; }).length || libres;
+        if(C._auto && !libresAuto && fechaSel === C.hoy && C.dias[1]){ C._auto = 'manana'; fechaSel = C.dias[1].iso; pintarDias(); cargar(); return; }
         if(j.cerrado){
-          $('slots').innerHTML = '<div class="cl-aviso warn" role="status"><b>🚫 El club está cerrado este día</b><span>' + esc(j.cerrado === 'cerrado' ? 'No atiende este día.' : j.cerrado) + ' Prueba otra fecha.</span></div>'; return; }
+          $('slots').innerHTML = '<div class="cl-aviso warn" role="status"><b>' + pcgIcono("alerta") + ' El club está cerrado este día</b><span>' + esc(j.cerrado === 'cerrado' ? 'No atiende este día.' : j.cerrado) + ' Prueba otra fecha.</span></div>'; return; }
         if(!slots.length){
           if(fechaSel === C.hoy && !C.fecha && !C._salto && C.dias[1]){ C._salto = true; fechaSel = C.dias[1].iso; pintarDias(); cargar(); return; }
           $('slots').innerHTML = '<span class="sub">No quedan turnos para este día. Prueba otra fecha.</span>'; return; }
         // Turnos ORDENADOS por franja (Mañana / Tarde / Noche · madrugada) con el precio de cada uno a la vista.
         var hmm = function(t){ var p = t.split(':'); return parseInt(p[0]) * 60 + parseInt(p[1]); };
-        var franjas = [['Mañana', '🌅', 0], ['Tarde', '☀️', 1], ['Noche', '🌙', 2]], grupos = [[], [], []];
+        var franjas = [['Mañana', '' + pcgIcono("horario") + '', 0], ['Tarde', '' + pcgIcono("luces") + '', 1], ['Noche', '' + pcgIcono("reloj") + '', 2]], grupos = [[], [], []];
         slots.forEach(function(s, i){ var m = hmm(s.hora); var g = s.fecha !== fechaSel ? 2 : (m < 12 * 60 ? 0 : (m < 18 * 60 ? 1 : 2)); grupos[g].push([s, i]); });
         var precios = slots.map(function(s){ return s.precio; }), pmin = Math.min.apply(null, precios), pmax = Math.max.apply(null, precios);
         var html = '';
@@ -333,10 +338,10 @@ _JS_RESERVA = (r"""
           html += '<div class="slots-grupo"><h5>' + f[1] + ' ' + f[0] + ' <small>· ' + (lib ? lib + ' libre' + (lib === 1 ? '' : 's') : 'sin turnos libres') + '</small></h5><div class="slots-grid">';
           grupos[g].forEach(function(x){ var s = x[0], i = x[1];
             var dia = s.fecha !== fechaSel ? '<span class="dia">' + esc(C.etiquetas[s.fecha] || '') + ' · madrugada</span>' : '';
-            var tag = s.promo ? '<span class="tag">−' + s.promo + ' % promo</span>' : (s.franja ? '<span class="tag">⭐ ' + esc(s.franja) + '</span>' : (s.valle ? '<span class="tag">⚡ hora feliz</span>' : ''));
-            if(s.luz) tag += '<span class="tag">💡 incluye luz</span>';
+            var tag = s.promo ? '<span class="tag">−' + s.promo + ' % promo</span>' : (s.franja ? '<span class="tag">' + pcgIcono("estrella") + ' ' + esc(s.franja) + '</span>' : (s.valle ? '<span class="tag">' + pcgIcono("v3_rayo") + ' hora feliz</span>' : ''));
+            if(s.luz) tag += '<span class="tag">' + pcgIcono("luces") + ' incluye luz</span>';
             // Ocupado = se puede tocar para entrar a la LISTA DE ESPERA (como el app).
-            if(s.ocupado) tag = propia[s.hora] ? '<span class="tag esp on">✓ Tu reserva</span>' : (enEspera[s.hora] ? '<span class="tag esp on">🔔 Te avisamos</span>' : '<span class="tag esp">🔔 Avísame</span>');
+            if(s.ocupado) tag = propia[s.hora] ? '<span class="tag esp on">✓ Tu reserva</span>' : (enEspera[s.hora] ? '<span class="tag esp on">' + pcgIcono("campana") + ' Te avisamos</span>' : '<span class="tag esp">' + pcgIcono("campana") + ' Avísame</span>');
             html += '<button type="button" class="slot' + (s.ocupado ? ' off' : '') + '" data-i="' + i + '" aria-pressed="false"' +
                     ' aria-label="' + s.hora + ' a ' + s.fin + ', ' + (s.ocupado ? (enEspera[s.hora] ? 'ocupado, estás en lista de espera' : 'ocupado, toca para que te avisemos si se libera') : fmt(s.precio)) + '">' +
                     dia + '<b>' + s.hora + ' <small>– ' + s.fin + '</small></b><span class="pr">' + (s.ocupado ? 'Ocupado' : fmt(s.precio)) + '</span>' + tag + '</button>';
@@ -358,6 +363,14 @@ _JS_RESERVA = (r"""
             pintarResumen();
           });
         });
+        if(C._auto){
+          var eraManana = C._auto === 'manana'; C._auto = false;
+          var pri = -1; for(var q = 0; q < slots.length; q++){ if(!slots[q].ocupado){ pri = q; break; } }
+          var chipA = pri >= 0 ? document.querySelector('#slots .slot[data-i="' + pri + '"]') : null;
+          if(chipA){ chipA.click(); chipA.scrollIntoView({behavior: 'smooth', block: 'center'}); chipA.focus({preventScroll: true});
+            if(window.pcgToast) pcgToast((eraManana ? 'Hoy ya no quedan turnos: elegimos mañana a las ' : 'Elegimos el turno de las ') + slots[pri].hora); }
+          else if(window.pcgToast) pcgToast('No quedan turnos libres hoy ni mañana. Prueba otro día.');
+        }
         if(C.hora && !C._horaOk){
           C._horaOk = true;
           var hm = function(t){ var p = t.split(':'); return parseInt(p[0]) * 60 + parseInt(p[1]); };
@@ -446,9 +459,9 @@ _JS_RESERVA = (r"""
         }
         if(j.division){ hold = null; pcgIr(j.division.url, 'Creando el enlace para tus amigos…'); return; }
         hold = j;
-        var fdTxt = j.fidelidad ? {t: '🎁 ' + esc(j.fidelidad.texto) + ' · fidelidad', m: -j.fidelidad.descuento} : null;
-        var bnTxt = j.bono ? {t: '🎟️ Pagado con tu bono · ' + j.bono.horas + (j.bono.horas === 1 ? ' hora' : ' horas'), m: -j.bono.cubre} : null;
-        var ptTxt = j.puntos ? {t: '⭐ Canje de ' + j.puntos.puntos + ' puntos ⟦MARCA⟧', m: -j.puntos.descuento} : null;
+        var fdTxt = j.fidelidad ? {t: '' + pcgIcono("regalo") + ' ' + esc(j.fidelidad.texto) + ' · fidelidad', m: -j.fidelidad.descuento} : null;
+        var bnTxt = j.bono ? {t: '' + pcgIcono("bono") + ' Pagado con tu bono · ' + j.bono.horas + (j.bono.horas === 1 ? ' hora' : ' horas'), m: -j.bono.cubre} : null;
+        var ptTxt = j.puntos ? {t: '' + pcgIcono("estrella") + ' Canje de ' + j.puntos.puntos + ' puntos ⟦MARCA⟧', m: -j.puntos.descuento} : null;
         if(j.sin_pago){
           // RESERVA GRATIS (hora gratis sin extras): no se abre Culqi; se confirma directo.
           var confirmarGratis = function(){
@@ -465,7 +478,7 @@ _JS_RESERVA = (r"""
           if(fdTxt) lg.push(fdTxt);
           if(bnTxt) lg.push(bnTxt);
           pcgResumenPago({moneda: C.moneda, medio: j.bono ? 'bono' : 'fidelidad', lineas: lg, cargo: null, total: 0, titulo: 'Resumen de tu reserva',
-                          confirmar: j.bono ? 'Confirmar con mi bono 🎟️' : 'Confirmar reserva gratis 🎁',
+                          confirmar: j.bono ? 'Confirmar con mi bono' : 'Confirmar reserva gratis',
                           nota: j.bono ? ('Tus turnos se pagan con tu bono: se descuentan ' + j.bono.horas + ' h y te quedan ' + j.bono.quedan + ' h. No se te cobra nada.')
                                        : 'Esta reserva sale gratis por tu tarjeta de fidelidad. No se te cobra nada.'})
             .then(function(ok){ if(ok){ confirmarGratis(); } else { liberar(); pintarResumen(); } });
@@ -535,7 +548,7 @@ _JS_RESERVA = (r"""
         if(!window.pcgResumenPago){ abrirPago(); return; }
         var lineas = Object.keys(sel).sort().map(function(k){ var s = sel[k]; return {t: esc(C.etiquetas[s.fecha] || s.fecha) + ' · ' + s.hora + '–' + s.fin, m: s.precio}; });
         extrasSel().forEach(function(x){ lineas.push({t: esc(x.nombre) + (x.cantidad > 1 ? ' × ' + x.cantidad : ''), m: x.precio}); });
-        if(blSel) lineas.push({t: '🎾 ' + esc(blSel.nombre) + (blSel.cantidad > 1 ? ' × ' + blSel.cantidad : ''), m: blSel.precio});
+        if(blSel) lineas.push({t: '' + pcgIcono("tenis") + ' ' + esc(blSel.nombre) + (blSel.cantidad > 1 ? ' × ' + blSel.cantidad : ''), m: blSel.precio});
         if(fdTxt) lineas.push(fdTxt);
         if(bnTxt) lineas.push(bnTxt);
         if(ptTxt) lineas.push(ptTxt);
@@ -614,12 +627,12 @@ _JS_RESERVA = (r"""
     ov.className = 'vch-ov'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-labelledby', 'vchTit');
     ov.innerHTML = "<div class='vch'><div class='vch-cab'><div><div class='vch-k'>Pago directo al club</div><h3 id='vchTit'>Paga " + fmt(monto) + "</h3></div>"
       + "<button type='button' class='vch-x' aria-label='Cancelar y soltar el horario'>✕</button></div>"
-      + "<div class='vch-reloj' role='timer' aria-live='off'>⏳ Tu horario está apartado <b id='vchReloj'></b></div>"
+      + "<div class='vch-reloj' role='timer' aria-live='off'>" + pcgIcono('espera') + " Tu horario está apartado <b id='vchReloj'></b></div>"
       + "<ol class='vch-pasos'><li><b>Paga " + fmt(monto) + "</b> con uno de estos medios del club:"
       + medios.map(datoMedio).join('') + "</li>"
       + "<li><b>¿Con qué pagaste?</b><div class='chips' id='vchMedios'>" + medios.map(function(m){ return "<button type='button' class='chip" + (m.tipo === elegido ? ' sel' : '') + "' data-t='" + esc(m.tipo) + "' aria-pressed='" + (m.tipo === elegido) + "'>" + esc(m.etiqueta || m.tipo) + "</button>"; }).join('') + "</div></li>"
       + "<li><label for='vchOp'><b>Número de operación</b></label><input id='vchOp' inputmode='text' autocomplete='off' maxlength='30' placeholder='Figura en tu comprobante'></li>"
-      + "<li><b>Foto o captura del comprobante</b><label class='vch-foto' id='vchFotoLbl'><input type='file' id='vchFoto' accept='image/*'><span id='vchFotoTxt'>📷 Elegir foto</span></label><img id='vchPrev' class='vch-prev' alt='Vista previa del comprobante' hidden></li></ol>"
+      + "<li><b>Foto o captura del comprobante</b><label class='vch-foto' id='vchFotoLbl'><input type='file' id='vchFoto' accept='image/*'><span id='vchFotoTxt'>" + pcgIcono('camara') + " Elegir foto</span></label><img id='vchPrev' class='vch-prev' alt='Vista previa del comprobante' hidden></li></ol>"
       + "<div class='estado bad' id='vchErr' role='alert'></div>"
       + "<button type='button' class='btn lg' id='vchEnviar'>Enviar comprobante</button>"
       + "<div class='sub vch-pie'>El club revisa tu pago y te avisamos. Si no lo confirma, el horario se libera y no se te cobra nada por la plataforma.</div></div>";
@@ -647,7 +660,7 @@ _JS_RESERVA = (r"""
       document.getElementById('vchFotoTxt').textContent = 'Procesando…';
       comprimir(f, function(u){
         foto = u;
-        document.getElementById('vchFotoTxt').textContent = u ? '📷 Cambiar foto' : '📷 Elegir foto';
+        document.getElementById('vchFotoTxt').textContent = u ? 'Cambiar foto' : 'Elegir foto';
         var pv = document.getElementById('vchPrev'); if(u){ pv.src = u; pv.hidden = false; } else { pv.hidden = true; err(VCH_ERR.imagen_invalida); }
       });
     });
@@ -731,48 +744,85 @@ def _acciones_local(c: dict, ses: dict | None) -> str:
     except Exception:  # noqa: BLE001
         con_bodega = False
     return ("<div class='acciones acc-local'>"
-            f"<a class='btn' href='/mensajes/nuevo?cancha={cid}'>{iconos.svg('chat', 20)} Escribir al local</a>"
-            + (f"<a class='btn dark' href='/bodega/{cid}/pedir'>{iconos.svg('bodega', 20)} Bodega del local</a>" if con_bodega else "")
+            f"<a class='btn sec' href='/mensajes/nuevo?cancha={cid}'>{iconos.svg('chat', 18)} Escribir al club</a>"
+            + (f"<a class='btn sec' href='/bodega/{cid}/pedir'>{iconos.svg('bodega', 18)} Bodega del local</a>" if con_bodega else "")
             + "</div>")
+
+
+def _ficha_cab(c: dict, pais: str, verificada: bool = True) -> str:
+    """Encabezado de la ficha (rediseño v3): el TÍTULO es el LOCAL (como
+    `club_detalle_screen` del app), debajo deporte · sello · dirección con
+    "Cómo llegar", y la galería de mosaico."""
+    sello = ui.sello_verificada() if verificada else "<span class='pill gris'>Aún sin verificar</span>"
+    lugar = ui.unir_lugar(ui.direccion_legible(c.get("direccion") or ""), _zona(c))
+    deps = " · ".join(_deporte(d)[0] for d in _deportes_de(c))
+    local = _titulo_local(c)
+    acc = ("<div class='fx-acc'>"
+           f"<button type='button' class='fx-btn' data-compartir=''>{iconos.svg('v3_compartir', 18)}<span>Compartir</span></button>"
+           f"<button type='button' class='fx-btn fav' data-fav='{e(c['id'])}' aria-pressed='false'>{iconos.svg('v3_corazon', 18)}<span class='tx'>Guardar</span></button>"
+           "</div>")
+    return ("<div class='fx-cab'>"
+            f"<div class='fx-tit'><h1>{e(local)}</h1>{acc}</div>"
+            f"<div class='fx-meta'><span class='pill gris'>{ui.bandera(pais)} {e(deps)}</span>{sello}"
+            f"<span class='fx-lugar'>{iconos.svg('pin', 16)} {e(lugar or 'Dirección en la app')}</span>"
+            f"<a href='#mapaFicha' id='btnLlegar' data-lat='{c.get('lat')}' data-lng='{c.get('lng')}' data-nombre='{e(local)}'>Cómo llegar</a></div>"
+            f"</div>{_galeria(c)}")
+
+
+def _ficha_info(c: dict, sim: str, verificada: bool = True, hermanas: list[dict] | None = None,
+                ses: dict | None = None, directo: bool = False, con_precio: bool = False) -> str:
+    """Columna de información: anfitrión, 3 datos clave, canchas del local,
+    horario, mapa plegable y servicios (dos columnas con ícono de línea)."""
+    lugar = ui.unir_lugar(ui.direccion_legible(c.get("direccion") or ""), _zona(c))
+    local = _titulo_local(c)
+    hs = hermanas or [c]
+    n = len(hs)
+    host = ("<div class='fx-host'>"
+            f"<span class='fx-av' aria-hidden='true'>{e(local[:1].upper())}</span>"
+            f"<div class='fx-host-tx'><b>Anfitrión: {e(local)}</b>"
+            f"<span>{('Club verificado por ' + e(MARCA)) if verificada else 'Local aún sin verificar'} · {n} cancha{'s' if n != 1 else ''}</span></div>"
+            f"{_acciones_local(c, ses)}</div>")
+    hl = [("v3_rayo", "Pago directo al club" if directo else "Reserva al instante",
+           "El club confirma tu pago y el turno queda en su agenda." if directo
+           else "Pagas en línea y tu turno queda confirmado, sin llamadas."),
+          ("v3_deshacer", "Cancelación flexible",
+           f"Con más de {_num_txt(_dev.horas_minimas(c))} h de anticipación te devolvemos el 100 %."),
+          ("reloj", f"Turnos de {c['duracion_slot_min']} min",
+           f"De {e(c['hora_apertura'])} a {e(c['hora_cierre'])} · último turno {e(c['hora_cierre'])}.")]
+    destacados = ("<div class='fx-hl'>" + "".join(
+        f"<div class='fx-hl-it'><span class='ic'>{iconos.svg(i, 24)}</span><div><b>{t}</b><span>{d}</span></div></div>"
+        for i, t, d in hl) + "</div>") if verificada else ""
+    if n > 1:
+        chips = "".join(f"<a class='chip{' sel' if x['id'] == c['id'] else ''}' href='/reservar/{quote(str(x['id']), safe='')}'>"
+                        f"{iconos.svg(str(x.get('deporte') or ''), 18) or iconos.svg('cancha', 18)} {e(x['nombre'])}</a>" for x in hs)
+        cancha_linea = (f"<div class='fx-sec'><h2>Elige tu cancha</h2><div class='sub'>{n} canchas en este local.</div>"
+                        f"<div class='chips' style='margin-top:10px'>{chips}</div></div>")
+    else:
+        cancha_linea = ""
+    pp = horarios.precio_publico(c)
+    datos_ul = ("<ul class='datos'>"
+                + (f"<li>{iconos.svg('cancha', 18)} <span>{e(c['nombre'])}{(' · ' + e(c['superficie'])) if c.get('superficie') else ''}</span></li>")
+                + f"<li>{iconos.svg('reloj', 18)} <span>{e(c['hora_apertura'])} a {e(c['hora_cierre'])} · turnos de {c['duracion_slot_min']} min · último turno {e(c['hora_cierre'])}</span></li>"
+                + (f"<li>{iconos.svg('etiqueta', 18)} <span>Hora feliz −{c['descuento_valle']} % de {e(c['valle_desde'] or '00:00')} a {e(c['valle_hasta'] or '12:00')}</span></li>" if c['descuento_valle'] > 0 else "")
+                + (f"<li>{iconos.svg('billetera', 18)} <span><b>{e(sim)} {pp[0]:.2f}</b> {e(pp[1])}</span></li>" if con_precio else "")
+                + "</ul>")
+    mapa = ("<div class='mapa-ficha' id='mapaFicha'><div class='mapa' id='mapaFichaMapa' aria-label='Mapa de la cancha'></div>"
+            f"<div class='pie-mapa'><span>{iconos.svg('pin', 16)} {e(lugar or local)}</span><a href='{_maps(c)}' target='_blank' rel='noopener'>Abrir en Google Maps</a>"
+            f"<a href='https://www.google.com/maps/dir/?api=1&destination={c.get('lat')},{c.get('lng')}' target='_blank' rel='noopener'>Indicaciones paso a paso</a></div></div>")
+    amen = "".join(
+        f"<span>{iconos.svg(iconos.AMENIDAD.get(str(a).lower(), '') or 'v3_check', 22)}"
+        f"{e(AMENIDAD_NOMBRE.get(str(a).lower(), str(a).replace('_', ' ').capitalize()))}</span>"
+        for a in (c.get("amenidades") or [])[:10])
+    servicios = f"<div class='fx-sec'><h2>Lo que ofrece este local</h2><div class='fx-amen'>{amen}</div></div>" if amen else ""
+    return host + destacados + cancha_linea + f"<div class='fx-sec'><h2>Sobre la cancha</h2>{datos_ul}{mapa}</div>" + servicios
 
 
 def _ficha(c: dict, sim: str, pais: str, verificada: bool = True, hermanas: list[dict] | None = None,
           ses: dict | None = None) -> str:
-    """Cabecera de la ficha pública: como `club_detalle_screen` del app, el
-    TÍTULO es el LOCAL y la cancha va debajo (antes salía "Cancha-01" grande
-    y el local chico; queja del director, sep-2026). Con varias canchas en el
-    local, chips para cambiar de cancha."""
-    sello = ui.sello_verificada() if verificada else "<span class='pill gris'>Aún sin verificar</span>"
-    lugar = ui.unir_lugar(ui.direccion_legible(c.get("direccion") or ""), _zona(c))
-    deps = " · ".join(_deporte(d)[0] for d in _deportes_de(c))
-    amen = "".join(f"<span>{e(AMENIDAD_NOMBRE.get(str(a).lower(), str(a).replace('_', ' ').capitalize()))}</span>"
-                   for a in (c.get("amenidades") or [])[:8])
-    local = _titulo_local(c)
-    hs = hermanas or [c]
-    if len(hs) > 1:
-        chips = "".join(f"<a class='chip{' sel' if x['id'] == c['id'] else ''}' href='/reservar/{quote(str(x['id']), safe='')}'>"
-                        f"{_deporte(x.get('deporte'))[1]} {e(x['nombre'])}</a>" for x in hs)
-        cancha_linea = (f"<div class='sub' style='margin-top:6px'>{len(hs)} canchas en este local · elige una:</div>"
-                        f"<div class='chips' style='margin-top:6px'>{chips}</div>")
-    else:
-        cancha_linea = f"<p class='sub' style='margin-top:4px'>{_deporte(c.get('deporte'))[1]} {e(c['nombre'])}</p>"
-    return (f"{_galeria(c)}"
-            "<div style='display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap;margin-top:16px'>"
-            f"<div style='min-width:0'><div style='display:flex;gap:8px;align-items:center;flex-wrap:wrap'>"
-            f"<span class='pill gris'>{ui.bandera(pais)} {e(deps)}</span>{sello}</div>"
-            f"<h1 style='margin-top:8px'>{e(local)}</h1>{cancha_linea}</div>"
-            f"<div class='precio' style='font-size:22px;white-space:nowrap'>{e(sim)} {horarios.precio_publico(c)[0]:.2f} <small>{e(horarios.precio_publico(c)[1])}</small></div></div>"
-            "<ul class='datos'>"
-            f"<li>📍 <span>{e(lugar or 'Dirección en la app')} · <a href='#mapaFicha' id='btnLlegar' data-lat='{c.get('lat')}' data-lng='{c.get('lng')}' data-nombre='{e(local)}'>Cómo llegar</a></span></li>"
-            f"<li>🕒 <span>{e(c['hora_apertura'])} a {e(c['hora_cierre'])} · turnos de {c['duracion_slot_min']} min · último turno {e(c['hora_cierre'])}</span></li>"
-            + (f"<li>⚡ <span>Hora feliz −{c['descuento_valle']} % de {e(c['valle_desde'] or '00:00')} a {e(c['valle_hasta'] or '12:00')}</span></li>" if c['descuento_valle'] > 0 else "")
-            + (f"<li>🏟️ <span>{e(c['superficie'])}</span></li>" if c.get("superficie") else "")
-            + "</ul>"
-            + _acciones_local(c, ses) +
-            "<div class='mapa-ficha' id='mapaFicha'><div class='mapa' id='mapaFichaMapa' aria-label='Mapa de la cancha'></div>"
-            f"<div class='pie-mapa'><span>📍 {e(lugar or local)}</span><a href='{_maps(c)}' target='_blank' rel='noopener'>Abrir en Google Maps</a>"
-            f"<a href='https://www.google.com/maps/dir/?api=1&destination={c.get('lat')},{c.get('lng')}' target='_blank' rel='noopener'>Indicaciones paso a paso</a></div></div>"
-            + (f"<div class='amen'>{amen}</div>" if amen else ""))
+    """Ficha completa SIN reserva en línea (local en verificación o sin
+    pasarela): encabezado + información, con el precio en la lista."""
+    return (_ficha_cab(c, pais, verificada)
+            + f"<div class='fx-col fx-solo'>{_ficha_info(c, sim, verificada, hermanas, ses, con_precio=True)}</div>")
 
 
 _DIA_NOMBRE = {"lun": "Lunes", "mar": "Martes", "mie": "Miércoles", "jue": "Jueves", "vie": "Viernes",
@@ -805,9 +855,28 @@ def _ayuda_turnos(c: dict) -> str:
 
 
 def _resenas_ficha(hermanas: list[dict]) -> str:
+    """Reseñas del local: promedio grande, barras por estrellas y las últimas
+    calificaciones (misma `pichangol_resenas` del APK)."""
     from web import jugador_resenas as _jr
-    html = _jr.seccion_ficha([h["id"] for h in hermanas])
-    return f"<style>{_jr.CSS}</style>{html}" if html else ""
+    rs = datos.resenas_de([h["id"] for h in hermanas], 12)
+    if not rs:
+        return ""
+    n = len(rs)
+    prom = sum(r["estrellas"] for r in rs) / n
+    barras = "".join(
+        f"<div class='fx-bar'><span>{k}</span><i><b style='width:{round(100 * sum(1 for r in rs if r['estrellas'] == k) / n)}%'></b></i></div>"
+        for k in (5, 4, 3, 2, 1))
+    items = "".join(
+        f"<li><div class='rs-cab'><span class='rs-av'>{e((r['autor_nombre'] or '?')[:1].upper())}</span>"
+        f"<b>{e((r['autor_nombre'] or 'Jugador').split(' ')[0])}</b><span class='rs-est' aria-label='{r['estrellas']} de 5'>"
+        f"{'★' * r['estrellas']}<span style='opacity:.25'>{'★' * (5 - r['estrellas'])}</span></span></div>"
+        + (f"<div class='rs-txt'>{e(r['comentario'])}</div>" if r["comentario"] else "") + "</li>"
+        for r in rs[:6])
+    return (f"<style>{_jr.CSS}</style><section class='fx-sec rs' id='resenas'>"
+            "<h2>Lo que dicen los jugadores</h2>"
+            f"<div class='fx-rs-top'><div class='fx-rs-num'><b>★ {prom:.1f}</b><span>{n} calificaci{'ón' if n == 1 else 'ones'} de quienes ya jugaron aquí</span></div>"
+            f"<div class='fx-bars' aria-hidden='true'>{barras}</div></div>"
+            f"<ul class='rs-lista'>{items}</ul></section>")
 
 
 def _politica_html(c: dict, sim: str) -> str:
@@ -817,41 +886,41 @@ def _politica_html(c: dict, sim: str) -> str:
     pol = _reglas.resumen_publico(c)
     items = []
     horas = _dev.horas_minimas(c)
-    items.append(("↩️", f"Cancela con más de {_num_txt(horas)} h de anticipación y te devolvemos el 100 %."))
+    items.append(("v3_deshacer", f"Cancela con más de {_num_txt(horas)} h de anticipación y te devolvemos el 100 %."))
     for ci in pol.get("cierres") or []:
         try:
             d = date.fromisoformat(ci["fecha"])
             f = f"{d.day} {_MESES_CORTOS[d.month - 1]}"
         except ValueError:
             continue
-        items.append(("🚫", f"Cerrado el {f}" + (f" · {e(ci['motivo'])}" if ci.get("motivo") else "")))
+        items.append(("cerrar", f"Cerrado el {f}" + (f" · {e(ci['motivo'])}" if ci.get("motivo") else "")))
     semana = pol.get("horario_semana") or {}
     for d, v in semana.items():
         if d in _DIA_NOMBRE:
-            items.append(("🗓️", f"{_DIA_NOMBRE[d]}: " + ("cerrado" if not v else f"{v['apertura']} a {v['cierre']}")))
+            items.append(("calendario", f"{_DIA_NOMBRE[d]}: " + ("cerrado" if not v else f"{v['apertura']} a {v['cierre']}")))
     for fr in pol.get("franjas") or []:
         precio = (f"{sim} {fr['precio_turno']:.2f} por turno" if fr.get("precio_turno")
                   else f"{sim} {fr['precio_hora']:.2f} por hora")
-        items.append(("⭐", f"{e(fr.get('nombre') or 'Tarifa especial')}: {_rango_dias(fr.get('dias') or [])}, "
+        items.append(("estrella", f"{e(fr.get('nombre') or 'Tarifa especial')}: {_rango_dias(fr.get('dias') or [])}, "
                             f"{fr['desde']} a {fr['hasta']} · {precio}"))
     rl = pol.get("recargo_luz")
     if rl:
-        items.append(("💡", f"Desde las {rl['desde']} cada turno suma {sim} {float(rl['monto']):.2f} de iluminación."))
+        items.append(("luces", f"Desde las {rl['desde']} cada turno suma {sim} {float(rl['monto']):.2f} de iluminación."))
     if pol.get("anticipacion_min_horas"):
-        items.append(("⏱️", f"Reserva con al menos {_num_txt(pol['anticipacion_min_horas'])} h de anticipación."))
+        items.append(("reloj", f"Reserva con al menos {_num_txt(pol['anticipacion_min_horas'])} h de anticipación."))
     if pol.get("anticipacion_max_dias"):
-        items.append(("📆", f"Puedes reservar hasta {_num_txt(pol['anticipacion_max_dias'])} días antes."))
+        items.append(("calendario", f"Puedes reservar hasta {_num_txt(pol['anticipacion_max_dias'])} días antes."))
     mn, mx = pol.get("min_turnos"), pol.get("max_turnos")
     if mn and mx:
-        items.append(("🔢", f"Entre {mn} y {mx} turnos seguidos por reserva."))
+        items.append(("todas", f"Entre {mn} y {mx} turnos seguidos por reserva."))
     elif mn:
-        items.append(("🔢", f"Mínimo {mn} turnos seguidos por reserva."))
+        items.append(("todas", f"Mínimo {mn} turnos seguidos por reserva."))
     elif mx:
-        items.append(("🔢", f"Máximo {mx} turnos seguidos por reserva."))
+        items.append(("todas", f"Máximo {mx} turnos seguidos por reserva."))
     if pol.get("max_reservas_dia_jugador"):
         n = pol["max_reservas_dia_jugador"]
-        items.append(("👤", f"Hasta {n} reserva{'s' if n != 1 else ''} por día por jugador."))
-    lis = "".join(f"<li><span aria-hidden='true'>{i}</span><span>{t}</span></li>" for i, t in items)
+        items.append(("v3_usuario", f"Hasta {n} reserva{'s' if n != 1 else ''} por día por jugador."))
+    lis = "".join(f"<li><span class='ic' aria-hidden='true'>{iconos.svg(i, 18)}</span><span>{t}</span></li>" for i, t in items)
     return (f"<details class='politica' id='politica'{' open' if len(items) > 1 else ''}>"
             "<summary>Política del club</summary>"
             f"<ul>{lis}</ul><a href='/legal/devoluciones'>Cómo funcionan las devoluciones</a></details>")
@@ -894,18 +963,18 @@ def pagina_lugar(request: Request, lugar_id: str, nombre: str = "", direccion: s
         "<span class='pill gris'>Aún sin registrar</span></div>"
         f"<h1 style='margin-top:8px'>{e(nombre)}</h1><p class='sub'>{e(direccion) or ('Lugar del mapa de OpenStreetMap' if es_osm else 'Lugar encontrado en Google Maps')}</p></div></div>"
         "<ul class='datos'>"
-        f"<li>📍 <span>{e(direccion or nombre)} · <a href='{_maps(c)}' target='_blank' rel='noopener'>Abrir en Google Maps</a> · "
+        f"<li>{iconos.svg('pin', 16)} <span>{e(direccion or nombre)} · <a href='{_maps(c)}' target='_blank' rel='noopener'>Abrir en Google Maps</a> · "
         f"<a href='https://www.google.com/maps/dir/?api=1&destination={lat},{lng}' target='_blank' rel='noopener'>Indicaciones</a></span></li>"
-        f"<li>🕒 <span>Horarios y precios aún no publicados: este local todavía no está en {MARCA}.</span></li></ul>"
+        f"<li>{iconos.svg('reloj', 16)} <span>Horarios y precios aún no publicados: este local todavía no está en {MARCA}.</span></li></ul>"
         + (f"<p class='osm-atrib' style='font-size:12px;color:#717171;margin-top:8px'>Datos del lugar: "
            f"<a href='{osm.ATRIBUCION_URL}' target='_blank' rel='noopener'>© colaboradores de OpenStreetMap</a></p>" if es_osm else "")
         + "</div>"
         "<div class='panel' style='margin-top:20px;border:1px solid var(--verde)'><h2>¿Es tuya esta cancha?</h2>"
         f"<p class='sub'>Publícala en {MARCA} en 5 minutos: horarios, precios y fotos. Confirmamos que eres el dueño y empiezas a recibir reservas y pagos en línea.</p>"
-        f"<div class='acciones'><a class='btn' href='/anfitrion/nueva?{q}'>🏷️ Reclámala y recibe reservas</a></div></div>"
+        f"<div class='acciones'><a class='btn' href='/anfitrion/nueva?{q}'>{iconos.svg('etiqueta', 16)} Reclámala y recibe reservas</a></div></div>"
         "<div class='panel' style='margin-top:16px'><h2>¿Quieres jugar aquí?</h2>"
         f"<p class='sub'>Este local aún no acepta reservas en {MARCA}. Desde la app puedes guardarlo, ver cómo llegar y avisarle al local que lo estás buscando.</p>"
-        f"<div class='acciones'><a class='btn sec' href='{PLAY_URL}' rel='noopener'>📲 Abrir en la app</a><a class='btn sec' href='/canchas'>Ver canchas disponibles</a></div></div>")
+        f"<div class='acciones'><a class='btn sec' href='{PLAY_URL}' rel='noopener'>{iconos.svg('movil', 16)} Abrir en la app</a><a class='btn sec' href='/canchas'>Ver canchas disponibles</a></div></div>")
     return ui.shell(nombre, cuerpo, desc=f"{nombre} · {direccion}", sesion=ses, titulo_tab=f"{nombre} · {MARCA}")
 
 
@@ -925,7 +994,6 @@ def pagina_reservar(request: Request, cancha_id: str, fecha: str = "", hora: str
     sim, iso = _moneda_de(c)
     pais = _pais_de(c)
     hermanas = _hermanas(c, ses)
-    ficha = _ficha(c, sim, pais, verificada=datos.reservable(c), hermanas=hermanas, ses=ses)
     titulo = _titulo_local(c)
     canonical = (f"{config.PUBLIC_BASE_URL.rstrip('/')}/reservar/{c['id']}"
                  if getattr(config, "PUBLIC_BASE_URL", "") else "")
@@ -941,10 +1009,11 @@ def pagina_reservar(request: Request, cancha_id: str, fecha: str = "", hora: str
                       else "El pago en línea desde la web se está habilitando.")
         reclamar = ""
         if not datos.reservable(c) and not (c.get("dueno") or "").strip():
-            reclamar = ("<div class='panel' style='margin-top:16px;border:1px solid var(--verde)'><h2>¿Es tuya esta cancha?</h2>"
+            reclamar = ("<div class='panel fx-reclamo' style='margin-top:16px'><h2>¿Es tuya esta cancha?</h2>"
                         "<p class='sub'>Nadie la administra todavía. Reclámala, confirmamos que eres el dueño y empiezas a recibir reservas y pagos en línea.</p>"
-                        f"<div class='acciones'><a class='btn' href='/anfitrion/nueva?cancha={quote(c['id'], safe='')}'>🏷️ Reclamar esta cancha</a></div></div>")
-        cuerpo = (f"<div style='padding-top:22px'>{ficha}</div>"
+                        f"<div class='acciones'><a class='btn' href='/anfitrion/nueva?cancha={quote(c['id'], safe='')}'>{iconos.svg('etiqueta', 18)} Reclamar esta cancha</a></div></div>")
+        ficha = _ficha(c, sim, pais, verificada=datos.reservable(c), hermanas=hermanas, ses=ses)
+        cuerpo = (f"<div class='fx'>{ficha}</div>"
                   f"<div class='panel' style='margin-top:20px'><h2>Reserva desde la app</h2>"
                   f"<p class='sub'>{motivo} En la app {MARCA} reservas y pagas con los medios de tu país.</p>"
                   f"<div class='acciones'><a class='btn' href='{PLAY_URL}'>Abrir {MARCA} en Google Play</a>"
@@ -985,7 +1054,7 @@ def pagina_reservar(request: Request, cancha_id: str, fecha: str = "", hora: str
     con_bol = (_bol.activo() and any(d in _bol.DEPORTES for d in _deportes_de(c)) and datos.permite_boleadores(c["id"]))
     nombre_bol = _bol.nombre_por_pais(pais)
     if con_bol:
-        extras_html += (f"<div class='paso'><span>{'4' if filas else '3'}</span> 🎾 ¿Quieres un {nombre_bol.lower()}? "
+        extras_html += (f"<div class='paso'><span>{'4' if filas else '3'}</span> {iconos.svg('tenis', 16)} ¿Quieres un {nombre_bol.lower()}? "
                         "<small style='color:var(--tenue);font-weight:600'>(opcional)</small></div>"
                         f"<div class='sub' style='margin:-4px 0 10px;font-size:13px'>Jugadores de la Liga {MARCA} que pelotean contigo en este local. "
                         f"Eliges por categoría y precio por turno; el {nombre_bol.lower()} confirma y, si no puede, te devolvemos su parte.</div>"
@@ -997,7 +1066,7 @@ def pagina_reservar(request: Request, cancha_id: str, fecha: str = "", hora: str
     import fidelidad as _fid
     fid_cfg = _fid.publico_config(c) if _fid.activa_en(c) else None
     if fid_cfg:
-        extras_html = ("<div id='fidBox' class='fid-box'><b>🎁 Tarjeta de fidelidad de "
+        extras_html = ("<div id='fidBox' class='fid-box'><b>" + iconos.svg('regalo', 16) + " Tarjeta de fidelidad de "
                        f"{e(_titulo_local(c))}</b><div class='sub' style='margin:2px 0 0'>Cada {fid_cfg['meta']} reservas pagadas, "
                        f"{e(fid_cfg['nombrePremio'])}. Inicia sesión para ver tu progreso.</div></div>") + extras_html
     # BONO DE HORAS y PUNTOS (como el app): la caja se llena con
@@ -1060,24 +1129,31 @@ def pagina_reservar(request: Request, cancha_id: str, fecha: str = "", hora: str
             "<div class='row'><div><label for='nombre'>Nombre y apellido</label><input id='nombre' autocomplete='name' maxlength='80' placeholder='Como en tu documento'></div>"
             "<div><label for='celular'>Celular</label><input id='celular' inputmode='tel' autocomplete='tel' maxlength='20' placeholder='9 dígitos'></div></div>"
             "<label for='email'>Correo</label><input id='email' type='email' autocomplete='email' maxlength='120' placeholder='Aquí va tu comprobante'>")
+    pp = horarios.precio_publico(c)
     cuerpo = (
-        f"<div style='padding-top:22px'>{ficha}</div>"
-        "<div class='dos' style='margin-top:22px'>"
-        "<div class='panel'>"
+        f"<div class='fx'>{_ficha_cab(c, pais, True)}"
+        "<div class='dos fx-dos'><div class='fx-col'>"
+        f"{_ficha_info(c, sim, True, hermanas, ses, directo=bool(directo))}"
+        "<div class='fx-sec fx-pasos' id='reservar'><h2>Reserva tu turno</h2>"
         "<div class='paso' style='margin-top:0'><span>1</span> Elige el día y el horario</div>"
         "<div class='strip-wrap'><button type='button' class='strip-fl izq' aria-label='Días anteriores' hidden>‹</button>"
         "<div class='strip' id='dias'></div>"
         "<button type='button' class='strip-fl der' aria-label='Más días'>›</button></div>"
         f"{selector_dep}"
         f"<div class='sub' id='ayudaTurnos' style='margin:6px 0 12px;font-size:13px'>{_ayuda_turnos(c)}</div>"
+        f"<div class='fx-atajo'><button type='button' class='chip' id='btnSiguiente'>{iconos.svg('v3_rayo', 16)} Siguiente turno libre hoy</button></div>"
         "<div id='slots'></div>"
-        f"{_politica_html(c, sim)}"
-        f"{_resenas_ficha(hermanas)}"
+        # Los pasos van seguidos (1 horario → 2 datos → 3 extras); política y
+        # reseñas, después: antes cortaban la reserva por la mitad.
         f"{paso_datos}"
         f"{extras_html}"
         "<div class='estado bad' id='err'></div>"
         "</div>"
+        f"{_politica_html(c, sim)}"
+        f"{_resenas_ficha(hermanas)}"
+        "</div>"
         "<aside class='resumen'><div class='panel'>"
+        f"<div class='fx-precio'><b>{e(sim)} {pp[0]:.2f}</b> <span>{e(pp[1])}</span></div>"
         "<h3>Resumen de tu reserva</h3>"
         f"<div class='sub' style='margin-bottom:10px'>{e(c['nombre'])}{(' · ' + e(c.get('club'))) if c.get('club') else ''}</div>"
         "<div id='lineas'></div>"
@@ -1088,7 +1164,7 @@ def pagina_reservar(request: Request, cancha_id: str, fecha: str = "", hora: str
         "<div class='sub' style='font-size:12.5px;margin-top:12px'>"
         + ("El club confirma tu pago y la reserva aparece en su agenda." if directo else "Reserva confirmada al instante; el local la ve en su agenda.")
         + f" Cancelación con más de {_num_txt(_dev.horas_minimas(c))} h de anticipación: devolución del 100 %. <a href='#politica'>Ver política del club</a>.</div>"
-        "</div></aside></div>"
+        "</div></aside></div></div>"
         "<div class='barra-fija'><div><div class='sub' style='font-size:12px;margin:0' id='totBarraLbl'>Total</div><div class='t' id='totBarra'></div></div>"
         f"{ui.medio_pago_mini('voucher' if pasarela == 'directo' else pasarela)}<button class='btn' id='btnPagarBarra' disabled>Elige un horario</button></div>"
         f"<script>window.__cancha={cfg};var CORREO_SOPORTE={ui.json_js(empresa.valores()['empresa_correo'])};</script>"

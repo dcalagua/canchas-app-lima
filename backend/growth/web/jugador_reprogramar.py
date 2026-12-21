@@ -25,6 +25,7 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from config import MARCA
 from web import datos, horarios, sesion, ui
 from web.ui import e
+from web.jugador_ui import ic as _ic  # íconos de línea (rediseño v3)
 
 router = APIRouter()
 
@@ -195,4 +196,4 @@ def pagina_cambiar(ref: str, request: Request) -> HTMLResponse:
 
 
 def boton(ref: str, clase: str = "btn sec") -> str:
-    return f"<a class='{clase}' href='/reserva/{e(ref)}/cambiar'>🔁 Cambiar horario</a>"
+    return f"<a class='{clase}' href='/reserva/{e(ref)}/cambiar'>{_ic('intercambio')} Cambiar horario</a>"

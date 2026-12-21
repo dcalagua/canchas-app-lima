@@ -51,10 +51,24 @@ from web.router import (PLAY_URL, _deporte, _deportes_de, _fotos, _fotos_crudas,
 
 router = APIRouter(tags=["web-anfitrion"])
 
+# "Quitar esta foto": la X de línea de los botones de la galería (también dentro del JS, vía ⟦X⟧).
+_X_FOTO = iconos.svg("cerrar", 14)
+
+
+def _ico_dep(deporte) -> str:
+    """Ícono de línea del deporte (chips y listas del editor), en vez del emoji del catálogo."""
+    from web import jugador_ui
+    return jugador_ui.ic_deporte(str(deporte or ""), 16)
+
+
+def _ico_amen(clave: str) -> str:
+    """Ícono de línea del servicio del local (las claves del catálogo coinciden con `web/iconos.py`)."""
+    return iconos.svg(clave, 16, "ic-l jg-ic") if iconos.existe(clave) else ""
+
 # Pestañas de la sección "Mis canchas" (como airbnb.com/hosting).
-SECCIONES = [("hoy", "Hoy", "/anfitrion/mis-canchas", "📅"), ("calendario", "Calendario", "/anfitrion/calendario", "🗓️"),
-             ("reservas", "Reservas", "/anfitrion/reservas", "📋"), ("ingresos", "Ingresos", "/anfitrion/ingresos", "💰"),
-             ("canchas", "Canchas", "/anfitrion/canchas", "🏟️")]
+SECCIONES = [("hoy", "Hoy", "/anfitrion/mis-canchas", "calendario"), ("calendario", "Calendario", "/anfitrion/calendario", "horario"),
+             ("reservas", "Reservas", "/anfitrion/reservas", "portapapeles"), ("ingresos", "Ingresos", "/anfitrion/ingresos", "billete"),
+             ("canchas", "Canchas", "/anfitrion/canchas", "cancha")]
 
 # Menú del modo anfitrión: los mismos módulos del app (ícono en círculo de
 # color, título, descripción y chevron), AGRUPADOS por tema. "Mi club" va
@@ -62,35 +76,35 @@ SECCIONES = [("hoy", "Hoy", "/anfitrion/mis-canchas", "📅"), ("calendario", "C
 # color, ícono, enlace, hecho_en_web).
 GRUPOS_MENU = [
     ("Mi club", [
-        ("mis-canchas", "Mis canchas", "Registra y administra: canchas, agenda, reservas, cuenta", "#3056ED", "🏬", "/anfitrion/mis-canchas", True),
-        ("cobros-club", "Cobros del club", "Tu Culqi, tus medios de pago manuales y la comisión", "#3056ED", "💸", "/anfitrion/cobros-club", True),
-        ("pagos-por-confirmar", "Pagos por confirmar", "Comprobantes de Yape, Plin o transferencia que debes revisar", "#946200", "🧾", "/anfitrion/pagos-por-confirmar", True),
-        ("encargados", "Encargados", "Invita a tu recepción a operar el local: agenda, reservas y pagos", "#2F6FDE", "👥", "/anfitrion/encargados", True),
-        ("reglas", "Reglas de reserva", "Horario por día, días cerrados, precios por franja y cancelación", "#2F6FDE", "⚙️", "/anfitrion/reglas", True),
-        ("disponibilidad", "Disponibilidad", "Abre o cierra turnos de tus canchas", "#7E98FF", "🟢", "/anfitrion/disponibilidad", True),
-        ("fijas", "Reservas fijas", "Pensionados: el mismo día y hora, cada semana", "#2442C4", "🔁", "/anfitrion/fijas", True),
+        ("mis-canchas", "Mis canchas", "Registra y administra: canchas, agenda, reservas, cuenta", "#3056ED", "cancha", "/anfitrion/mis-canchas", True),
+        ("cobros-club", "Cobros del club", "Tu Culqi, tus medios de pago manuales y la comisión", "#3056ED", "billete", "/anfitrion/cobros-club", True),
+        ("pagos-por-confirmar", "Pagos por confirmar", "Comprobantes de Yape, Plin o transferencia que debes revisar", "#946200", "recibo", "/anfitrion/pagos-por-confirmar", True),
+        ("encargados", "Encargados", "Invita a tu recepción a operar el local: agenda, reservas y pagos", "#2F6FDE", "auricular", "/anfitrion/encargados", True),
+        ("reglas", "Reglas de reserva", "Horario por día, días cerrados, precios por franja y cancelación", "#2F6FDE", "portapapeles", "/anfitrion/reglas", True),
+        ("disponibilidad", "Disponibilidad", "Abre o cierra turnos de tus canchas", "#7E98FF", "interruptor", "/anfitrion/disponibilidad", True),
+        ("fijas", "Reservas fijas", "Pensionados: el mismo día y hora, cada semana", "#2442C4", "calendario", "/anfitrion/fijas", True),
     ]),
     ("Negocio", [
-        ("reportes", "Reportes", "Resumen, ocupación, cobros y cancelaciones", "#2F6FDE", "📊", "/anfitrion/reportes", True),
-        ("caja", "Caja del día", "Cobrado, por cobrar y cierre de caja", "#3056ED", "💵", "/anfitrion/caja", True),
-        ("clientes", "Clientes", "Tu base de clientes: frecuentes, VIP, en riesgo y deudores", "#7B61FF", "👥", "/anfitrion/clientes", True),
-        ("llenar", "Llenar cancha", "Horas libres de hoy y mañana: ponles promo y avisa a tus clientes", "#F28C28", "📣", "/anfitrion/llenar", True),
-        ("recordatorios", "Recordar reservas", "Avisa a tus clientes de hoy y mañana por chat o WhatsApp", "#2F6FDE", "🔔", "/anfitrion/recordatorios", True),
-        ("bonos", "Bonos", "Packs de horas prepagadas de tu local", "#E07A3F", "🎟️", "/anfitrion/bonos", True),
-        ("campeonatos", "Mis campeonatos", "Organiza torneos (fútbol, tenis…), invita y sortea", "#D4B048", "🏆", "/anfitrion/campeonatos", True),
+        ("reportes", "Reportes", "Resumen, ocupación, cobros y cancelaciones", "#2F6FDE", "barras", "/anfitrion/reportes", True),
+        ("caja", "Caja del día", "Cobrado, por cobrar y cierre de caja", "#3056ED", "caja", "/anfitrion/caja", True),
+        ("clientes", "Clientes", "Tu base de clientes: frecuentes, VIP, en riesgo y deudores", "#7B61FF", "comparar", "/anfitrion/clientes", True),
+        ("llenar", "Llenar cancha", "Horas libres de hoy y mañana: ponles promo y avisa a tus clientes", "#F28C28", "etiqueta", "/anfitrion/llenar", True),
+        ("recordatorios", "Recordar reservas", "Avisa a tus clientes de hoy y mañana por chat o WhatsApp", "#2F6FDE", "campana", "/anfitrion/recordatorios", True),
+        ("bonos", "Bonos", "Packs de horas prepagadas de tu local", "#E07A3F", "bono", "/anfitrion/bonos", True),
+        ("campeonatos", "Mis campeonatos", "Organiza torneos (fútbol, tenis…), invita y sortea", "#D4B048", "trofeo", "/anfitrion/campeonatos", True),
     ]),
     ("Academia", [
-        ("academia", "Mi academia", "Soy profe: alumnos, cuotas y cobros", "#E07A3F", "🎓", "/anfitrion/academia", True),
-        ("cobros", "Cobros de academia", "Quién debe, recordatorios y cobro en efectivo", "#D4B048", "💳", "/anfitrion/cobros", True),
-        ("plan-academia", "Plan Academia", "Tu suscripción: prueba gratis, precio fijo al mes y tus alumnos te pagan directo", "#742284", "🗓️", "/anfitrion/academia/plan", True),
+        ("academia", "Mi academia", "Soy profe: alumnos, cuotas y cobros", "#E07A3F", "academias", "/anfitrion/academia", True),
+        ("cobros", "Cobros de academia", "Quién debe, recordatorios y cobro en efectivo", "#D4B048", "tarjeta", "/anfitrion/cobros", True),
+        ("plan-academia", "Plan Academia", "Tu suscripción: prueba gratis, precio fijo al mes y tus alumnos te pagan directo", "#742284", "edificio", "/anfitrion/academia/plan", True),
     ]),
     ("Comercio", [
-        ("tienda", "Mi tienda", f"Vende en el Marketplace {MARCA}: raquetas, pelotas y más", "#7B61FF", "🏪", "/anfitrion/tienda", True),
-        ("bodega", "Mi bodega", "Caja rápida, stock, pedidos a la cancha y carta con QR (Pro)", "#E07A3F", "🧃", "/anfitrion/bodega", True),
+        ("tienda", "Mi tienda", f"Vende en el Marketplace {MARCA}: raquetas, pelotas y más", "#7B61FF", "tienda", "/anfitrion/tienda", True),
+        ("bodega", "Mi bodega", "Caja rápida, stock, pedidos a la cancha y carta con QR (Pro)", "#E07A3F", "archivo", "/anfitrion/bodega", True),
     ]),
     ("Roles", [
-        ("boleador", "Soy boleador", "Peloteo por turno: pon tu categoría, tu tarifa y dónde atiendes", "#3056ED", "🎾", "/anfitrion/boleador", True),
-        ("verificador", "Verificador", "Rol de campo: visitas con foto, GPS y firma", "#3056ED", "🛡️", "/anfitrion/verificador", True),
+        ("boleador", "Soy boleador", "Peloteo por turno: pon tu categoría, tu tarifa y dónde atiendes", "#3056ED", "boleador", "/anfitrion/boleador", True),
+        ("verificador", "Verificador", "Rol de campo: visitas con foto, GPS y firma", "#3056ED", "escudo", "/anfitrion/verificador", True),
     ]),
 ]
 MENU = [it for _g, items in GRUPOS_MENU for it in items]
@@ -144,7 +158,7 @@ def _anf(cuerpo: str) -> str:
 
 def _cabecera(seccion: str, ses: dict | None, tabs_visibles: bool = True) -> str:
     ocultas = permisos.tabs_ocultas(ses["email"]) if tabs_visibles and ses else frozenset()  # Recepción: sin Ingresos ni Canchas
-    tabs = "".join(f"<a class='cat{' sel' if k == seccion else ''}' href='{href}'><span class='ico'>{ico}</span>{n}</a>"
+    tabs = "".join(f"<a class='cat{' sel' if k == seccion else ''}' href='{href}'><span class='ico'>{iconos.svg(ico, 16)}</span>{n}</a>"
                    for k, n, href, ico in SECCIONES if k not in ocultas) if tabs_visibles else ""
     return ui.cabecera(tabs=tabs, ses=ses, volver="/anfitrion", modo="anfitrion")
 
@@ -252,7 +266,7 @@ def _tarjeta_res(r: dict, c: dict | None, hoy: date) -> str:
     dia = horarios.etiqueta_dia(fecha, hoy)
     dia = (dia + " · ") if dia in ("Hoy", "Mañana") else ""
     web = str(r.get("id") or "").startswith("web_")
-    medio_txt = {"yape": "📱 Yape", "tarjeta": "💳 Tarjeta", "efectivo": "💵 Efectivo", "sena": "🔒 Seña", "manual": "✍️ Manual", "bono": "🎟️ Bono"}.get(medio, "")
+    medio_txt = {"yape": "Yape", "tarjeta": "Tarjeta", "efectivo": "Efectivo", "sena": "Seña", "manual": "Manual", "bono": "Bono"}.get(medio, "")
     return (f"<div class='anf-res' data-fecha='{e(fecha)}' data-pagado='{1 if pagado else 0}' data-medio='{grupo_medio(r)}'>"
             f"<div class='anf-res-cab'><span class='hora'>{e(r.get('hora_inicio'))}–{e(r.get('hora_fin'))}</span>"
             f"<span class='sub anf-res-dia'>{e(dia)}{e(horarios.fecha_larga(fecha))}</span></div>"
@@ -261,9 +275,9 @@ def _tarjeta_res(r: dict, c: dict | None, hoy: date) -> str:
             f"<div class='sub anf-res-det'>{e(r.get('usuario') or '')}{(' · ' + e(tel)) if tel else ''}{' · reserva web' if web else ''}</div></div>"
             f"<b class='anf-precio'>{e(sim)} {int(r.get('precio') or 0):.2f}</b></div>"
             f"<div class='acc'>{pill}" + (f"<span class='pill gris'>{medio_txt}</span>" if medio_txt and not (pagado and medio in ("yape", "tarjeta")) else "")
-            + (f"<a class='btn sec' href='https://wa.me/{e(''.join(ch for ch in tel if ch.isdigit()))}' target='_blank' rel='noopener' aria-label='WhatsApp a {e(jugador)}'>💬 WhatsApp</a>" if tel else "")
-            + ("" if noshow else (f"<button type='button' class='btn' data-pagar='{e(r.get('id'))}' data-v='1'>✅ Marcar pagada</button>" if not pagado
-               else (f"<button type='button' class='btn sec' data-pagar='{e(r.get('id'))}' data-v='0'>↩ Marcar por cobrar</button>" if medio not in ("yape", "tarjeta") else "")))
+            + (f"<a class='btn sec' href='https://wa.me/{e(''.join(ch for ch in tel if ch.isdigit()))}' target='_blank' rel='noopener' aria-label='WhatsApp a {e(jugador)}'>{iconos.svg('whatsapp', 16, 'ic-l anf-ib')}WhatsApp</a>" if tel else "")
+            + ("" if noshow else (f"<button type='button' class='btn' data-pagar='{e(r.get('id'))}' data-v='1'>{iconos.svg('check', 16, 'ic-l anf-ib')}Marcar pagada</button>" if not pagado
+               else (f"<button type='button' class='btn sec' data-pagar='{e(r.get('id'))}' data-v='0'>{iconos.svg('deshacer', 16, 'ic-l anf-ib')}Marcar por cobrar</button>" if medio not in ("yape", "tarjeta") else "")))
             + ("" if noshow or (pagado and medio in ("yape", "tarjeta")) else f"<button type='button' class='btn sec' data-noshow='{e(r.get('id'))}'>No-show</button>")
             + "</div></div>")
 
@@ -334,7 +348,7 @@ JS_PAGAR = r"""
 function pcgToast(t){var el=document.createElement('div');el.className='toast';el.textContent=t;document.body.appendChild(el);setTimeout(function(){el.classList.add('on')},10);setTimeout(function(){el.classList.remove('on');setTimeout(function(){el.remove()},300)},2600)}
 document.addEventListener('click',async function(ev){var b=ev.target.closest('[data-pagar]');if(!b||b.disabled)return;var id=b.dataset.pagar,v=b.dataset.v==='1',txt=b.innerHTML;b.disabled=true;b.innerHTML='Guardando…';
   try{var r=await fetch('/anfitrion/reserva/'+encodeURIComponent(id)+'/pagado',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pagado:v})});var j=await r.json();
-    if(j.ok){pcgToast(v?'✅ Pago registrado':'↩ Marcada por cobrar');if(window.alPagar){window.alPagar(id,v);return}location.reload();return}
+    if(j.ok){pcgToast(v?'Pago registrado':'Marcada por cobrar');if(window.alPagar){window.alPagar(id,v);return}location.reload();return}
     pcgToast(j.error||'No se pudo guardar.')}catch(e){pcgToast('No se pudo guardar. Revisa tu conexión.')} b.disabled=false;b.innerHTML=txt});
 document.addEventListener('click',async function(ev){var b=ev.target.closest('[data-noshow]');if(!b||b.disabled)return;
   var ok=await pcgConfirmar({titulo:'¿El jugador no vino?',mensaje:'Se marca como no-show: libera la cuenta de por cobrar y, si pagó seña, queda a tu favor.',confirmar:'Marcar no-show',destructivo:true,icono:'🚫'});if(!ok)return;
@@ -379,7 +393,7 @@ def _pro_ok(email: str) -> bool:
 
 
 _RESP_PRO = {"ok": False, "error": "requiere_pro",
-             "mensaje": f"La reserva manual y el bloqueo de horas son parte de {MARCA} Pro. Actívalo en Perfil → 👑 {MARCA} Pro."}
+             "mensaje": f"La reserva manual y el bloqueo de horas son parte de {MARCA} Pro. Actívalo en Perfil → {MARCA} Pro."}
 
 
 @router.get("/anfitrion/calendario", response_class=HTMLResponse)
@@ -499,7 +513,7 @@ def _lista_locales(grupos: dict[str, list[dict]], sel: dict, email: str, vista: 
         dueno = permisos.es_dueno_de(email, c0)
         ok = all(datos.reservable(x) for x in cs)
         zona = _zona(c0)
-        estado = ("✓ Verificado" if ok else "En verificación") + (f" · {zona}" if zona else "")
+        estado = ("Verificado" if ok else "En verificación") + (f" · {zona}" if zona else "")
         items = ""
         for x in cs:
             s = x["id"] == sel["id"]
@@ -533,7 +547,7 @@ def _lista_locales(grupos: dict[str, list[dict]], sel: dict, email: str, vista: 
 def _estado_cancha(c: dict, email: str) -> str:
     """Píldora de la cancha elegida: "✓ Verificada" o el estado REAL del reclamo."""
     if datos.reservable(c):
-        return va.pill("✓ Verificada", "ok")
+        return va.pill("Verificada", "ok", ico="v3_check")
     try:
         est = reclamos.estado(c["id"], (c.get("dueno") or email))
     except Exception:  # noqa: BLE001
@@ -551,7 +565,7 @@ def _ficha_cancha(c: dict, email: str, es_dueno: bool) -> str:
     acc = f"<a class='btn sec' href='/reservar/{quote(c['id'], safe='')}'>Ver ficha pública</a>"
     if es_dueno:
         acc += (f"<a class='btn sec' href='/anfitrion/reglas/{quote(c['id'], safe='')}'>"
-                + ("Reglas de reserva ✓" if _reglas.de_cancha(c) else "Reglas de reserva") + "</a>"
+                + ("Reglas de reserva" + iconos.svg("v3_check", 14, "ic-l mc-ok-ic") if _reglas.de_cancha(c) else "Reglas de reserva") + "</a>"
                 f"<a class='btn' href='/anfitrion/cancha/{quote(c['id'], safe='')}/editar'>Editar</a>")
     return (f"<section class='va-panel mc-ficha' aria-label='Cancha elegida'>{foto}<div class='mc-ficha-t'>"
             f"<h2>{e(c.get('nombre') or 'Cancha')} {_estado_cancha(c, email)}</h2><p>{e(sub)}</p></div>"
@@ -789,7 +803,11 @@ def _mis_canchas(request: Request, volver: str, seccion: str, *, cancha: str = "
               + aviso_ok + _banner_cobros(email) + _avisos_mis_canchas(email, propias, hoy)
               + f"<div class='mc-lado'>{_lista_locales(grupos, c, email, vista, desde)}<div class='mc-der'>{derecha}</div></div>"
               + _MODAL_MC.replace("⟦CLIENTES⟧", ops_cli).replace("⟦SIM⟧", e(_moneda_de(c)[0])).replace("⟦MARCA⟧", MARCA)
-              + f"<script>var CAL={ui.json_js(cfg, ensure_ascii=False)};var RES={ui.json_js(res_json, ensure_ascii=False)};"
+              # Los datos van como JSON aparte: el calendario los vuelve a leer al refrescarse en sitio (v3.5).
+              + f"<script type='application/json' id='mcCalJ'>{ui.json_js(cfg, ensure_ascii=False)}</script>"
+              f"<script type='application/json' id='mcResJ'>{ui.json_js(res_json, ensure_ascii=False)}</script>"
+              "<script>var CAL=JSON.parse(document.getElementById('mcCalJ').textContent);"
+              "var RES=JSON.parse(document.getElementById('mcResJ').textContent);"
               f"var ICO={ui.json_js(ico)};</script><script>{va.JS}{_JS_MC}</script>")
     titulo = {"calendario": "Calendario", "canchas": "Canchas"}.get(seccion, "Mis canchas")
     return ui.shell(titulo, _anf(va.vista(cuerpo, "vmc")), sesion=ses, ancho=True, titulo_tab=f"{titulo} · Modo anfitrión · {MARCA}")
@@ -805,7 +823,7 @@ _MODAL_MC = """
 <div class='mc-menu' id='mcMenu' role='menu' aria-labelledby='mcMenuT' hidden><div class='mc-menu-cab'><b id='mcMenuT'></b><small id='mcMenuS'></small></div>
  <div class='mc-menu-its' id='mcMenuIts'></div></div>
 <div class='modal' id='modalCal' role='dialog' aria-modal='true' aria-labelledby='calTit'><div class='modal-caja mc-modal'>
- <div class='modal-cab'><button type='button' class='cerrar' id='calCerrar' aria-label='Cerrar'>✕</button><h3 id='calTit'>Reserva manual</h3></div>
+ <div class='modal-cab'><button type='button' class='cerrar' id='calCerrar' aria-label='Cerrar'>⟦X16⟧</button><h3 id='calTit'>Reserva manual</h3></div>
  <div class='modal-cuerpo'>
   <p class='sub' id='calSub'></p>
   <div id='calManual' hidden>
@@ -825,7 +843,7 @@ _MODAL_MC = """
   <div class='estado bad mc-err' id='calErr' hidden></div>
  </div>
  <div class='modal-pie'><button type='button' class='limpiar' id='calNo'>Cerrar</button><button type='button' class='btn' id='calSi'>Registrar reserva</button></div>
-</div></div>"""
+</div></div>""".replace("⟦X16⟧", iconos.svg("cerrar", 16))
 
 
 MOTIVOS_CIERRE = {"cerrado": "Cerrado", "feriado": "Feriado", "mantenimiento": "Mantenimiento",
@@ -880,6 +898,16 @@ function online(r){return r.pagado&&(r.medio==='yape'||r.medio==='tarjeta')}
 function estadoTxt(r){return r.noshow?'no vino':(online(r)?'pagada en línea':(r.pagado?'pagada':'cobrar en cancha'))}
 async function post(url,body){var r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})});var j={};try{j=await r.json()}catch(e){}return j}
 function aviso(t,m){if(window.pcgAvisar)pcgAvisar({titulo:t,mensaje:m||'Inténtalo de nuevo.'});}
+// Refresco EN SITIO tras bloquear / reservar / quitar: se vuelve a pedir la página y se cambian solo la
+// grilla y sus datos (sin recargar ni perder el lugar); el foco vuelve al turno tocado. Si algo falla, recarga.
+function refrescar(msg){var k=cel?[cel.dataset.c,cel.dataset.f,cel.dataset.h]:null;
+  return fetch(location.pathname+location.search,{headers:{'Accept':'text/html'}}).then(function(r){if(!r.ok)throw 0;return r.text()}).then(function(t){
+    var d=new DOMParser().parseFromString(t,'text/html'),g=d.getElementById('mcCal'),rj=d.getElementById('mcResJ'),cj=d.getElementById('mcCalJ');
+    if(!g||!rj||!cj||!CALG)throw 0;
+    window.RES=RES=JSON.parse(rj.textContent);window.CAL=CAL=JSON.parse(cj.textContent);
+    CALG.className=g.className;CALG.innerHTML=g.innerHTML;cel=null;origen=null;pcgCargando(false);
+    if(k){var n=CALG.querySelector(".mc-ev[data-c='"+k[0]+"'][data-f='"+k[1]+"'][data-h='"+k[2]+"']");if(n){origen=n;n.focus({preventScroll:true})}}
+    if(msg&&window.pcgToast)pcgToast(msg)}).catch(function(){pcgRecargar(msg)})}
 // ── días (celular): una columna a la vez ──
 var dias=document.querySelector('.mc-dias');
 function elegirDia(i){if(!CALG)return;CALG.dataset.dia=i;if(dias)dias.querySelectorAll('[data-dia]').forEach(function(b){var on=b.dataset.dia===String(i);b.classList.toggle('sel',on);b.setAttribute('aria-pressed',on?'true':'false')})}
@@ -925,6 +953,8 @@ document.addEventListener('click',function(ev){var b=ev.target.closest('.mc-ev')
   if(!MENU.hidden&&!ev.target.closest('#mcMenu'))cerrarMenu(false)});
 FONDO.addEventListener('click',function(){cerrarMenu(true)});
 document.addEventListener('keydown',function(ev){if(ev.key==='Escape'){if(M.classList.contains('open'))cerrarModal();else cerrarMenu(true);return}
+  if(ev.key==='Tab'&&M.classList.contains('open')){var fs=[].filter.call(M.querySelectorAll('button,a[href],input,select,textarea'),function(x){return x.offsetParent!==null&&!x.disabled});
+    if(fs.length){var p0=fs[0],u0=fs[fs.length-1];if(ev.shiftKey&&document.activeElement===p0){ev.preventDefault();u0.focus()}else if(!ev.shiftKey&&document.activeElement===u0){ev.preventDefault();p0.focus()}else if(!M.contains(document.activeElement)){ev.preventDefault();p0.focus()}}return}
   if(MENU.hidden)return;var its=[].slice.call(MENU.querySelectorAll('.mc-mi')),i=its.indexOf(document.activeElement);
   if(ev.key==='ArrowDown'){ev.preventDefault();(its[(i+1)%its.length]||its[0]).focus()}else if(ev.key==='ArrowUp'){ev.preventDefault();(its[(i-1+its.length)%its.length]||its[0]).focus()}});
 window.addEventListener('resize',function(){cerrarMenu(false)});
@@ -951,7 +981,7 @@ $('calCerrar').addEventListener('click',cerrarModal);$('calNo').addEventListener
 $('mCli').addEventListener('change',function(){var c=CAL.clientes[this.value];if(!c)return;$('mNom').value=c.nombre;$('mTel').value=c.telefono||'';$('mEm').value=c.email||''});
 $('calSi').addEventListener('click',async function(){if(!cel||modo!=='manual')return;var b=this;b.disabled=true;err('');
   try{var j=await post('/anfitrion/reserva-manual',{cancha_id:cel.dataset.c,fecha:cel.dataset.b,hora:cel.dataset.h,nombre:$('mNom').value,telefono:$('mTel').value,email:$('mEm').value,precio:parseFloat($('mPre').value),pagado:$('mPag').checked});
-    if(j.ok){pcgRecargar('Reserva registrada');return}err(j.mensaje||j.error||'No se pudo guardar.')}catch(e){err('No se pudo guardar. Revisa tu conexión.')}b.disabled=false});
+    if(j.ok){M.classList.remove('open');pcgCargando('Actualizando…',{demora:300});await refrescar('Reserva registrada');b.disabled=false;return}err(j.mensaje||j.error||'No se pudo guardar.')}catch(e){err('No se pudo guardar. Revisa tu conexión.')}b.disabled=false});
 // pagada / por cobrar desde el detalle (JS_PAGAR) y desde el menú
 window.alPagar=function(id,v){var r=RES[id];if(!r)return;r.pagado=v;var b=document.querySelector(".mc-ev[data-rid='"+id+"']");
   if(b){b.classList.toggle('ok',v);b.classList.toggle('ef',!v);var s=b.querySelector('span');if(s)s.textContent=v?'pagada':'cobrar'}
@@ -963,20 +993,20 @@ async function accion(acc){var b=cel,c=cdat(b.dataset.c),r=RES[b.dataset.rid];
   try{
     if(acc==='bloq'||acc==='desbloq'){pcgCargando(acc==='bloq'?'Bloqueando…':'Desbloqueando…',{demora:250});
       j=await post('/anfitrion/bloqueo',{cancha_id:b.dataset.c,fecha:b.dataset.f,base:b.dataset.b,hora:b.dataset.h,bloquear:acc==='bloq'});
-      if(j.ok){pcgRecargar(acc==='bloq'?'Turno bloqueado':'Turno desbloqueado');return}}
+      if(j.ok){await refrescar(acc==='bloq'?'Turno bloqueado':'Turno desbloqueado');return}}
     else if(acc==='dia'||acc==='desdia'){var bloquear=acc==='dia';
       if(!await pcgConfirmar({titulo:bloquear?'¿Bloquear todo el día?':'¿Desbloquear todo el día?',icono:'📅',confirmar:bloquear?'Bloquear el día':'Desbloquear el día',destructivo:bloquear,
         mensaje:bloquear?'Se bloquean los turnos libres que quedan del '+fechaTxt(b.dataset.b)+' en '+c.nombre+'. Las reservas que ya existen no se tocan.':'Vuelven a quedar libres los turnos bloqueados que quedan del '+fechaTxt(b.dataset.b)+' en '+c.nombre+'.'}))return;
       pcgCargando(bloquear?'Bloqueando el día…':'Desbloqueando el día…');j=await post('/anfitrion/bloqueo-dia',{cancha_id:b.dataset.c,fecha:b.dataset.b,bloquear:bloquear});
-      if(j.ok){pcgRecargar(j.n?(j.n+(j.n===1?' turno ':' turnos ')+(bloquear?'bloqueado':'desbloqueado')+(j.n===1?'':'s')):'No había turnos por cambiar');return}}
+      if(j.ok){await refrescar(j.n?(j.n+(j.n===1?' turno ':' turnos ')+(bloquear?'bloqueado':'desbloqueado')+(j.n===1?'':'s')):'No había turnos por cambiar');return}}
     else if(acc==='pagar'||acc==='porcobrar'){var v=acc==='pagar';j=await post('/anfitrion/reserva/'+encodeURIComponent(r.id)+'/pagado',{pagado:v});
       if(j.ok){if(window.pcgToast)pcgToast(v?'Pago registrado':'Marcada por cobrar');window.alPagar(r.id,v);return}}
     else if(acc==='noshow'){if(!await pcgConfirmar({titulo:'¿El jugador no vino?',mensaje:'Se marca como no-show: libera la cuenta de por cobrar y, si pagó seña, queda a tu favor.',confirmar:'Marcar no-show',destructivo:true,icono:'🚫'}))return;
-      pcgCargando('Guardando…',{demora:250});j=await post('/anfitrion/reserva/'+encodeURIComponent(r.id)+'/noshow',{});if(j.ok){pcgRecargar('Marcado como no-show');return}}
+      pcgCargando('Guardando…',{demora:250});j=await post('/anfitrion/reserva/'+encodeURIComponent(r.id)+'/noshow',{});if(j.ok){await refrescar('Marcado como no-show');return}}
     else if(acc==='quitar'){if(!await pcgConfirmar({titulo:'Quitar reserva manual',mensaje:'El turno vuelve a quedar libre en tu calendario.',confirmar:'Quitar',destructivo:true}))return;
-      pcgCargando('Quitando la reserva…');j=await post('/anfitrion/reserva/'+encodeURIComponent(r.id)+'/quitar',{});if(j.ok){pcgRecargar('Reserva quitada');return}}
+      pcgCargando('Quitando la reserva…');j=await post('/anfitrion/reserva/'+encodeURIComponent(r.id)+'/quitar',{});if(j.ok){await refrescar('Reserva quitada');return}}
     else if(acc==='cancelar'){if(!await pcgConfirmar({titulo:'Cancelar la reserva del jugador',mensaje:'Se le devuelve el 100 % de lo que pagó (cargo por servicio incluido) a su medio de pago y el turno queda libre. El costo de la pasarela de esa devolución se descuenta de tu próxima liquidación.',confirmar:'Cancelar y devolver',destructivo:true}))return;
-      pcgCargando('Cancelando y devolviendo…');j=await post('/anfitrion/reserva/'+encodeURIComponent(r.id)+'/cancelar',{});if(j.ok){pcgRecargar('Reserva cancelada');return}}
+      pcgCargando('Cancelando y devolviendo…');j=await post('/anfitrion/reserva/'+encodeURIComponent(r.id)+'/cancelar',{});if(j.ok){await refrescar('Reserva cancelada');return}}
   }catch(e){j={error:'No se pudo guardar. Revisa tu conexión.'}}
   pcgCargando(false);aviso('No se pudo',(j&&(j.mensaje||j.error))||'Inténtalo de nuevo.')}
 MENU.addEventListener('click',function(ev){var m=ev.target.closest('.mc-mi');if(!m||!m.dataset.acc)return;if(m.dataset.acc!=='wa')ev.preventDefault();accion(m.dataset.acc)});
@@ -1425,12 +1455,12 @@ def _tarjeta_cuenta_cobro(cuenta: dict | None, res: dict, pais_iso: str, ses: di
     la billetera del app (pedido del director, 26-sep-2026). Todo por
     selección (tipo, banco, documento); solo números y titular se escriben."""
     if cuenta:
-        estado = (f"<div class='cc-actual'><span class='ico'>{'🏦' if cuenta.get('tipo') == 'banco' else '📱'}</span>"
+        estado = (f"<div class='cc-actual'><span class='ico'>{iconos.svg('banco' if cuenta.get('tipo') == 'banco' else 'movil', 22)}</span>"
                   f"<div><b>{e(res['etiqueta'])}</b><small>Aquí te transferimos lo que recibes por reservas, ventas y torneos."
                   f"{' Los pagos por Yape/Plin los hacemos a mano; con cuenta bancaria entras al lote automático del banco.' if res.get('canal') == 'manual' and pais_iso == 'PE' else ''}</small></div>"
                   "<button type='button' class='btn sec' id='ccEditar'>Cambiar</button></div>")
     else:
-        estado = ("<div class='cc-actual sin'><span class='ico'>⚠️</span><div><b>Aún no registraste dónde cobrar</b>"
+        estado = (f"<div class='cc-actual sin'><span class='ico'>{iconos.svg('alerta', 20)}</span><div><b>Aún no registraste dónde cobrar</b>"
                   f"<small>{'Ya tienes plata por recibir: ' if hay_pendiente else ''}Regístrala para que {MARCA} pueda transferirte."
                   "</small></div><button type='button' class='btn' id='ccEditar'>Registrar cuenta</button></div>")
     return (f"<section class='va-panel mc-cc' id='cuentaCobro'><h2>Cuenta de cobro</h2>{estado}"
@@ -1477,7 +1507,7 @@ _JS_CUENTA_COBRO = r"""
     fetch('/anfitrion/cuenta-cobro', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)})
       .then(function(r){ return r.json(); })
       .then(function(j){ if(window.pcgCargando) pcgCargando(false); b.disabled = false;
-        if(j.ok){ if(window.pcgIr) pcgIr('/anfitrion/ingresos#cuentaCobro', 'Guardado ✓'); else location.reload(); return; }
+        if(j.ok){ if(window.pcgIr) pcgIr('/anfitrion/ingresos#cuentaCobro', 'Guardado'); else location.reload(); return; }
         err.textContent = j.error || 'No se pudo guardar.'; err.style.display = 'block';
         var campo = {numero:'ccNumero', cci:'ccCci', titular:'ccTitular', doc_numero:'ccDocNum'}[j.campo]; if(campo && $(campo)) $(campo).focus(); })
       .catch(function(){ if(window.pcgCargando) pcgCargando(false); b.disabled = false; err.textContent = 'No se pudo guardar. Revisa tu conexión.'; err.style.display = 'block'; });
@@ -1643,7 +1673,7 @@ def _nota_fotos_local(c: dict) -> str:
         return ""
     cuando = (f"antes del {fotos_locales.fecha_corta(est.get('vence'))}" if est["estado"] == "pendiente"
               else "para volver a mostrar fotos")
-    return (f"<div class='aviso {'warn' if est['estado'] == 'pendiente' else 'err'}' style='margin:10px 0'>📷 Tu local lleva "
+    return (f"<div class='aviso {'warn' if est['estado'] == 'pendiente' else 'err'}' style='margin:10px 0'>{iconos.svg('camara', 16, 'ic-l anf-ib')}Tu local lleva "
             f"<b>{est['n']} de {est['minimo']}</b> fotos propias: sube {est['faltan']} más {cuando}. "
             "Cuentan las fotos que subas en cualquiera de las canchas del local; las de Google no cuentan.</div>")
 
@@ -1663,7 +1693,7 @@ def pagina_editar_cancha(request: Request, cancha_id: str) -> HTMLResponse:
     if not deps:
         deps = ["futbol"]
     principal = catalogos.deporte_principal(deps)
-    dep_ops = [(d, f"{_deporte(d)[1]} {_deporte(d)[0]}") for d in catalogos.DEPORTES_ACTIVOS + [x for x in catalogos.DEPORTES_LEGADO if x in deps]]
+    dep_ops = [(d, f"{_ico_dep(d)}{_deporte(d)[0]}") for d in catalogos.DEPORTES_ACTIVOS + [x for x in catalogos.DEPORTES_LEGADO if x in deps]]
     superficies = catalogos.SUPERFICIES.get(principal, [])
     fotos = _fotos_crudas(c)  # el editor muestra lo que hay en la fila
     # Servicios extra DE ESTA CANCHA (árbitro, petos, clase…), filtrados por
@@ -1687,14 +1717,14 @@ def pagina_editar_cancha(request: Request, cancha_id: str) -> HTMLResponse:
                        f"<label class='precio-serv'{'' if on else ' hidden'}><span>{e(sim)}</span>"
                        f"<input type='number' name='serv_{e(k)}' aria-label='Precio del servicio' min='0.5' step='0.5' inputmode='decimal' value='{precio_txt}' placeholder='Precio'></label></div>")
     local_nombre = (c.get("club") or "").strip() or c["nombre"]
-    amen_txt = " · ".join(f"{catalogos.AMENIDADES[a][1]} {catalogos.AMENIDADES[a][0]}" for a in (c.get("amenidades") or []) if a in catalogos.AMENIDADES) or "ninguno configurado"
+    amen_txt = " · ".join(catalogos.AMENIDADES[a][0] for a in (c.get("amenidades") or []) if a in catalogos.AMENIDADES) or "ninguno configurado"
     loc_txt = " · ".join(f"{x['emoji']} {e(x['nombre'])} {e(sim)} {float(x['precio']):.2f} {_se.etiqueta_tipo(x['tipo'])}" for x in del_local) or "ninguno configurado"
     url_local = f"/anfitrion/local/{e(c['id'])}/editar"
     fotos_html = "".join(
         f"<div class='foto' data-url='{e(u)}'><img src='{e(u)}' alt=''>"
         f"<span class='portada'{'' if i == 0 else ' hidden'}>Portada</span>"
         "<div class='acc'><button type='button' class='mini' data-acc='portada' title='Usar como portada' aria-label='Usar esta foto como portada'>★</button>"
-        "<button type='button' class='mini' data-acc='quitar' title='Quitar' aria-label='Quitar esta foto'>✕</button></div></div>" for i, u in enumerate(fotos))
+        "<button type='button' class='mini' data-acc='quitar' title='Quitar' aria-label='Quitar esta foto'>" + _X_FOTO + "</button></div></div>" for i, u in enumerate(fotos))
     secciones = [("fotos", "Fotos"), ("nombre", "Nombre"), ("deportes", "Deportes y piso"), ("precio", "Precio y promociones"),
                  ("horario", "Horario"), ("extras", "Servicios extra"), ("local", "Tu local")]
     nav = "".join(f"<a href='#sec-{k}' class='edit-nav-it'>{n}</a>" for k, n in secciones)
@@ -1708,7 +1738,7 @@ def pagina_editar_cancha(request: Request, cancha_id: str) -> HTMLResponse:
 <form id='fEdit' class='edit-form' autocomplete='off' novalidate>
  <section class='va-panel edit-sec' id='sec-fotos'><h2>Fotos</h2><p class='sub'>La primera es la portada en Explorar y en la ficha. Hasta {catalogos.MAX_FOTOS} fotos.</p>{_nota_fotos_local(c)}
   <div class='edit-fotos' id='fotos'>{fotos_html}</div>
-  <div class='acciones' style='margin-top:12px'><label class='btn sec' for='inFotos'>📷 Agregar fotos</label><input type='file' id='inFotos' accept='image/*' multiple hidden{' disabled' if not almacen.disponible() else ''}>
+  <div class='acciones' style='margin-top:12px'><label class='btn sec' for='inFotos'>{iconos.svg('camara', 16, 'ic-l anf-ib')}Agregar fotos</label><input type='file' id='inFotos' accept='image/*' multiple hidden{' disabled' if not almacen.disponible() else ''}>
   <span class='sub' id='fotosMsg' style='margin:0'>{'' if almacen.disponible() else 'La subida de fotos desde la web no está disponible en este ambiente; súbelas desde la app.'}</span></div>
  </section>
  <section class='va-panel edit-sec' id='sec-nombre'><h2>Nombre</h2>
@@ -1722,7 +1752,7 @@ def pagina_editar_cancha(request: Request, cancha_id: str) -> HTMLResponse:
  </section>
  <section class='va-panel edit-sec' id='sec-precio'><h2>Precio y promociones</h2>
   {_bloque_precio(sim, c)}
-  <label style='margin-top:18px'>⚡ Hora feliz (descuento en horas valle)</label>
+  <label style='margin-top:18px'>Hora feliz (descuento en horas valle)</label>
   {_chips('descuento_valle', catalogos.DESCUENTOS_VALLE, int(c.get('descuento_valle') or 0), fmt=lambda v: 'Sin descuento' if v == 0 else f'−{v} %')}
   <div id='valleWrap' class='row' style='margin-top:10px'{'' if int(c.get('descuento_valle') or 0) > 0 else ' hidden'}>
    <div><label for='valle_desde'>Desde</label>{_select_hora('valle_desde', c.get('valle_desde') or '07:00')}</div>
@@ -1744,7 +1774,7 @@ def pagina_editar_cancha(request: Request, cancha_id: str) -> HTMLResponse:
   <div class='servs'>{filas_serv}</div>
   <div style='margin-top:18px;padding-top:14px;border-top:1px solid var(--linea,#E4E4E4)'>
    <label for='sugTxt'>¿Tu local ofrece algo que no está en la lista? <span class='req'>lo revisa el equipo de {MARCA} y lo agrega al catálogo</span></label>
-   <div class='acciones' style='align-items:center'><input id='sugTxt' maxlength='120' placeholder='Ej. Frontón, clases de natación, cochera techada' style='flex:1;min-width:220px'><button type='button' class='btn sec' id='btnSug'>💡 Sugerir</button></div>
+   <div class='acciones' style='align-items:center'><input id='sugTxt' maxlength='120' placeholder='Ej. Frontón, clases de natación, cochera techada' style='flex:1;min-width:220px'><button type='button' class='btn sec' id='btnSug'>{iconos.svg('chispa', 16, 'ic-l anf-ib')}Sugerir</button></div>
    <span class='sub' id='sugMsg' style='margin:4px 0 0'></span>
   </div>
  </section>
@@ -1752,7 +1782,7 @@ def pagina_editar_cancha(request: Request, cancha_id: str) -> HTMLResponse:
   <p class='sub' style='margin:6px 0 0'><b>Dirección:</b> {e(c.get('direccion') or '—')}{(' · ' + e(_zona(c))) if _zona(c) else ''}</p>
   <p class='sub' style='margin:6px 0 0'><b>Servicios del local (gratis):</b> {amen_txt}</p>
   <p class='sub' style='margin:6px 0 0'><b>Servicios extra del local:</b> {loc_txt}</p>
-  <div class='acciones' style='margin-top:10px'><a class='btn sec' href='{url_local}'>✏️ Editar local</a></div>
+  <div class='acciones' style='margin-top:10px'><a class='btn sec' href='{url_local}'>{iconos.svg('lapiz', 16, 'ic-l anf-ib')}Editar local</a></div>
  </section>
 </form>
 </div>
@@ -1772,7 +1802,7 @@ function sel(g){return Array.prototype.slice.call(document.querySelectorAll(".ch
 function principal(){for(var i=0;i<CFG.activos.length;i++){if(dep.indexOf(CFG.activos[i])>=0)return CFG.activos[i]}return dep[0]||'futbol'}
 function pintarSup(){var ops=CFG.superficies[principal()]||[];if(ops.indexOf(sup)<0)sup='';
   $('supWrap').innerHTML="<div class='chips' data-grupo='superficie'>"+ops.map(function(o){return "<button type='button' class='chip"+(o===sup?' sel':'')+"' data-g='superficie' data-v='"+o.replace(/'/g,'&#39;')+"'>"+o+"</button>"}).join('')+"</div>"}
-function pintarFotos(){$('fotos').innerHTML=fotos.map(function(u,i){return "<div class='foto' data-url='"+u.replace(/'/g,'&#39;')+"'><img src='"+u.replace(/'/g,'&#39;')+"' alt=''><span class='portada'"+(i?' hidden':'')+">Portada</span><div class='acc'><button type='button' class='mini' data-acc='portada' title='Usar como portada' aria-label='Usar esta foto como portada'>★</button><button type='button' class='mini' data-acc='quitar' title='Quitar' aria-label='Quitar esta foto'>✕</button></div></div>"}).join('')}
+function pintarFotos(){$('fotos').innerHTML=fotos.map(function(u,i){return "<div class='foto' data-url='"+u.replace(/'/g,'&#39;')+"'><img src='"+u.replace(/'/g,'&#39;')+"' alt=''><span class='portada'"+(i?' hidden':'')+">Portada</span><div class='acc'><button type='button' class='mini' data-acc='portada' title='Usar como portada' aria-label='Usar esta foto como portada'>★</button><button type='button' class='mini' data-acc='quitar' title='Quitar' aria-label='Quitar esta foto'>⟦X⟧</button></div></div>"}).join('')}
 function prev(){var p=parseFloat($('precio').value)||0, m=CFG.moneda, d=parseInt(sel('descuento_valle')[0]||'0'), s=parseInt(sel('sena_pct')[0]||'0');
   $('valleWrap').hidden=!(d>0);
   if(d>0){var a=$('valle_desde').value,b=$('valle_hasta').value;$('vallePrev').textContent='De '+a+' a '+b+(b<=a?' (del día siguiente)':'')+' la hora sale a '+m+' '+(p*(100-d)/100).toFixed(2)+' en vez de '+m+' '+p.toFixed(2)+'.'}
@@ -1798,7 +1828,7 @@ $('inFotos').addEventListener('change',async function(){var files=Array.prototyp
     subiendo--}});
 (function(){var pb=$('fidPctBox');if(pb)pb.style.display=(sel('fid_premio')[0]==='descuento')?'':'none'})();
 $('btnSug').addEventListener('click',async function(){var t=$('sugTxt').value.trim(),m=$('sugMsg');if(t.length<3){m.textContent='Cuéntanos qué servicio ofrece tu local.';return}
-  try{var r=await fetch('/anfitrion/servicios/sugerir',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({texto:t,cancha_id:CFG.id})});var j=await r.json();m.textContent=j.ok?'✅ ¡Gracias! Lo revisamos y te avisamos cuando esté disponible.':(j.error||'No se pudo enviar.');if(j.ok)$('sugTxt').value=''}catch(e){m.textContent='No se pudo enviar. Revisa tu conexión.'}});
+  try{var r=await fetch('/anfitrion/servicios/sugerir',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({texto:t,cancha_id:CFG.id})});var j=await r.json();m.textContent=j.ok?'¡Gracias! Lo revisamos y te avisamos cuando esté disponible.':(j.error||'No se pudo enviar.');if(j.ok)$('sugTxt').value=''}catch(e){m.textContent='No se pudo enviar. Revisa tu conexión.'}});
 $('btnGuardar').addEventListener('click',async function(){var btn=this,msg=$('msgGuardar');if(subiendo>0){msg.textContent='Espera a que terminen de subir las fotos.';return}
   var serv=[];document.querySelectorAll('.serv.sel').forEach(function(r){serv.push({clave:r.dataset.serv,precio:parseFloat(r.querySelector('input').value)||0})});
   var body=Object.assign({nombre:$('nombre').value,deportes:dep,superficie:sup},pcgPrecioBody(),{
@@ -1813,7 +1843,7 @@ $('btnGuardar').addEventListener('click',async function(){var btn=this,msg=$('ms
   btn.disabled=false});
 prev();
 })();
-"""
+""".replace("⟦X⟧", _X_FOTO)
 
 
 def _validar_edicion(c: dict, b: dict) -> tuple[dict | None, str, str]:
@@ -1970,7 +2000,7 @@ def pagina_editar_local(request: Request, cancha_id: str) -> HTMLResponse:
                        f"<span class='sub' style='margin:0;font-size:12px'>{_se.etiqueta_tipo(x['tipo'])}</span>"
                        f"<label class='precio-serv'{'' if on else ' hidden'}><span>{e(sim)}</span>"
                        f"<input type='number' name='serv_{e(k)}' aria-label='Precio del servicio' min='0.5' step='0.5' inputmode='decimal' value='{precio_txt}' placeholder='Precio'></label></div>")
-    lista = "".join(f"<li>{_deporte(h.get('deporte'))[1]} <a href='/anfitrion/cancha/{e(h['id'])}/editar'>{e(h['nombre'])}</a> · {e(_deporte(h.get('deporte'))[0])}</li>" for h in hermanas)
+    lista = "".join(f"<li>{_ico_dep(h.get('deporte'))} <a href='/anfitrion/cancha/{e(h['id'])}/editar'>{e(h['nombre'])}</a> · {e(_deporte(h.get('deporte'))[0])}</li>" for h in hermanas)
     # TARJETA DE FIDELIDAD del local (sep-2026): cada N reservas pagadas, una
     # hora gratis o un % de descuento. Se guarda igual en todas las canchas.
     fid = _fid.config_de(next((h for h in hermanas if _fid.activa_en(h)), c))
@@ -1978,9 +2008,9 @@ def pagina_editar_local(request: Request, cancha_id: str) -> HTMLResponse:
     fid_html = (
         "<p class='sub'>Como una tarjeta de sellos: el jugador ve su progreso en la ficha y, al llegar a la meta, el premio se aplica solo al reservar (app y web). "
         "Cuentan las reservas PAGADAS del jugador en cualquiera de tus canchas; el premio lo asumes tú (sale de tu liquidación).</p>"
-        "<label>¿Activar la tarjeta?</label>" + _chips("fid_activa", [("1", "✅ Sí, premiar a mis clientes"), ("0", "No por ahora")], {"1" if fid["activa"] else "0"}) +
+        "<label>¿Activar la tarjeta?</label>" + _chips("fid_activa", [("1", "Sí, premiar a mis clientes"), ("0", "No por ahora")], {"1" if fid["activa"] else "0"}) +
         "<label style='margin-top:14px'>Cada cuántas reservas</label>" + _chips("fid_meta", [(str(m), f"{m} reservas") for m in _fid.METAS], {str(fid["meta"])}) +
-        "<label style='margin-top:14px'>Premio</label>" + _chips("fid_premio", [("hora_gratis", "🎁 Una hora gratis (el turno más barato del bloque)"), ("descuento", "🏷️ Descuento en la siguiente reserva")], {fid["premio"]}) +
+        "<label style='margin-top:14px'>Premio</label>" + _chips("fid_premio", [("hora_gratis", "Una hora gratis (el turno más barato del bloque)"), ("descuento", "Descuento en la siguiente reserva")], {fid["premio"]}) +
         "<div id='fidPctBox'><label style='margin-top:14px'>Descuento</label>" + _chips("fid_pct", [(str(d), f"{d} %") for d in _fid.DESCUENTOS], {str(fid["descuentoPct"])}) + "</div>"
         "<label style='margin-top:14px'>Cuentan las reservas de los últimos</label>" + _chips("fid_ventana", [(str(v), ventana_txt[v]) for v in _fid.VENTANAS], {str(fid["ventanaDias"])}) +
         "<label style='margin-top:14px'>Qué reservas cuentan</label>" + _chips("fid_aplica", [("todas", "Todas las pagadas (en línea o en la cancha)"), ("online", "Solo las pagadas en línea")], {fid["aplica"]}) +
@@ -2006,13 +2036,13 @@ def pagina_editar_local(request: Request, cancha_id: str) -> HTMLResponse:
 <div class='edit-grid'>
 <nav class='edit-nav'>{nav}</nav>
 <form id='fLocal' class='edit-form' autocomplete='off' novalidate>
- <section class='va-panel edit-sec' id='sec-fotos'><h2>📷 Fotos del local</h2>
+ <section class='va-panel edit-sec' id='sec-fotos'><h2>Fotos del local</h2>
   <p class='sub'>Sube fotos reales de tu local (cancha, ingreso, vestuarios…). {MARCA} necesita al menos <b>{min_local or 3}</b> fotos tuyas.{plazo_txt}
   Las marcadas <b>Google</b> son temporales: no cuentan y se quitarán; puedes quitarlas tú cuando subas las tuyas. La primera foto es la portada.</p>
   <div id='contFotos' class='aviso' style='margin:10px 0'></div>
   <div class='edit-fotos' id='fotos'></div>
-  <div class='acciones' style='margin-top:12px'><label class='btn sec' for='inFotos'>📷 Subir fotos del local</label><input type='file' id='inFotos' accept='image/*' multiple hidden{' disabled' if not almacen.disponible() else ''}>
-  <button type='button' class='btn sec' id='btnSinGoogle' hidden>🧹 Quitar las de Google</button>
+  <div class='acciones' style='margin-top:12px'><label class='btn sec' for='inFotos'>{iconos.svg('camara', 16, 'ic-l anf-ib')}Subir fotos del local</label><input type='file' id='inFotos' accept='image/*' multiple hidden{' disabled' if not almacen.disponible() else ''}>
+  <button type='button' class='btn sec' id='btnSinGoogle' hidden>{iconos.svg('basura', 16, 'ic-l anf-ib')}Quitar las de Google</button>
   <span class='sub' id='fotosMsg' style='margin:0'>{'' if almacen.disponible() else 'La subida de fotos desde la web no está disponible en este ambiente; súbelas desde la app.'}</span></div>
  </section>
  <section class='va-panel edit-sec' id='sec-local'><h2>Nombre y dirección</h2>
@@ -2023,17 +2053,17 @@ def pagina_editar_local(request: Request, cancha_id: str) -> HTMLResponse:
   <p class='sub' style='font-size:13px' id='pinTxt'>Zona: {e(_zona(c)) or '—'}. Los jugadores llegan con este punto (Cómo llegar).</p>
  </section>
  <section class='va-panel edit-sec' id='sec-amenidades'><h2>Servicios del local</h2><p class='sub'>Gratis para el jugador. Salen como filtros en Explorar y se aplican a todas las canchas.</p>
-  {_chips('amenidades', [(k, f'{ico} {e(n)}') for k, (n, ico) in catalogos.AMENIDADES.items()], set(amen), multi=True)}
+  {_chips('amenidades', [(k, _ico_amen(k) + e(n)) for k, (n, _ico) in catalogos.AMENIDADES.items()], set(amen), multi=True)}
  </section>
  <section class='va-panel edit-sec' id='sec-extras'><h2>Servicios extra del local</h2><p class='sub'>De pago, del recinto (piscina, sauna, entrada general…): el jugador los agrega al reservar cualquiera de tus canchas. Por reserva, por persona (el jugador elige cuántas) o por turno.</p>
   <div class='servs'>{filas_serv}</div>
   <div style='margin-top:18px;padding-top:14px;border-top:1px solid var(--linea,#E4E4E4)'>
    <label for='sugTxt'>¿Tu local ofrece algo que no está en la lista? <span class='req'>lo revisa el equipo de {MARCA} y lo agrega al catálogo</span></label>
-   <div class='acciones' style='align-items:center'><input id='sugTxt' maxlength='120' placeholder='Ej. Frontón, clases de natación, cochera techada' style='flex:1;min-width:220px'><button type='button' class='btn sec' id='btnSug'>💡 Sugerir</button></div>
+   <div class='acciones' style='align-items:center'><input id='sugTxt' maxlength='120' placeholder='Ej. Frontón, clases de natación, cochera techada' style='flex:1;min-width:220px'><button type='button' class='btn sec' id='btnSug'>{iconos.svg('chispa', 16, 'ic-l anf-ib')}Sugerir</button></div>
    <span class='sub' id='sugMsg' style='margin:4px 0 0'></span>
   </div>
  </section>
- <section class='va-panel edit-sec' id='sec-fidelidad'><h2>🎁 Tarjeta de fidelidad</h2>{fid_html}</section>
+ <section class='va-panel edit-sec' id='sec-fidelidad'><h2>{iconos.svg('regalo', 16, 'ic-l anf-ib')}Tarjeta de fidelidad</h2>{fid_html}</section>
  <section class='va-panel edit-sec' id='sec-canchas'><h2>Canchas de este local</h2><p class='sub'>Precio, horario, piso, fotos y servicios propios (árbitro, petos…) se editan en cada una.</p>
   <ul class='sub' style='margin:0 0 0 18px'>{lista}</ul>
   <div class='acciones' style='margin-top:10px'><a class='btn sec' href='/anfitrion/cancha/{e(c['id'])}/agregar'>＋ Agregar cancha a este local</a></div>
@@ -2081,18 +2111,18 @@ document.addEventListener('click',function(ev){var b=ev.target.closest('.chip[da
   if(g==='servicios'){var row=b.closest('.serv');row.classList.toggle('sel');b.classList.toggle('sel');row.querySelector('.precio-serv').hidden=!row.classList.contains('sel');if(row.classList.contains('sel'))row.querySelector('input').focus();return}
   b.classList.toggle('sel')});
 $('btnSug').addEventListener('click',async function(){var t=$('sugTxt').value.trim(),m=$('sugMsg');if(t.length<3){m.textContent='Cuéntanos qué servicio ofrece tu local.';return}
-  try{var r=await fetch('/anfitrion/servicios/sugerir',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({texto:t,cancha_id:CFG.id})});var j=await r.json();m.textContent=j.ok?'✅ ¡Gracias! Lo revisamos y te avisamos cuando esté disponible.':(j.error||'No se pudo enviar.');if(j.ok)$('sugTxt').value=''}catch(e){m.textContent='No se pudo enviar. Revisa tu conexión.'}});
+  try{var r=await fetch('/anfitrion/servicios/sugerir',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({texto:t,cancha_id:CFG.id})});var j=await r.json();m.textContent=j.ok?'¡Gracias! Lo revisamos y te avisamos cuando esté disponible.':(j.error||'No se pudo enviar.');if(j.ok)$('sugTxt').value=''}catch(e){m.textContent='No se pudo enviar. Revisa tu conexión.'}});
 // ── FOTOS DEL LOCAL: propias (cuentan) y de Google (temporales, se quitan) ──
 var fotos=(CFG.fotos||[]).slice(),subiendo=0;
 function esc(t){return String(t).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function pintarFotos(){var box=$('fotos');if(!box)return;
   box.innerHTML=fotos.map(function(f,i){return "<div class='foto' data-url='"+esc(f.url)+"'><img src='"+esc(f.url)+"' alt=''>"+
     (i===0?"<span class='portada'>Portada</span>":"")+(f.propia?"":"<span class='portada' style='left:auto;right:8px;top:auto;bottom:8px;background:#5F6368;color:#fff'>Google</span>")+
-    "<div class='acc'><button type='button' class='mini' data-acc='portada' title='Usar como portada' aria-label='Usar esta foto como portada'>★</button><button type='button' class='mini' data-acc='quitar' title='Quitar' aria-label='Quitar esta foto'>✕</button></div></div>"}).join('')||
+    "<div class='acc'><button type='button' class='mini' data-acc='portada' title='Usar como portada' aria-label='Usar esta foto como portada'>★</button><button type='button' class='mini' data-acc='quitar' title='Quitar' aria-label='Quitar esta foto'>⟦X⟧</button></div></div>"}).join('')||
     "<p class='sub' style='margin:0'>Aún no hay fotos. Sube las de tu local.</p>";
   var n=fotos.filter(function(f){return f.propia}).length,g=fotos.length-n,m=CFG.minFotos||0,c=$('contFotos');
-  if(c){if(m>0&&n<m){c.className='aviso warn';c.innerHTML='📷 Llevas <b>'+n+' de '+m+'</b> fotos propias: sube '+(m-n)+' más.'}
-        else{c.className='aviso ok';c.innerHTML='✅ Tu local tiene <b>'+n+'</b> fotos propias'+(g?' · aún muestras '+g+' de Google: quítalas para usar solo las tuyas.':'.')}}
+  if(c){if(m>0&&n<m){c.className='aviso warn';c.innerHTML='Llevas <b>'+n+' de '+m+'</b> fotos propias: sube '+(m-n)+' más.'}
+        else{c.className='aviso ok';c.innerHTML='Tu local tiene <b>'+n+'</b> fotos propias'+(g?' · aún muestras '+g+' de Google: quítalas para usar solo las tuyas.':'.')}}
   var bg=$('btnSinGoogle');if(bg)bg.hidden=!(g>0&&n>0)}
 pintarFotos();
 document.addEventListener('click',function(ev){var a=ev.target.closest('#fotos .mini');if(!a)return;var u=a.closest('.foto').dataset.url,i=-1;
@@ -2119,7 +2149,7 @@ $('btnGuardar').addEventListener('click',async function(){var btn=this,msg=$('ms
     if(j.ok){location.href=j.url||'/anfitrion/canchas';return}msg.classList.add('err');msg.textContent=j.error||'No se pudo guardar.';if(j.campo){var el=document.getElementById('sec-'+j.campo);if(el)el.scrollIntoView({behavior:'smooth'})}}
   catch(e){msg.classList.add('err');msg.textContent='No se pudo guardar. Revisa tu conexión.'}btn.disabled=false});
 })();
-"""
+""".replace("⟦X⟧", _X_FOTO)
 
 
 @router.post("/anfitrion/local/{cancha_id}/editar")
@@ -2481,7 +2511,7 @@ def pagina_nueva_cancha(request: Request, nombre: str = "", direccion: str = "",
     # un legado se precargan solo las fotos que ya están en SU carpeta.
     min_fotos = fotos_reclamo.minimo()
     previas_propias = fotos_reclamo.de_cancha(existente) if existente else []
-    dep_ops = [(d, f"{_deporte(d)[1]} {_deporte(d)[0]}") for d in catalogos.DEPORTES_ACTIVOS]
+    dep_ops = [(d, f"{_ico_dep(d)}{_deporte(d)[0]}") for d in catalogos.DEPORTES_ACTIVOS]
     cfg = {"id": nuevo_id, "existente": bool(existente), "pre": pre, "lat": la, "lng": ln, "iso": iso, "place": place[:120], "superficies": catalogos.SUPERFICIES,
            "activos": catalogos.DEPORTES_ACTIVOS, "nombres": {d: _deporte(d)[0] for d in catalogos.DEPORTES_ACTIVOS},
            "maxFotos": catalogos.MAX_FOTOS, "storage": almacen.disponible(), "tel": catalogos.TEL_PREFIJO,
@@ -2511,7 +2541,7 @@ def pagina_nueva_cancha(request: Request, nombre: str = "", direccion: str = "",
              "<label for='busca'>Busca tu local en Google Maps <span class='req'>rellena nombre, dirección y ubicación</span></label>"
              "<input id='busca' maxlength='80' placeholder='Ej. Campo deportivo Edu Jr.' autocomplete='off'><div id='resBusca' class='res-busca' hidden></div>")
     amen = ("" if existente else
-            va.panel(_chips('amenidades', [(k, f"{ico} {e(n)}") for k, (n, ico) in catalogos.AMENIDADES.items()], set(), multi=True),
+            va.panel(_chips('amenidades', [(k, _ico_amen(k) + e(n)) for k, (n, _ico) in catalogos.AMENIDADES.items()], set(), multi=True),
                      "Servicios del local", "Marca lo que ofrece tu local (gratis para el jugador). Salen como filtros en Explorar."))
     ubic = (f"<p class='wz-txt'>Para enviar tienes que estar <b>en el local</b> con la ubicación activada (a menos de {int(config.RECLAMO_UBICACION_MAX_M)} m "
             "del punto del mapa): así confirmamos que el local existe y que estás ahí. Hazlo desde tu celular.</p>"
@@ -2524,7 +2554,7 @@ def pagina_nueva_cancha(request: Request, nombre: str = "", direccion: str = "",
 <div class='wz'>
  <aside class='wz-izq'>
   <nav class='va-panel wz-pasos' aria-label='Pasos'><small class='wz-eti'>Pasos</small><ol>{pasos_html}</ol></nav>
-  <div class='wz-que'><b>¿Qué pasa al publicar?</b><p>{'Esta cancha ya está en ' + MARCA + ' pero nadie la administra. ' if existente else ''}Tu local queda <b>“En verificación”</b>. El equipo de {MARCA} revisa tu reclamo con tus fotos propias y la ubicación del local; al aprobarlo aparece con el sello ✓ Verificado y empieza a recibir reservas. Te avisamos por WhatsApp y en la app.</p></div>
+  <div class='wz-que'><b>¿Qué pasa al publicar?</b><p>{'Esta cancha ya está en ' + MARCA + ' pero nadie la administra. ' if existente else ''}Tu local queda <b>“En verificación”</b>. El equipo de {MARCA} revisa tu reclamo con tus fotos propias y la ubicación del local; al aprobarlo aparece con el sello «Verificado» y empieza a recibir reservas. Te avisamos por WhatsApp y en la app.</p></div>
  </aside>
  <form id='fNueva' class='wz-centro' autocomplete='off' novalidate>
   <div class='wz-paso' id='wzPaso1' data-paso='1'>
@@ -2676,17 +2706,17 @@ async function subir(file,tipo){var blob=await comprimir(file,1600);var r=await 
 var msgBase=$('msgGuardar').innerHTML;
 // FOTOS PROPIAS obligatorias: contador "3 de 3 fotos ✓" y botón deshabilitado con la explicación.
 function actualizarEnvio(){var m=CFG.minFotos||0,n=fotos.length,ok=n>=m,c=$('fotosCont'),btn=$('btnGuardar'),msg=$('msgGuardar');
-  if(c){c.textContent=(ok?Math.min(n,m)+' de '+m+' fotos ✓':n+' de '+m+' fotos');c.className='pill '+(ok?'ok':'warn')}
+  if(c){c.textContent=(ok?Math.min(n,m)+' de '+m+' fotos':n+' de '+m+' fotos');c.className='pill '+(ok?'ok':'warn')}
   if(!m)return;btn.disabled=!ok;
   if(!ok){msg.classList.remove('err');if(paso===4)msg.innerHTML='Sube al menos <b>'+m+' fotos de tu local</b> para enviar (llevas '+n+'). Las de Google no cuentan: no se pueden guardar y las tuyas prueban que el local existe.'}
   else if(msg.innerHTML.indexOf('Sube al menos')===0)msg.innerHTML=msgBase}
-function pintarFotos(){$('fotos').innerHTML=fotos.map(function(u,i){return "<div class='foto' data-url='"+esc(u)+"'><img src='"+esc(u)+"' alt=''><span class='portada'"+(i?' hidden':'')+">Portada</span><div class='acc'><button type='button' class='mini' data-acc='portada' title='Usar como portada' aria-label='Usar esta foto como portada'>★</button><button type='button' class='mini' data-acc='quitar' title='Quitar' aria-label='Quitar esta foto'>✕</button></div></div>"}).join('');actualizarEnvio();vivo()}
+function pintarFotos(){$('fotos').innerHTML=fotos.map(function(u,i){return "<div class='foto' data-url='"+esc(u)+"'><img src='"+esc(u)+"' alt=''><span class='portada'"+(i?' hidden':'')+">Portada</span><div class='acc'><button type='button' class='mini' data-acc='portada' title='Usar como portada' aria-label='Usar esta foto como portada'>★</button><button type='button' class='mini' data-acc='quitar' title='Quitar' aria-label='Quitar esta foto'>⟦X⟧</button></div></div>"}).join('');actualizarEnvio();vivo()}
 document.addEventListener('click',function(ev){var a=ev.target.closest('.foto .mini');if(!a)return;var u=a.closest('.foto').dataset.url,i=fotos.indexOf(u);if(a.dataset.acc==='quitar'&&i>=0)fotos.splice(i,1);if(a.dataset.acc==='portada'&&i>0){fotos.splice(i,1);fotos.unshift(u)}pintarFotos()});
 $('inFotos').addEventListener('change',async function(){var files=Array.prototype.slice.call(this.files||[]);this.value='';var msg=$('fotosMsg');
   for(var i=0;i<files.length;i++){if(fotos.length>=CFG.maxFotos){msg.textContent='Máximo '+CFG.maxFotos+' fotos.';break}subiendo++;msg.textContent='Subiendo foto '+(i+1)+' de '+files.length+'…';
     try{var j=await subir(files[i],'foto');if(j.ok){fotos.push(j.url);pintarFotos();msg.textContent='';guardarBorrador(true)}else msg.textContent=j.error||'No se pudo subir.'}catch(e){msg.textContent='No se pudo subir la foto.'}subiendo--}});
 $('inEvid').addEventListener('change',async function(){var f=this.files&&this.files[0];this.value='';if(!f)return;subiendo++;$('evidMsg').textContent='Subiendo…';
-  try{var j=await subir(f,'evidencia');if(j.ok){evid=j.url;$('evidMsg').textContent='Prueba adjunta ✓'}else $('evidMsg').textContent=j.error||'No se pudo subir.'}catch(e){$('evidMsg').textContent='No se pudo subir.'}subiendo--});
+  try{var j=await subir(f,'evidencia');if(j.ok){evid=j.url;$('evidMsg').textContent='Prueba adjunta'}else $('evidMsg').textContent=j.error||'No se pudo subir.'}catch(e){$('evidMsg').textContent='No se pudo subir.'}subiendo--});
 // ── vista previa "Así lo verán los jugadores" + "Para publicar necesitas" (en vivo) ──
 function sim(){return $('monSpan').textContent||'S/'}
 function precioN(){return parseFloat(($('precio')||{}).value)||0}
@@ -2749,7 +2779,7 @@ function txtDist(dm){return dm>=1000?(dm/1000).toFixed(1)+' km':Math.round(dm)+'
 if($('wzUbicar'))$('wzUbicar').addEventListener('click',async function(){var t=$('wzUbicTxt');t.textContent='Leyendo tu ubicación…';var u=await ubicacionAhora();
   if(!u){t.textContent='No pudimos leer tu ubicación. Actívala y permite el acceso.';return}solLat=u.lat;solLng=u.lng;
   if(lat==null){t.textContent='Primero marca el punto del local en el paso 1.';return}var dm=distM(lat,lng,u.lat,u.lng);
-  t.textContent=dm<=CFG.ubicMaxM?'✓ Estás en el local ('+txtDist(dm)+' del punto).':'Estás a '+txtDist(dm)+' del punto: tienes que estar en el local (a menos de '+Math.round(CFG.ubicMaxM)+' m).'});
+  t.textContent=dm<=CFG.ubicMaxM?'Estás en el local ('+txtDist(dm)+' del punto).':'Estás a '+txtDist(dm)+' del punto: tienes que estar en el local (a menos de '+Math.round(CFG.ubicMaxM)+' m).'});
 $('btnGuardar').addEventListener('click',async function(){var btn=this,msg=$('msgGuardar');if(subiendo>0){msg.textContent='Espera a que terminen de subir las fotos.';return}
   if(fotos.length<(CFG.minFotos||0)){actualizarEnvio();ir(2);return}
   // UBICACIÓN obligatoria: el celular debe estar en el local (≤ CFG.ubicMaxM del punto).
@@ -2770,7 +2800,7 @@ $('btnGuardar').addEventListener('click',async function(){var btn=this,msg=$('ms
   catch(e){if(window.pcgCargando)pcgCargando(false);msg.classList.add('err');msg.textContent='No se pudo registrar. Revisa tu conexión.'}btn.disabled=false;var m=CFG.minFotos||0;if(m&&fotos.length<m)btn.disabled=true});
 pintarFotos();ir(1,false);
 })();
-"""
+""".replace("⟦X⟧", _X_FOTO)
 
 
 def _validar_registro(b: dict, email: str) -> tuple[list[dict] | None, dict, str, str]:
@@ -3050,7 +3080,7 @@ def pagina_agregar_cancha(request: Request, cancha_id: str, deporte: str = "") -
     activo = datos.reservable(l)
     sim, _ = _moneda_de(l)
     dep_ini = deporte if deporte in catalogos.DEPORTES_ACTIVOS else ""
-    dep_ops = [(d, f"{_deporte(d)[1]} {_deporte(d)[0]}") for d in catalogos.DEPORTES_ACTIVOS]
+    dep_ops = [(d, f"{_ico_dep(d)}{_deporte(d)[0]}") for d in catalogos.DEPORTES_ACTIVOS]
     auto = {d: _nombre_auto(ses["email"], l, d) for d in catalogos.DEPORTES_ACTIVOS}
     # FOTOS PROPIAS (decisión del director, 2-oct-2026): la cancha hereda las
     # fotos del local; si el local tiene menos del mínimo, se piden las que faltan.
@@ -3064,13 +3094,13 @@ def pagina_agregar_cancha(request: Request, cancha_id: str, deporte: str = "") -
   <p class='sub'>{_texto_fotos_obligatorias(min_fotos)} Tu local tiene {len(heredadas)}: <b>sube {faltan_fotos} más</b> para agregar esta cancha.</p>
   <div class='pill warn' id='fotosCont' style='display:inline-block;margin:2px 0 10px'>0 de {faltan_fotos} fotos</div>
   <div class='edit-fotos' id='fotos'></div>
-  <div class='acciones' style='margin-top:12px'><label class='btn sec' for='inFotos'>📷 Agregar fotos</label><input type='file' id='inFotos' accept='image/*' multiple hidden{'' if almacen.disponible() else ' disabled'}>
+  <div class='acciones' style='margin-top:12px'><label class='btn sec' for='inFotos'>{iconos.svg('camara', 16, 'ic-l anf-ib')}Agregar fotos</label><input type='file' id='inFotos' accept='image/*' multiple hidden{'' if almacen.disponible() else ' disabled'}>
   <span class='sub' id='fotosMsg' style='margin:0'>{'' if almacen.disponible() else 'La subida de fotos no está disponible en este ambiente; súbelas desde la app.'}</span></div>
  </section>"""
-    lista = "".join(f"<li>{_deporte(c.get('deporte'))[1]} {e(c['nombre'])} · {e(_deporte(c.get('deporte'))[0])}"
+    lista = "".join(f"<li>{_ico_dep(c.get('deporte'))} {e(c['nombre'])} · {e(_deporte(c.get('deporte'))[0])}"
                     + ("" if datos.reservable(c) else " <span class='pill warn'>Aún sin verificar</span>") + "</li>" for c in hermanas)
-    estado = ("<div class='aviso ok'>✓ El local ya está verificado: la cancha nueva queda <b>activa al instante</b> y recibe reservas.</div>" if activo else
-              "<div class='aviso'>⏳ El local está en verificación: la cancha nueva se <b>activará junto con él</b> cuando lo aprobemos. No hace falta otro reclamo.</div>")
+    estado = ("<div class='aviso ok'>" + iconos.svg('check', 16, 'ic-l anf-ib') + "El local ya está verificado: la cancha nueva queda <b>activa al instante</b> y recibe reservas.</div>" if activo else
+              "<div class='aviso'>" + iconos.svg('espera', 16, 'ic-l anf-ib') + "El local está en verificación: la cancha nueva se <b>activará junto con él</b> cuando lo aprobemos. No hace falta otro reclamo.</div>")
     cuerpo = f"""
 {va.cabecera(f'Agrega una cancha a {local}', 'Se suma al local (misma dirección, fotos, servicios y dueño). Solo dinos qué cancha es. Puedes agregar varias del mismo deporte o de otro deporte.', volver=_url_mc(l['id']))}
 <div class='edit-grid'><nav class='edit-nav'><a href='#sec-cancha' class='edit-nav-it'>¿Qué cancha agregas?</a><a href='#sec-precio' class='edit-nav-it'>Precio y horario</a></nav>
@@ -3114,11 +3144,11 @@ function esc(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').
 // Fotos que le FALTAN al local para el mínimo (van a la carpeta de la cancha nueva).
 var msgBase=$('msgGuardar').innerHTML;
 function actualizarEnvio(){var m=CFG.faltanFotos||0;if(!m)return;var n=fotos.length,ok=n>=m,c=$('fotosCont'),btn=$('btnGuardar'),msg=$('msgGuardar');
-  if(c){c.textContent=(ok?m+' de '+m+' fotos ✓':n+' de '+m+' fotos');c.className='pill '+(ok?'ok':'warn')}
-  btn.disabled=!ok;if(!ok){msg.classList.remove('err');msg.innerHTML='📷 Sube <b>'+m+' foto'+(m>1?'s':'')+' de tu local</b> para agregar la cancha (llevas '+n+').'}else if(msg.innerHTML.indexOf('📷')===0)msg.innerHTML=msgBase}
+  if(c){c.textContent=(ok?m+' de '+m+' fotos':n+' de '+m+' fotos');c.className='pill '+(ok?'ok':'warn')}
+  btn.disabled=!ok;if(!ok){msg.classList.remove('err');msg.innerHTML='Sube <b>'+m+' foto'+(m>1?'s':'')+' de tu local</b> para agregar la cancha (llevas '+n+').'}else if(msg.innerHTML.indexOf('Sube <b>')===0)msg.innerHTML=msgBase}
 if(CFG.faltanFotos){
   function comprimir(file,M){return new Promise(function(res,rej){var img=new Image(),url=URL.createObjectURL(file);img.onload=function(){var w=img.width,h=img.height,k=Math.min(1,M/Math.max(w,h));var cv=document.createElement('canvas');cv.width=Math.round(w*k);cv.height=Math.round(h*k);cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);URL.revokeObjectURL(url);cv.toBlob(function(b){b?res(b):rej(new Error('img'))},'image/jpeg',0.85)};img.onerror=function(){URL.revokeObjectURL(url);rej(new Error('img'))};img.src=url})}
-  var pintarFotos=function(){$('fotos').innerHTML=fotos.map(function(u){return "<div class='foto' data-url='"+esc(u)+"'><img src='"+esc(u)+"' alt=''><div class='acc'><button type='button' class='mini' data-acc='quitar' title='Quitar' aria-label='Quitar esta foto'>✕</button></div></div>"}).join('');actualizarEnvio()};
+  var pintarFotos=function(){$('fotos').innerHTML=fotos.map(function(u){return "<div class='foto' data-url='"+esc(u)+"'><img src='"+esc(u)+"' alt=''><div class='acc'><button type='button' class='mini' data-acc='quitar' title='Quitar' aria-label='Quitar esta foto'>⟦X⟧</button></div></div>"}).join('');actualizarEnvio()};
   document.addEventListener('click',function(ev){var a=ev.target.closest('.foto .mini');if(!a)return;var i=fotos.indexOf(a.closest('.foto').dataset.url);if(i>=0)fotos.splice(i,1);pintarFotos()});
   $('inFotos').addEventListener('change',async function(){var files=Array.prototype.slice.call(this.files||[]);this.value='';var msg=$('fotosMsg');
     for(var i=0;i<files.length;i++){if(fotos.length>=CFG.maxFotos){msg.textContent='Máximo '+CFG.maxFotos+' fotos.';break}subiendo++;msg.textContent='Subiendo foto '+(i+1)+' de '+files.length+'…';
@@ -3143,7 +3173,7 @@ $('btnGuardar').addEventListener('click',async function(){var btn=this,msg=$('ms
     if(j.ok){location.href=j.url||'/anfitrion/canchas';return}msg.classList.add('err');msg.textContent=j.error||'No se pudo agregar.';if(j.campo){var el=document.getElementById('sec-'+j.campo);if(el)el.scrollIntoView({behavior:'smooth'})}}
   catch(e){msg.classList.add('err');msg.textContent='No se pudo agregar. Revisa tu conexión.'}btn.disabled=fotos.length<(CFG.faltanFotos||0)});
 })();
-"""
+""".replace("⟦X⟧", _X_FOTO)
 
 
 def _validar_agregada(b: dict, l: dict, email: str) -> tuple[dict | None, str, str]:
@@ -3257,7 +3287,7 @@ def aviso_fotos_reclamo(email: str, c: dict, mias: list[dict] | None = None) -> 
     falta = max(0, m - len(fotos_reclamo.de_cancha(rc)))
     if not falta:
         return ""
-    return (f"<div class='aviso warn' style='margin:12px 0 0'>📷 <b>{fotos_reclamo.texto_faltan(falta)}.</b> "
+    return (f"<div class='aviso warn' style='margin:12px 0 0'>{iconos.svg('camara', 16, 'ic-l anf-ib')}<b>{fotos_reclamo.texto_faltan(falta)}.</b> "
             "<span class='sub' style='margin:0'>Las fotos de Google no cuentan: sus términos no permiten guardarlas, y las tuyas prueban que el local existe.</span> "
             f"<a href='/anfitrion/cancha/{quote(rc['id'], safe='')}/editar#sec-fotos' style='font-weight:700;white-space:nowrap'>Subir fotos ›</a></div>")
 
@@ -3310,7 +3340,7 @@ def pagina_modulo_app(request: Request, modulo: str) -> HTMLResponse:
     _k, titulo, desc, color, ico, _href, _web = it
     cuerpo = (f"<div class='anf-hero'><a class='volver' href='/anfitrion' aria-label='Volver'>‹</a><h1>{e(titulo)}</h1><p>{e(desc)}</p></div>"
               "<div class='panel' style='max-width:640px;margin:22px auto 0;text-align:center'>"
-              f"<span class='anf-item-ico' style='background:{color}'>{ico}</span>"
+              f"<span class='anf-item-ico' style='background:{color}'>{iconos.svg(ico, 26)}</span>"
               f"<h2 style='margin-top:12px'>{e(titulo)} está en la app</h2>"
               f"<p class='sub'>Esta sección se administra desde la app de {MARCA} con la misma cuenta de Google. "
               "La versión web llegará más adelante.</p>"

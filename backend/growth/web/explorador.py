@@ -21,7 +21,8 @@ from web import catalogos, datos, descubrir, horarios, iconos, marca, miniaturas
 from web.ui import e
 import academia_plan as _ap
 from config import MARCA  # noqa: E402 — nombre y dominio de marca (un solo lugar)
-from web.comun import (AMENIDAD_NOMBRE, CIUDAD_DEFECTO, DEPORTES, DIAS_ADELANTE, NOMBRE_PAIS, PLAY_URL, _deporte,
+from web.estilos_v2 import DEPORTES_ILUSTRADOS
+from web.comun import (dep_attr, AMENIDAD_NOMBRE, CIUDAD_DEFECTO, DEPORTES, DIAS_ADELANTE, NOMBRE_PAIS, PLAY_URL, _deporte,
                        _deportes_de, _fotos, _moneda_de, _no_encontrada, _pais_de, _sin_google, _zona)
 from web.disponibilidad import _es_iso
 from web.ficha import _titulo_local
@@ -55,7 +56,7 @@ _JS_EXPLORAR = (r"""
   // país); al buscar por zona/nombre el radio no aplica.
   var RADIOS = [5, 10, 20, 30], radio = 10;
   try { var rg = parseInt(localStorage.getItem('pcg_radio') || '', 10); if(RADIOS.indexOf(rg) >= 0) radio = rg; } catch(e){}
-  var pend = {q: '', fecha: '', hora: '', cerca: false}; // lo elegido en el buscador; se aplica al pulsar Buscar (como Airbnb)
+  var pend = {q: '', fecha: '', hora: '', cerca: false}; // lo elegido en el buscador; se aplica al pulsar Buscar
   var favs = {};
   try { favs = JSON.parse(localStorage.getItem('pcg_fav') || '{}') || {}; } catch(e){}
   function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
@@ -108,6 +109,29 @@ _JS_EXPLORAR = (r"""
     var i = Math.round(box.scrollLeft / Math.max(1, box.clientWidth));
     var dots = box.parentNode.querySelectorAll('.dots i'); dots.forEach(function(d, j){ d.style.background = j === i ? '#fff' : 'rgba(255,255,255,.6)'; });
   }, true);
+  var PAG = 12, orden = 'cerca';
+  // ── orden de la lista (v3.5): más cercanas · menor precio · mejor calificadas ──
+  function reordenar(){
+    document.querySelectorAll('.grupo-pais, .grupo-aca').forEach(function(g){
+      var grid = g.querySelector('.lst-grid'); if(!grid) return;
+      var hijos = Array.prototype.slice.call(grid.children);
+      hijos.forEach(function(h, i){ if(h.dataset.i0 === undefined) h.dataset.i0 = i; });
+      var num = function(x, k, def){ var v = parseFloat(x.dataset[k]); return isNaN(v) ? def : v; };
+      var base = function(a, b){ return yo ? num(a, 'd', 1e9) - num(b, 'd', 1e9) : num(a, 'i0', 0) - num(b, 'i0', 0); };
+      var modo = g.classList.contains('grupo-aca') ? 'cerca' : orden;
+      hijos.sort(function(a, b){
+        if(modo === 'precio') return (num(a, 'pnum', 1e9) - num(b, 'pnum', 1e9)) || base(a, b);
+        if(modo === 'rate') return (num(b, 'rate', 0) - num(a, 'rate', 0)) || (num(b, 'nres', 0) - num(a, 'nres', 0)) || base(a, b);
+        return base(a, b); });
+      hijos.forEach(function(h){ grid.appendChild(h); });
+    });
+  }
+  var selO = $('selOrden');
+  if(selO) selO.addEventListener('change', function(){
+    orden = selO.value;
+    if(orden === 'cerca' && !yo){ ubicar(true); }   // sin ubicación aún: se pide y ordena al llegar
+    reordenar(); aplicar();
+  });
   // ── filtros (buscador, deporte, fecha, solo verificadas, precio máx) ──
   function pasaBase(c){
     if(filtro.q && c.dataset.q !== filtro.q && c.dataset.t.indexOf(filtro.q) < 0) return false;
@@ -143,6 +167,26 @@ _JS_EXPLORAR = (r"""
       var bm = $('descMas'), restoD = visD.length - DESC_MAX;
       if(bm){ bm.style.display = (!abiertoD && restoD > 0) ? '' : 'none';
         if(restoD > 0) $('btnDescMas').textContent = 'Ver ' + restoD + ' cancha' + (restoD === 1 ? '' : 's') + ' más'; } }
+    // Paginación progresiva: PAG tarjetas por bloque y "Mostrar más canchas"; con una búsqueda o un
+    // filtro activo se muestran todas las coincidencias.
+    var todo = !!(filtro.q || filtro.hora || filtro.cerca || nFiltros(fil));
+    document.querySelectorAll('.grupo-pais, .grupo-aca').forEach(function(g){
+      var grid = g.querySelector('.lst-grid'); if(!grid) return;
+      var vis = Array.prototype.filter.call(grid.children, function(c){ return c.style.display !== 'none'; });
+      var lim = todo ? vis.length : (g._lim || PAG), resto = vis.length - lim;
+      Array.prototype.forEach.call(grid.children, function(c){ c.classList.remove('pag-extra'); });
+      vis.forEach(function(c, i){ c.classList.toggle('pag-extra', i >= lim); });
+      var pm = g.querySelector('.pag-mas');
+      if(resto > 0){
+        if(!pm){ pm = document.createElement('div'); pm.className = 'pag-mas'; pm.innerHTML = '<button type="button" class="btn sec"></button>'; g.appendChild(pm);
+          pm.firstChild.addEventListener('click', function(){ g._lim = (g._lim || PAG) + PAG; aplicar(); }); }
+        pm.style.display = ''; pm.firstChild.textContent = 'Mostrar más ' + (g.classList.contains('grupo-aca') ? 'academias' : 'canchas') + ' (' + resto + ' restante' + (resto === 1 ? '' : 's') + ')';
+      } else if(pm){ pm.style.display = 'none'; }
+    });
+    var rc = $('resCuenta'); if(rc){ var que = C.dep === 'academias' ? ['academia', 'academias'] : ['local', 'locales'];
+      // Solo lo publicado en la plataforma (locales o academias); las canchas descubiertas van en su propia sección.
+      var nr = Array.prototype.filter.call(document.querySelectorAll(C.dep === 'academias' ? '.grupo-aca .lst' : '#grupos .lst'), function(c){ return c.style.display !== 'none'; }).length;
+      rc.textContent = nr ? (nr + ' ' + que[nr === 1 ? 0 : 1] + (yo && !filtro.q ? ' a ' + radio + ' km de ti' : '')) : ''; }
     var v = $('vacio'); if(v){ v.style.display = n ? 'none' : '';
       if(!n && v.dataset.base !== undefined){
         var why = (yo && !filtro.q && !filtro.hora) ? (C.dep === 'academias' ? 'No hay academias a ' + radio + ' km de ti.' : 'No hay canchas a ' + radio + ' km de ti.') + (radio < 30 ? ' Amplía la distancia o busca otra zona.' : ' Busca otra zona por nombre.')
@@ -156,7 +200,7 @@ _JS_EXPLORAR = (r"""
   // Deporte: lo filtra el SERVIDOR (?deporte=), las pestañas son enlaces normales (SEO, sin JS).
   var sQ = $('sQ'), sF = $('sF'), sH = $('sH');
   if(sQ) sQ.addEventListener('input', function(){ pend.cerca = false; pend.q = sQ.value.trim().toLowerCase(); });
-  // ── fecha + hora: calendario tipo Airbnb y panel de horas ──
+  // ── fecha + hora: calendario y panel de horas ──
   var DIAS = ['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'], MESES = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
   var MESES_L = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
   function iso(d){ return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }
@@ -244,8 +288,10 @@ _JS_EXPLORAR = (r"""
     // Con fecha + hora, el servidor dice qué canchas tienen un turno LIBRE que cubra esa hora.
     if(!filtro.fecha || !filtro.hora) return;
     var k = filtro.fecha + '|' + filtro.hora; if(libres[k]) return;
+    var gr = $('grupos'), fin = function(){ if(gr){ gr.classList.remove('cargando'); gr.removeAttribute('aria-busy'); } };
+    if(gr){ gr.classList.add('cargando'); gr.setAttribute('aria-busy', 'true'); }   // pulso suave mientras responde
     fetch('/web/libres?fecha=' + filtro.fecha + '&hora=' + filtro.hora).then(function(r){ return r.json(); })
-      .then(function(j){ if(j && j.ok){ libres[k] = j.libres || {}; aplicar(); } }).catch(function(){});
+      .then(function(j){ fin(); if(j && j.ok){ libres[k] = j.libres || {}; aplicar(); } }).catch(fin);
   }
   var paneles = ['sugDonde', 'panCuando', 'panHora'];
   function abrirPanel(id){ paneles.forEach(function(p){ var el = $(p); if(el) el.classList.toggle('open', p === id); }); if(id === 'panCuando') pintarCal(); if(id === 'panHora') pintarHoras(); }
@@ -305,7 +351,7 @@ _JS_EXPLORAR = (r"""
     });
   }
   function buscar(){
-    // Aquí recién se APLICA lo elegido (zona, fecha, hora), como el botón de Airbnb.
+    // Aquí recién se APLICA lo elegido (zona, fecha, hora).
     abrirPanel(null);
     if(sQ && !pend.cerca){ pend.q = sQ.value.trim().toLowerCase(); recordar(sQ.value); }
     if(pend.hora && horaPasada(pend.hora)) ponerHora('', true);
@@ -335,7 +381,7 @@ _JS_EXPLORAR = (r"""
       })
       .catch(function(){ busqGoogle[q] = 'listo'; aplicar(); });
   }
-  // ── Filtros tipo Airbnb (modal): amenidades, tipo, precio, superficie, duración ──
+  // ── Filtros (modal): amenidades, tipo, precio, superficie, duración ──
   var fil = {am: {}, tipo: '', sup: '', dur: 0, min: 0, max: 0}, filTmp = null, precioMon = '', pRango = [0, 0];
   var modal = $('modalFiltros'), bFil = $('btnFiltros');
   function copiaFil(f){ return {am: Object.assign({}, f.am), tipo: f.tipo, sup: f.sup, dur: f.dur, min: f.min, max: f.max}; }
@@ -426,11 +472,7 @@ _JS_EXPLORAR = (r"""
     }
     cards().forEach(function(c){ var d = km(yo.lat, yo.lng, parseFloat(c.dataset.lat), parseFloat(c.dataset.lng)); c.dataset.d = d;
       var el = c.querySelector('.dist'); if(el) el.textContent = 'a ' + fmtKm(d); });
-    document.querySelectorAll('.grupo-pais, .grupo-aca').forEach(function(g){
-      var grid = g.querySelector('.lst-grid'); if(!grid) return;
-      var hijos = Array.prototype.slice.call(grid.children).sort(function(a, b){ return parseFloat(a.dataset.d) - parseFloat(b.dataset.d); });
-      hijos.forEach(function(h){ grid.appendChild(h); });
-    });
+    reordenar();
     var ta = document.querySelector('.grupo-aca .cerca'); if(ta) ta.textContent = '· las más cercanas a ti primero';
     var propio = document.querySelector('.grupo-pais[data-pais="' + pais + '"]');
     if(propio && propio.parentNode){ propio.parentNode.insertBefore(propio, $('grupos').firstChild); var t = propio.querySelector('.cerca'); if(t) t.textContent = '· las más cercanas a ti primero'; }
@@ -444,7 +486,7 @@ _JS_EXPLORAR = (r"""
   function pintarRadio(){
     var u = $('ubicTxt'); if(!u || !yo) return;
     u.innerHTML = (C.dep === 'academias' ? 'Academias' : 'Canchas') + ' a <select id="selRadio" aria-label="Distancia máxima">' +
-      RADIOS.map(function(r){ return '<option value="' + r + '"' + (r === radio ? ' selected' : '') + '>' + r + ' km</option>'; }).join('') + '</select> de ti, las más cercanas primero.';
+      RADIOS.map(function(r){ return '<option value="' + r + '"' + (r === radio ? ' selected' : '') + '>' + r + ' km</option>'; }).join('') + '</select> de ti<span class="ubic-ext">, las más cercanas primero.</span>';
     $('selRadio').addEventListener('change', function(){ radio = parseInt(this.value, 10) || 10; try { localStorage.setItem('pcg_radio', String(radio)); } catch(e){} aplicar(); ajustarMapa(); });
   }
   function ajustarMapa(){
@@ -476,7 +518,7 @@ _JS_EXPLORAR = (r"""
     // OpenStreetMap: nunca se pide foto a Google (placeholder del deporte) y
     // va la atribución de la licencia ODbL.
     var esOsm = c.fuente === 'osm';
-    var foto = fs.length ? fs.slice(0, 3).map(function(u, i){ return fotoImg(u, ms[i]); }).join('') : '<div class="sinfoto"' + (esOsm ? '' : ' data-buscar="1"') + '>' + (c.emoji || '🏟️') + '</div>';
+    var foto = fs.length ? fs.slice(0, 3).map(function(u, i){ return fotoImg(u, ms[i]); }).join('') : '<div class="sinfoto"' + (esOsm ? '' : ' data-buscar="1"') + (C.ilus.indexOf(c.deporte) >= 0 ? ' data-dep="' + c.deporte + '"' : '') + '>' + (c.emoji || '🏟️') + '</div>';
     var extra = fs.length > 1 ? '<button class="flecha izq" aria-label="Anterior">‹</button><button class="flecha der" aria-label="Siguiente">›</button><div class="dots">' + fs.slice(0, 3).map(function(){ return '<i></i>'; }).join('') + '</div>' : '';
     var hrefLugar = '/lugar/' + encodeURIComponent(c.id) + '?nombre=' + encodeURIComponent(c.nombre) + '&direccion=' + encodeURIComponent(c.direccion) + '&lat=' + c.lat + '&lng=' + c.lng + '&deporte=' + encodeURIComponent(c.deporte);
     return '<a class="lst pend" href="' + hrefLugar + '" data-id="' + esc(c.id) + '" data-lat="' + c.lat + '" data-lng="' + c.lng + '" data-ok="0" data-deps="' + esc(c.deporte) + '" data-nombre="' + esc(c.nombre) + '" data-sub="' + esc(c.direccion) + '" data-precio="' + esc(c.deporte_nombre) + '" data-emoji="' + esc(c.emoji || '') + '" data-t="' + esc((c.nombre + ' ' + c.direccion).toLowerCase()) + '" data-q="' + esc(c.q || '') + '"' + (yo && c.km != null ? ' data-d="' + c.km + '"' : '') + '>' +
@@ -484,8 +526,8 @@ _JS_EXPLORAR = (r"""
       '<div class="lb"><div class="l1"><b>' + esc(c.nombre) + '</b><span class="rate">' + esc(c.deporte_nombre) + '</span></div>' +
       '<div class="l2">' + esc(c.direccion) + '</div><div class="l2"><span class="dist">' + (c.km != null ? 'a ' + fmtKm(c.km) : '') + '</span>' +
       (esOsm ? ' <span class="wa osm-atrib" data-wa="https://www.openstreetmap.org/copyright" style="font-size:12px;color:#717171">© OpenStreetMap</span>' : '') + '</div>' +
-      '<div class="l3"><span class="app">📲 Reservar en la app</span> <span class="app">📍 <span class="ir" data-lat="' + c.lat + '" data-lng="' + c.lng + '">Cómo llegar</span></span> ' +
-      '<span class="app reclamar" data-id="' + esc(c.id) + '" data-nombre="' + esc(c.nombre) + '" data-dir="' + esc(c.direccion) + '" data-lat="' + c.lat + '" data-lng="' + c.lng + '" data-dep="' + esc(c.deporte) + '">🏷️ ¿Es tuya? Reclámala</span></div></div></a>';
+      '<div class="l3"><span class="app">Reservar en la app</span> <span class="app">⟪pin⟫ <span class="ir" data-lat="' + c.lat + '" data-lng="' + c.lng + '">Cómo llegar</span></span> ' +
+      '<span class="app reclamar" data-id="' + esc(c.id) + '" data-nombre="' + esc(c.nombre) + '" data-dir="' + esc(c.direccion) + '" data-lat="' + c.lat + '" data-lng="' + c.lng + '" data-dep="' + esc(c.deporte) + '">⟪etiqueta⟫ ¿Es tuya? Reclámala</span></div></div></a>';
   }
   document.addEventListener('click', function(ev){ var g = ev.target.closest('.ir'); if(!g) return; ev.preventDefault(); ev.stopPropagation();
     window.open('https://www.google.com/maps/search/?api=1&query=' + g.dataset.lat + ',' + g.dataset.lng, '_blank'); });
@@ -566,9 +608,9 @@ _JS_EXPLORAR = (r"""
     }
     mapa = L.map('mapa', {scrollWheelZoom: true}).setView(C.centro, 12);
     // Mover el mapa NO busca solo (cada búsqueda nueva en Google cuesta): sale
-    // el botón "Buscar en esta zona", como en Airbnb (oct-2026, factura Places).
+    // el botón "Buscar en esta zona"  (oct-2026, factura Places).
     var btnZona = document.createElement('button');
-    btnZona.type = 'button'; btnZona.className = 'btn-zona'; btnZona.textContent = '🔎 Buscar canchas en esta zona';
+    btnZona.type = 'button'; btnZona.className = 'btn-zona'; btnZona.textContent = 'Buscar canchas en esta zona';
     btnZona.style.display = 'none';
     $('mapa').appendChild(btnZona);
     L.DomEvent.disableClickPropagation(btnZona);
@@ -639,7 +681,7 @@ _JS_EXPLORAR = (r"""
   var expl = $('expl'), btnMapa = $('btnMapa');
   function verMapa(on){
     expl.classList.toggle('con-mapa', on);
-    btnMapa.innerHTML = on ? '<span>Mostrar lista</span> ☰' : '<span>Mostrar mapa</span> 🗺️';
+    btnMapa.innerHTML = on ? '<span>Mostrar lista</span>⟪todas⟫' : '<span>Mostrar mapa</span>⟪mapa⟫';
     try { localStorage.setItem('pcg_mapa', on ? '1' : '0'); } catch(e){}
     if(on){ pintarMapa(); setTimeout(function(){ if(mapa) mapa.invalidateSize(); }, 60); }
   }
@@ -654,6 +696,8 @@ _JS_EXPLORAR = (r"""
   try { if(localStorage.getItem('pcg_mapa') === '1' && window.innerWidth > 900) verMapa(true); } catch(e){}
 })();
 """).replace('⟦MARCA⟧', MARCA)
+for _k in ("pin", "auricular", "etiqueta", "mapa", "todas"):   # íconos de línea dentro del JS (comillas dobles: el JS usa simples)
+    _JS_EXPLORAR = _JS_EXPLORAR.replace(f"⟪{_k}⟫", iconos.svg(_k, 15).replace("'", '"'))
 
 _LUPA = ("<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='3' stroke-linecap='round'>"
          "<circle cx='11' cy='11' r='7'/><path d='M20 20l-3.5-3.5'/></svg>")
@@ -689,7 +733,7 @@ def _nav_explorar(dep: str, ses: dict | None = None, zonas: list[tuple[str, int]
     tabs = "".join(f"<a class='cat{' sel' if k == dep else ''}' href='/canchas{('?deporte=' + k) if k else ''}' data-dep='{k}'>"
                    f"<span class='ico'>{iconos.svg(k or 'todas', 20) or ico}</span>{n}</a>" for k, n, ico in cats)
     sug_zonas = "".join(
-        f"<button type='button' class='it' data-zona='{e(z)}'><span class='ic'>📍</span>"
+        f"<button type='button' class='it' data-zona='{e(z)}'><span class='ic'>{iconos.svg('pin', 20)}</span>"
         f"<div><b>{e(z)}</b><small>{n} cancha{'s' if n != 1 else ''}</small></div></button>"
         for z, n in (zonas or []))
     horas = "".join(
@@ -707,7 +751,7 @@ def _nav_explorar(dep: str, ses: dict | None = None, zonas: list[tuple[str, int]
         "<div class='sug' id='sugDonde'>"
         "<div id='sugRecientes' style='display:none'><h5>Búsquedas recientes</h5><div id='sugRecientesLista'></div></div>"
         "<h5>Zonas sugeridas</h5>"
-        "<button type='button' class='it cerca' data-cerca='1'><span class='ic'>🧭</span>"
+        f"<button type='button' class='it cerca' data-cerca='1'><span class='ic'>{iconos.svg('cerca', 20) or iconos.svg('pin', 20)}</span>"
         "<div><b>Cerca de ti</b><small>Descubre canchas a tu alrededor</small></div></button>"
         f"{sug_zonas}</div>"
         # Calendario bajo "Cuándo" (dos meses, como Airbnb)
@@ -720,12 +764,14 @@ def _nav_explorar(dep: str, ses: dict | None = None, zonas: list[tuple[str, int]
         "<div class='cal-atajos' id='calAtajos'></div></div>"
         # Horas bajo "Hora"
         "<div class='sug der hora-panel' id='panHora'>"
-        "<button type='button' class='it' data-hora=''><span class='ic'>🕐</span>"
+        f"<button type='button' class='it' data-hora=''><span class='ic'>{iconos.svg('reloj', 20)}</span>"
         "<div><b>Cualquier hora</b><small>Muestra todas las canchas abiertas</small></div></button>"
         "<div class='hora-aviso' id='horaAviso' style='display:none'>Hoy ya no quedan horas por delante. Elige otro día en “Cuándo”.</div>"
         f"{horas}</div>"
         "</div>")
-    return ui.cabecera(tabs=tabs, busq=busq, ses=ses, volver="/", extra_banda=barra)
+    # Rediseño v3: sin banner; el título visible (<h1>) va sobre el catálogo (`_explorar`).
+    return ui.cabecera(tabs=tabs, busq=busq, ses=ses, volver="/", extra_banda=barra,
+                       seccion="academias" if dep == "academias" else "canchas")
 
 
 AMENIDAD_ICONO = {**{k: v[1] for k, v in catalogos.AMENIDADES.items()},
@@ -756,7 +802,7 @@ def _barra_filtros(lista: list[dict]) -> str:
     # Rediseño azul: va DENTRO de la franja del buscador (cabecera), con "Filtros" al final como en el PDF.
     return ("<div class='barra-filtros'>"
             f"<div class='qchips'>{chips}</div>"
-            f"<button type='button' class='filtros' id='btnFiltros'>{iconos.svg('filtros', 18)} Filtros<span class='n' id='nFiltros' style='display:none'></span></button></div>")
+            f"<button type='button' class='filtros' id='btnFiltros'>{iconos.svg('filtros', 18)}<span class='tx'>Filtros</span><span class='n' id='nFiltros' style='display:none'></span></button></div>")
 
 
 def _modal_filtros(lista: list[dict]) -> str:
@@ -860,9 +906,9 @@ def _tarjeta(canchas: list[dict] | dict, ratings: dict | tuple | None = None, fe
     if fs:
         fotos = "".join(miniaturas.img(u, prioridad=prioridad and i == 0) for i, u in enumerate(fs[:5]))
     elif _sin_google(c):  # plazo de fotos propias vencido: sin Google
-        fotos = f"<div class='sinfoto'>{_deporte(c.get('deporte'))[1]}</div>"
+        fotos = f"<div class='sinfoto'{dep_attr(c.get('deporte'))}>{_deporte(c.get('deporte'))[1]}</div>"
     else:
-        fotos = f"<div class='sinfoto' data-buscar='1'>{_deporte(c.get('deporte'))[1]}</div>"
+        fotos = f"<div class='sinfoto' data-buscar='1'{dep_attr(c.get('deporte'))}>{_deporte(c.get('deporte'))[1]}</div>"
     extra = ""
     if len(fs) > 1:
         extra = ("<button class='flecha izq' aria-label='Anterior'>‹</button><button class='flecha der' aria-label='Siguiente'>›</button>"
@@ -926,20 +972,21 @@ def _tarjeta(canchas: list[dict] | dict, ratings: dict | tuple | None = None, fe
     precio_html = f"<b>{e(sim)} {ptxt}</b> <span style='color:var(--tenue)'>{e(unidad)}</span>"
     if desde:
         precio_html = f"<span style='color:var(--tenue)'>desde</span> " + precio_html
-    l3 = (f"<div class='l3'>{precio_html}</div>" if ok else
-          f"<div class='l3'>{precio_html}<br><span class='app'>📲 Reservar en la app</span></div>")
+    fila = f"<span class='pr'>{precio_html}</span><span class='dist'></span>"
+    l3 = (f"<div class='l3 fila'>{fila}</div>" if ok else
+          f"<div class='l3 fila'>{fila}<span class='app'>Reservar en la app</span></div>")
     # Debajo del local, la(s) cancha(s): una sola → su nombre; varias → "N canchas".
     canchas_txt = cs[0]["nombre"] if n == 1 and cs[0]["nombre"].strip().lower() != local.strip().lower() else n_txt
     return (f"<a class='lst{'' if ok else ' pend'}' href='{e(href)}' data-base='{e(base)}' data-id='{e(c['id'])}' data-ids='{e(' '.join(x['id'] for x in cs))}' data-t='{e(texto)}' "
             f"data-ap='{e(ap_txt)}' data-ci='{e(ci_txt)}' data-paso='{int(c.get('duracion_slot_min') or 60)}' data-pasos='{e(' '.join(str(pv) for pv in pasos))}' "
             f"data-am='{e(' '.join(ams))}' data-sup='{e(' '.join(sups))}' data-mon='{e(sim)}' "
             f"data-deps='{e(' '.join(deps))}' data-lat='{c.get('lat')}' data-lng='{c.get('lng')}' data-nombre='{e(local)}' data-club='{e(c.get('club', ''))}' "
-            f"data-sub='{e(sub)}' data-precio='{e(desde)}{e(sim)} {ptxt}' data-pnum='{pmin:.2f}' data-ok='{1 if ok else 0}'>"
+            f"data-sub='{e(sub)}' data-precio='{e(desde)}{e(sim)} {ptxt}' data-pnum='{pmin:.2f}' data-rate='{(suma / n_res) if n_res else 0:.2f}' data-nres='{n_res}' data-ok='{1 if ok else 0}'>"
             f"<div class='foto'><div class='fotos'>{fotos}</div>{badge}"
             f"<button class='corazon' aria-label='Guardar'>{_CORAZON}</button>{extra}</div>"
             f"<div class='lb'><div class='l1'><b>{e(local)}</b>{rate}</div>"
             f"<div class='l2'>{e(sub)}</div>"
-            f"<div class='l2'>{e(canchas_txt)} · {e(deps_txt)} · {e(ap_txt)}–{e(ci_txt)} · {e(paso_txt)} min <span class='dist'></span></div>"
+            f"<div class='l2'>{e(canchas_txt)} · {e(deps_txt)} · {e(ap_txt)}–{e(ci_txt)} · {e(paso_txt)} min</div>"
             f"{l3}</div></a>")
 
 
@@ -1000,7 +1047,7 @@ def _tarjeta_academia(a: dict) -> str:
     programas = {str(p.get("programa") or p.get("nombre") or "") for p in (a.get("planes") or []) if isinstance(p, dict)}
     desde = f"<b>{e(sim)} {min(precios):.0f}</b> <span style='color:var(--tenue)'>al mes desde</span>" if precios else "<span style='color:var(--tenue)'>Consulta precios</span>"
     fs = [u for u in ([a.get("logoUrl")] + list(a.get("fotos") or [])) if isinstance(u, str) and u.startswith("http")]
-    foto = "".join(miniaturas.img(u) for u in fs[:3]) if fs else f"<div class='sinfoto'>{emoji}</div>"
+    foto = "".join(miniaturas.img(u) for u in fs[:3]) if fs else f"<div class='sinfoto'{dep_attr(a.get('deporte'))}>{emoji}</div>"
     extra = ""
     if len(fs) > 1:
         extra = ("<button class='flecha izq' aria-label='Anterior'>‹</button><button class='flecha der' aria-label='Siguiente'>›</button>"
@@ -1010,8 +1057,8 @@ def _tarjeta_academia(a: dict) -> str:
     if tel and not tel.startswith(pref) and len(tel) <= 10:
         tel = pref + tel
     # OJO: la tarjeta ya es un <a>; un <a> anidado rompe el HTML (el navegador parte la tarjeta). Va como <span> con manejador, igual que "Cómo llegar".
-    wa = (f" <span class='app'>💬 <span class='wa' data-wa='https://wa.me/{tel}?text=' + quote(f'Hola, vi tu academia en {MARCA}') + '>WhatsApp</span></span>" if tel else "")
-    ir = (f" <span class='app'>📍 <span class='ir' data-lat='{a.get('lat')}' data-lng='{a.get('lng')}'>Cómo llegar</span></span>" if a.get("lat") or a.get("lng") else "")
+    wa = (f" <span class='app'>{iconos.svg('whatsapp', 15)} <span class='wa' data-wa='{e(ui.enlace_whatsapp(f'Hola, vi tu academia en {MARCA}', tel))}'>WhatsApp</span></span>" if tel else "")
+    ir = (f" <span class='app'>{iconos.svg('pin', 15)} <span class='ir' data-lat='{a.get('lat')}' data-lng='{a.get('lng')}'>Cómo llegar</span></span>" if a.get("lat") or a.get("lng") else "")
     sub = ui.unir_lugar(a.get("sedeClub"), a.get("zona"), sep=" · ")
     n_prog = len([x for x in programas if x])
     texto = f"{a.get('nombre', '')} {a.get('sedeClub', '')} {a.get('zona', '')} {dep_nombre} academia clases".lower()
@@ -1022,8 +1069,8 @@ def _tarjeta_academia(a: dict) -> str:
     ver = "<span class='app'>Ver academia</span>"
     return (f"<a class='lst aca' href='/academia/{e(a['id'])}' data-id='ac:{e(a['id'])}' data-t='{e(texto)}' data-deps='{e(dep)}' "
             f"data-lat='{a.get('lat') or ''}' data-lng='{a.get('lng') or ''}' data-nombre='{e(a.get('nombre', ''))}' data-sub='{e(sub)}' "
-            f"data-precio='🎓 {e(dep_nombre)}' data-ok='1'>"
-            f"<div class='foto'><div class='fotos'>{foto}</div><span class='badge aca'>🎓 Academia</span>{extra}</div>"
+            f"data-precio='Academia · {e(dep_nombre)}' data-ok='1'>"
+            f"<div class='foto'><div class='fotos'>{foto}</div><span class='badge aca'>{iconos.svg('academias', 15)} Academia</span>{extra}</div>"
             f"<div class='lb'><div class='l1'><b>{e(a.get('nombre', ''))}</b><span class='rate'>{emoji} {e(dep_nombre)}</span></div>"
             f"<div class='l2'>{e(sub) or e(a.get('descripcion', '')[:60])}</div>"
             f"<div class='l2'>{(str(n_prog) + ' programa' + ('s' if n_prog != 1 else '') + ' · ') if n_prog else ''}<span class='dist'></span></div>"
@@ -1074,16 +1121,26 @@ def _explorar(deporte: str = "", fecha: str = "", request: Request | None = None
     dep_txt = catalogos.NOMBRE_DEPORTE.get(dep, "") if dep and not solo_aca else ""
     if zona_nombre:
         h1 = f"Canchas de {dep_txt} en {zona_nombre}" if dep_txt else f"Canchas en {zona_nombre}"
-        encabezado = (f"<h1 style='font-size:26px;margin:18px 0 2px'>{e(h1)}</h1>"
-                      f"<p class='sub' style='margin:0 0 6px'>{_n_locales(len(_agrupar_locales(lista)))} con turnos y precios "
-                      f"a la vista. Reserva y paga en línea en {e(MARCA)}.</p>")
+        encabezado = (f"<div class='expl-cab'><h1>{e(h1)}</h1>"
+                      f"<p class='sub'>{_n_locales(len(_agrupar_locales(lista)))} con turnos y precios "
+                      f"a la vista. Reserva y paga en línea en {e(MARCA)}.</p></div>")
     else:
         # Título para buscadores y lectores de pantalla (la portada no tenía h1).
         h1 = ("Academias deportivas cerca de ti" if solo_aca else
               f"Reserva canchas de {dep_txt or catalogos.frase_deportes(catalogos.deportes_activos())} cerca de ti")
-        encabezado = f"<h1 class='sr-only'>{e(h1)}</h1>"
-    cuerpo = (encabezado + "<div class='ubic-mini'><span>📍</span><span id='ubicTxt'>Permite tu ubicación para ver primero las canchas más cercanas.</span>"
+        # Rediseño v3: el <h1> es VISIBLE y va pegado al catálogo (antes lo tapaba el banner).
+        bajada = ("Programas por nivel, precios a la vista y matrícula en línea." if solo_aca else
+                  "Turnos libres y precios reales de los clubes · reserva al instante.")
+        encabezado = f"<div class='expl-cab'><h1>{e(h1)}</h1><p class='sub'>{bajada}</p></div>"
+    cuerpo = (encabezado + "<div class='ubic-mini'><span>" + iconos.svg("pin", 20) + "</span><span id='ubicTxt'>Permite tu ubicación para ver primero las canchas más cercanas.</span>"
               "<button id='btnUbic'>Usar mi ubicación</button><span id='resBusq'></span></div>")
+    # v3.5: conteo de resultados (lo anuncia el lector de pantalla) y orden de la lista.
+    cuerpo += ("<div class='expl-barra'><span id='resCuenta' class='res-cuenta' role='status' aria-live='polite'></span>"
+               + ("" if (solo_aca or not lista) else
+                  "<label class='expl-orden' for='selOrden'><span>Ordenar por</span><select id='selOrden'>"
+                  "<option value='cerca'>Más cercanas</option><option value='precio'>Menor precio</option>"
+                  "<option value='rate'>Mejor calificadas</option></select></label>")
+               + "</div>")
     barra = ""
     if not solo_aca:  # amenidades / precio por hora no aplican a academias
         barra = _barra_filtros(lista)   # va en la franja celeste de la cabecera
@@ -1137,7 +1194,7 @@ def _explorar(deporte: str = "", fecha: str = "", request: Request | None = None
                    "<div class='desc-mas' id='descMas' style='display:none'><button type='button' class='btn sec' id='btnDescMas'>"
                    "Ver más</button></div></section>")
     cuerpo += "</div><aside class='mapa-lado'><div class='mapa' id='mapa' aria-label='Mapa de canchas'></div></aside></div>"
-    cuerpo += "<button class='btn-mapa' id='btnMapa'><span>Mostrar mapa</span> 🗺️</button>"
+    cuerpo += "<button class='btn-mapa' id='btnMapa'><span>Mostrar mapa</span>" + iconos.svg("mapa", 18) + "</button>"
     css_m, html_m, js_m = marca.secciones()
     if html_m:
         cuerpo += f"<div class='marca'>{html_m}</div>"
@@ -1148,7 +1205,7 @@ def _explorar(deporte: str = "", fecha: str = "", request: Request | None = None
     hora = hora if horarios.hora_en_minutos(hora) is not None else ""
     cfg = ui.json_js({"cajas": {k: list(v) for k, v in _CAJAS.items()}, "centro": centro, "play": PLAY_URL, "dep": dep, "sizesTarjeta": miniaturas.SIZES_TARJETA,
                       "fecha": fecha, "hora": hora, "diasAdelante": DIAS_ADELANTE, "lugares": bool(config.PLACES_API_KEY),
-                      "acadPaises": _ap.paises_habilitados(), "leaflet": LEAFLET})
+                      "acadPaises": _ap.paises_habilitados(), "leaflet": LEAFLET, "ilus": list(DEPORTES_ILUSTRADOS)})
     # Leaflet ya no va aquí: el JS lo carga al abrir el mapa (`cargarLeaflet`).
     head = (f"<style>{css_m}</style>" if css_m else "")
     cuerpo += f"<script>window.__explorar={cfg};</script><script>{_JS_EXPLORAR}</script>"

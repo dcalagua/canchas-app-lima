@@ -34,7 +34,9 @@ def svg(nombre: str, tam: int = 18, grueso: float = 2.2) -> str:
 
 def cuadro(nombre: str, color: str = "var(--azul)", tam: int = 18, clase: str = "") -> str:
     """Ícono blanco en cuadrado de color (como `vista_anfitrion.icono`, con los extra)."""
-    return f"<span class='va-ic {clase}' style='background:{color}'>{svg(nombre, tam)}</span>"
+    from web.vista_anfitrion import attrs_color
+    c_color, estilo = attrs_color(color)
+    return f"<span class='va-ic {clase}{c_color}'{estilo}>{svg(nombre, tam)}</span>"
 
 
 def suave(nombre: str, tam: int = 18) -> str:
@@ -205,11 +207,11 @@ CSS = r"""
 @media(max-width:600px){.vac-bol .va-panel{padding:18px}}
 /* Verificador (clases .vf-* de siempre + las del rediseño) */
 .vf-wrap{max-width:760px;margin:0 auto}
-.vf-tabs{display:flex;gap:8px;margin:18px 0 6px;flex-wrap:wrap}
-.vf-tabs .chip{cursor:pointer}
-.vf-info{display:flex;gap:10px;align-items:flex-start;background:var(--tinte);color:var(--teal);border-radius:14px;padding:12px 14px;font-size:14px;line-height:1.4;margin:12px 0}
-.vf-radios{display:flex;gap:8px;overflow-x:auto;padding:4px 0 8px;scrollbar-width:none}
-.vf-radios::-webkit-scrollbar{display:none}
+
+
+
+
+
 .vf-lista{display:grid;gap:10px;margin-top:8px}
 .vf-card{display:flex;gap:12px;align-items:center;background:var(--blanco);border-radius:16px;box-shadow:var(--sombra);padding:14px 16px;cursor:pointer;border:1px solid transparent;min-width:0;text-align:left;width:100%;font-family:inherit;color:inherit}
 .vf-card:hover{border-color:var(--trazo)}
@@ -226,7 +228,7 @@ CSS = r"""
 .vf-msg.ok{display:block;background:var(--ok-bg);color:var(--ok-fg)}.vf-msg.bad{display:block;background:var(--bad-bg);color:var(--bad-fg)}.vf-msg.warn{display:block;background:var(--warn-bg);color:var(--warn-fg)}
 .vf-cod{font-size:26px!important;letter-spacing:8px;text-align:center;font-weight:800;max-width:260px}
 .vf-nota{font-size:12.5px;color:var(--tenue);font-style:italic;margin-top:12px}
-.vf-vacio{text-align:center;color:var(--tenue);padding:40px 10px}
+
 .vf-pasos{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:0}
 .vf-pasos li{display:grid;grid-template-columns:30px minmax(0,1fr);gap:12px;position:relative;padding-bottom:16px}
 .vf-pasos li:not(:last-child)::before{content:'';position:absolute;left:14px;top:30px;bottom:0;width:2px;background:var(--trazo)}
@@ -254,8 +256,8 @@ CSS = r"""
 .va .vf-card:hover{border-color:var(--azul)}
 .va .vf-card .dist{color:var(--azul)}
 .va .vf-dem{background:var(--azul-tinte);color:var(--azul-osc)}.va .vf-dem small{color:var(--azul-osc)}
-.va .vf-info{background:var(--azul-tinte);color:var(--anf-texto)}
-.va .vf-vacio{padding:0}
+
+
 .vac-vf .va-vacio .btn{margin-top:4px}
 .vac-cap{max-width:760px}
 .vac .vf-wrap{margin:0}.vac .vf-wrap>.va-panel{margin-top:0}
@@ -291,17 +293,17 @@ CSS = r"""
 .aco-prog{height:8px;border-radius:99px;background:var(--anf-linea);overflow:hidden;margin-top:6px}
 .aco-prog i{display:block;height:100%;background:var(--azul)}
 .aco-rk td:first-child{font-weight:800;width:52px;white-space:nowrap}
-.aco-msgs{display:flex;flex-direction:column;gap:8px;max-height:60vh;overflow-y:auto;padding:14px;background:var(--anf-fondo);border-radius:16px}
-.aco-msg{max-width:78%;padding:8px 12px;border-radius:14px;background:#fff;font-size:14.5px;overflow-wrap:anywhere}
-.aco-msg.yo{align-self:flex-end;background:var(--azul-tinte)}
-.aco-msg small{display:block;font-size:12px;color:var(--anf-tenue);margin-top:2px;text-align:right}
+
+
+
+
 .aco-dlg label{display:block;font-weight:700;font-size:13.5px;margin:12px 0 6px}
 .aco-dlg .chips{margin:0}
 .aco-dlg select,.aco-dlg input{width:100%}
 .aco-sede{border:1px solid var(--anf-borde);border-radius:16px;padding:14px;margin-top:12px;background:#fff}
 .aco-sede .mapa{height:200px;border-radius:12px;margin-top:8px}
 .aco-dos{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(200px,100%),1fr));gap:10px}
-.aco-aviso{margin-top:14px}
+
 .vac-acc{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:0 0 14px}
 .vac-dia{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:16px}
 .vac-dia b{font-size:17px}

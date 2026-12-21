@@ -3,6 +3,7 @@ Base simulada en memoria con la MISMA semántica que las consultas reales."""
 from datetime import datetime, timedelta, timezone
 from urllib.parse import quote, unquote
 
+import re
 import pytest
 from fastapi.testclient import TestClient
 
@@ -421,6 +422,6 @@ def test_chat_web_pantalla_completa_en_movil_como_whatsapp(monkeypatch, fk):
     # Bandeja / nuevo: cabecera en una fila sin la pastilla en móvil; el pie se queda.
     for ruta in ("/mensajes", "/mensajes/nuevo"):
         h = cli.get(ruta).text
-        assert "class='pcg-msj'" in h and "<footer class='pie'>" in h
+        assert re.search(r"<body class='[^']*\bpcg-msj\b", h) and "<footer class='pie'>" in h
     # El resto de la web no cambia.
     assert "<body>" in ui.shell("x", "y").body.decode()

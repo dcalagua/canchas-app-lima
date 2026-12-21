@@ -62,6 +62,7 @@ from pagos import culqi
 from pagos import router as _pagos
 from web import catalogos, datos, horarios, sesion, ui
 from web.ui import PLAY_URL, e
+from web.jugador_ui import ic as _ic  # íconos de línea (rediseño v3)
 from config import MARCA  # noqa: E402 — nombre y dominio de marca (un solo lugar)
 
 router = APIRouter(tags=["web-jugador-pro"])
@@ -274,19 +275,19 @@ def pagina_planes_pro(request: Request) -> HTMLResponse:
     except (TypeError, ValueError):
         lim = 3
     si, no = "<span class='pr-si'>✓</span>", "<span class='pr-no'>—</span>"
-    filas = [("🏟️", "Reservar canchas y pagar en línea", si, si),
-             ("🎓", "Matricularte en academias", si, si),
-             ("⚔️", "Retos en la liga", f"{lim} por semana", "Sin límite"),
-             ("👑", "Insignia PRO en el ranking y carnet oficial", no, si),
-             ("🏆", "Crear y administrar tus campeonatos", no, si),
-             ("🛒", "Mi bodega (caja y carta digital del local)", no, si)]
+    filas = [(f"{_ic('cancha')}", "Reservar canchas y pagar en línea", si, si),
+             (f"{_ic('academias')}", "Matricularte en academias", si, si),
+             (f"{_ic('reto')}", "Retos en la liga", f"{lim} por semana", "Sin límite"),
+             (f"{_ic('corona')}", "Insignia PRO en el ranking y carnet oficial", no, si),
+             (f"{_ic('trofeo')}", "Crear y administrar tus campeonatos", no, si),
+             (f"{_ic('carrito')}", "Mi bodega (caja y carta digital del local)", no, si)]
     if config.WEB_MANUAL_REQUIERE_PRO:
-        filas.append(("📝", "Reserva manual y bloqueo de horas (dueños)", no, si))
+        filas.append((f"{_ic('lapiz')}", "Reserva manual y bloqueo de horas (dueños)", no, si))
     tabla = "".join(f"<div class='pr-fila'><span class='pr-f-t'><span>{ic}</span>{e(t)}</span><span class='pr-c'>{a}</span><span class='pr-c pro'>{b}</span></div>"
                     for ic, t, a, b in filas)
     cuerpo = (f"<div class='pr-wrap'><a class='pr-back' href='/pro'>‹ {MARCA} Pro</a><h1 class='pr-h1'>Gratis vs Pro</h1>"
               f"<p class='sub'>Pro cuesta {e(_monto(sim, precio))} al mes y se cobra de tu saldo {MARCA}.</p>"
-              "<div class='pr-tabla'><div class='pr-fila cab'><span></span><span class='pr-c'>Gratis</span><span class='pr-c pro'>👑 Pro</span></div>"
+              f"<div class='pr-tabla'><div class='pr-fila cab'><span></span><span class='pr-c'>Gratis</span><span class='pr-c pro'>{_ic('corona')} Pro</span></div>"
               + tabla + "</div><a class='btn pr-cta' href='/pro'>Quiero ser Pro</a></div>"
               + f"<style>{CSS}</style>")
     return ui.shell("Gratis vs Pro", cuerpo, sesion=ses, titulo_tab=f"Planes · {MARCA} Pro")
@@ -307,11 +308,11 @@ def pagina_tarjetas(request: Request) -> HTMLResponse:
     lst = _tarjetas(email)
     filas = ""
     for m in lst:
-        nom, col = _MARCA.get(str(m.get("marca") or "").strip().lower(), (str(m.get("marca") or "Tarjeta").title(), "#333333"))
-        filas += (f"<div class='pr-tj' data-id='{e(m.get('id'))}'><span class='pr-tj-ic' style='background:{col}'>💳</span>"
+        nom, col = _MARCA.get(str(m.get("marca") or "").strip().lower(), (str(m.get("marca") or "Tarjeta").title(), "#1B2140"))
+        filas += (f"<div class='pr-tj' data-id='{e(m.get('id'))}'><span class='pr-tj-ic' style='background:{col}'>{_ic('tarjeta')}</span>"
                   f"<div class='pr-tj-t'><b>{e(nom)} ···· {e(m.get('ultimos4') or '')}</b><small>Guardada para 1 toque</small></div>"
                   "<button type='button' class='btn sec pr-del'>Eliminar</button></div>")
-    vacio = ("<div class='pr-vacio'><span>💳</span><b>Aún no tienes tarjetas guardadas</b>"
+    vacio = (f"<div class='pr-vacio'><span>{_ic('tarjeta')}</span><b>Aún no tienes tarjetas guardadas</b>"
              "<small>Guárdala una vez y paga en un toque desde la app.</small></div>")
     disponible = bool(config.CULQI_PUBLIC_KEY) and culqi.disponible()
     agregar = ("<button type='button' class='btn pr-cta' id='btnTarjeta'>＋ Agregar tarjeta</button>" if disponible else
@@ -319,7 +320,7 @@ def pagina_tarjetas(request: Request) -> HTMLResponse:
     cuerpo = ("<div class='pr-wrap'><a class='pr-back' href='/mi-billetera'>‹ Mi billetera</a><h1 class='pr-h1'>Métodos de pago</h1>"
               "<p class='sub'>Las tarjetas que guardes aquí son las mismas de la app (pago en un toque, débito automático de academias).</p>"
               + (f"<div class='pr-lista' id='tjs'>{filas}</div>" if filas else vacio) + agregar
-              + f"<p class='pr-seg'>🔒 Tus tarjetas se guardan de forma segura en Culqi. {MARCA} nunca ve ni guarda el número completo: "
+              + f"<p class='pr-seg'>{_ic('candado')} Tus tarjetas se guardan de forma segura en Culqi. {MARCA} nunca ve ni guarda el número completo: "
                 "solo la marca y los últimos 4 dígitos.</p></div>"
               + f"<style>{CSS}</style><script>window.__tj={ui.json_js({'pk': config.CULQI_PUBLIC_KEY if disponible else ''})};{JS_TARJETAS}</script>")
     head = "<script src='https://checkout.culqi.com/js/v4'></script>" if disponible else ""
@@ -368,8 +369,8 @@ def eliminar_tarjeta(request: Request, body: dict = Body(default_factory=dict)) 
 
 # ══════════════════════════ BÚSQUEDA GUIADA / ASISTENTE ════════════════════════
 
-_DEPORTES_BUSQ = [("futbol", "Fútbol", "⚽"), ("tenis", "Tenis", "🎾"), ("padel", "Pádel", "🏓"), ("futsal", "Futsal", "🥅"),
-                  ("pickleball", "Pickleball", "🥒"), ("voley", "Vóley", "🏐"), ("basquet", "Básquet", "🏀")]
+_DEPORTES_BUSQ = [("futbol", "Fútbol", f"{_ic('futbol')}"), ("tenis", "Tenis", f"{_ic('tenis')}"), ("padel", "Pádel", f"{_ic('pickleball')}"), ("futsal", "Futsal", f"{_ic('futbol')}"),
+                  ("pickleball", "Pickleball", f"{_ic('pickleball')}"), ("voley", "Vóley", f"{_ic('voley')}"), ("basquet", "Básquet", f"{_ic('basquet')}")]
 _DIAS = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"]
 
 
@@ -466,8 +467,8 @@ def pagina_buscar(request: Request, deporte: str = "", fecha: str = "", hora: st
     zonas = _zonas_sugeridas(publicas, 8)
     deps_con = {d for c in publicas for d in ([str(x).lower() for x in (c.get("deportes") or [])] + [str(c.get("deporte") or "").lower()])}
     # ── Paso 1: ¿Dónde?
-    z_chips = (_chip_radio("zona", "", "🌎 Cualquier zona", not zona)
-               + _chip_radio("zona", "__cerca", "📍 Cerca de ti", cerca)
+    z_chips = (_chip_radio("zona", "", f"{_ic('globo')} Cualquier zona", not zona)
+               + _chip_radio("zona", "__cerca", f"{_ic('pin')} Cerca de ti", cerca)
                + "".join(_chip_radio("zona", z, f"{e(z)} <small>{n}</small>", zona.lower() == z.lower()) for z, n in zonas))
     d_chips = "".join(_chip_radio("deporte", k, f"{ic} {e(n)}", deporte == k)
                       for k, n, ic in _DEPORTES_BUSQ if k in deps_con or deporte == k or not publicas)
@@ -478,7 +479,7 @@ def pagina_buscar(request: Request, deporte: str = "", fecha: str = "", hora: st
         dias += _chip_radio("fecha", di.isoformat(), e(et), di == f)
     horas = _chip_radio("hora", "", "Cualquier hora", not hora) + "".join(
         _chip_radio("hora", f"{h:02d}:00", f"{h:02d}:00", hora == f"{h:02d}:00") for h in range(6, 24))
-    o_chips = _chip_radio("orden", "", "📍 Lo más cerca", not orden) + _chip_radio("orden", "barato", "💸 Lo más barato", orden == "barato")
+    o_chips = _chip_radio("orden", "", f"{_ic('pin')} Lo más cerca", not orden) + _chip_radio("orden", "barato", f"{_ic('billete')} Lo más barato", orden == "barato")
     form = (
         "<form class='pr-busq' id='fBusq' method='get' action='/buscar'><input type='hidden' name='ir' value='1'>"
         f"<input type='hidden' name='lat' id='bLat' value='{e(lat)}'><input type='hidden' name='lng' id='bLng' value='{e(lng)}'>"
@@ -488,7 +489,7 @@ def pagina_buscar(request: Request, deporte: str = "", fecha: str = "", hora: st
         f"<h3>Hora</h3><div class='chips pr-scroll'>{horas}</div></section>"
         f"<section class='pr-paso'><h2>¿Qué prefieres?</h2><div class='chips'>{o_chips}</div></section>"
         "<div class='pr-pie'><a class='pr-limpiar' href='/buscar'>Limpiar</a>"
-        "<button class='btn pr-buscar' type='submit'>🔎 Buscar canchas</button></div></form>")
+        f"<button class='btn pr-buscar' type='submit'>{_ic('lupa')} Buscar canchas</button></div></form>")
     # ── Resultados (como las tarjetas del asistente)
     res = ""
     if ir:
@@ -503,8 +504,8 @@ def pagina_buscar(request: Request, deporte: str = "", fecha: str = "", hora: st
                 q = {"fecha": fecha}
                 if hora:
                     q["hora"] = hora
-                motivo = ("💸 Buen precio" if orden == "barato" else
-                          (f"📍 A {it['km']:.1f} km" if it["km"] is not None else ("⭐ Verificada")))
+                motivo = ("Buen precio" if orden == "barato" else
+                          (f"A {it['km']:.1f} km" if it["km"] is not None else ("Verificada")))
                 prox = "" if hora else (" · libre desde " + it["libres"][0] if it["libres"] else "")
                 foto = next((u for u in [c.get("foto_url")] + list(c.get("fotos") or []) if str(u or "").startswith("http")), "")
                 img = (f"<img src='{e(foto)}' alt='' loading='lazy'>" if foto else f"<span>{_deporte(c.get('deporte'))[1]}</span>")
@@ -514,12 +515,12 @@ def pagina_buscar(request: Request, deporte: str = "", fecha: str = "", hora: st
                           f"<small>{e(motivo)}{e(prox)}</small>"
                           f"<span class='pr-sug-p'><b>{e(it['sim'])} {it['monto']:.2f}</b> {e(it['unidad'])}</span></div>"
                           "<span class='pr-sug-b'>Ver horarios ›</span></a>")
-            res = (f"<section class='pr-res' id='resultados'><div class='pr-bot'>🤖 Te encontré {len(lst)} opcion{'es' if len(lst) != 1 else ''} de "
+            res = (f"<section class='pr-res' id='resultados'><div class='pr-bot'>{_ic('chispa')} Te encontré {len(lst)} opcion{'es' if len(lst) != 1 else ''} de "
                    f"{e(dep_txt)} para {e(cuando)}{' cerca de ti' if cerca and la is not None else (' en ' + e(zona) if zona and not cerca else '')}.</div>"
                    f"<div class='pr-sugs'>{cards}</div>"
                    f"<a class='btn sec pr-cta' href='{e(explorar)}'>Ver todas en el explorador</a></section>")
         else:
-            res = (f"<section class='pr-res' id='resultados'><div class='pr-bot'>😕 No encontré {e(dep_txt)} con turno libre para {e(cuando)}"
+            res = (f"<section class='pr-res' id='resultados'><div class='pr-bot'>No encontré {e(dep_txt)} con turno libre para {e(cuando)}"
                    f"{' en ' + e(zona) if zona and not cerca else ''}. Prueba otra hora, otro día u otra zona.</div>"
                    f"<a class='btn sec pr-cta' href='{e(explorar)}'>Abrir el explorador</a></section>")
     cuerpo = ("<div class='pr-wrap'><h1 class='pr-h1'>¿Qué quieres jugar?</h1>"
@@ -742,7 +743,7 @@ CSS = r"""
 .btn.pr-cta{display:block;width:100%;margin-top:20px;padding:15px;font-size:16px;text-align:center;box-sizing:border-box}
 .pr-tabla{border:1px solid var(--trazo);border-radius:18px;overflow:hidden;background:#fff;margin-top:14px}
 .pr-fila{display:grid;grid-template-columns:minmax(0,1fr) 92px 92px;gap:8px;align-items:center;padding:12px 14px;border-top:1px solid var(--trazo)}
-.pr-fila.cab{border-top:0;background:#F7F7F7;font-weight:800}.pr-f-t{display:flex;gap:8px;min-width:0;overflow-wrap:anywhere}
+.pr-fila.cab{border-top:0;background:#F6F8FC;font-weight:800}.pr-f-t{display:flex;gap:8px;min-width:0;overflow-wrap:anywhere}
 .pr-c{text-align:center;font-size:13.5px}.pr-c.pro{font-weight:800}.pr-si{color:#3056ED;font-weight:900;font-size:17px}.pr-no{color:#B0B0B0}
 .pr-lista{display:grid;gap:10px;margin-top:14px}
 .pr-tj{display:flex;gap:12px;align-items:center;background:#fff;border:1px solid var(--trazo);border-radius:16px;padding:12px 14px;box-shadow:var(--sombra)}
@@ -753,13 +754,13 @@ CSS = r"""
 .pr-paso h2{font-size:17px;margin:0 0 10px}.pr-paso h3{font-size:13px;color:var(--tenue);margin:12px 0 8px}
 .pr-scroll{flex-wrap:nowrap;overflow-x:auto;padding-bottom:6px;scrollbar-width:thin}.pr-scroll .chip{flex:none}
 .pr-rc{cursor:pointer;user-select:none;position:relative}.pr-scroll{position:relative}.pr-rc input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}.pr-rc small{color:var(--tenue);margin-left:3px}
-.pr-rc.sel,.pr-rc:has(input:checked){background:#EBEBEB;border-color:#D8D8D8;font-weight:800}
+.pr-rc.sel,.pr-rc:has(input:checked){background:#E5E9F5;border-color:#CFD7EC;font-weight:800}
 .pr-pie{position:sticky;bottom:0;display:flex;align-items:center;justify-content:space-between;gap:12px;background:#fff;padding:12px 0 calc(12px + env(safe-area-inset-bottom));margin-top:14px;border-top:1px solid var(--trazo)}
 .pr-limpiar{font-weight:800;color:var(--noche);text-decoration:underline}.btn.pr-buscar{padding:13px 22px;font-size:15px}
-.pr-res{margin-top:22px}.pr-bot{background:#F4F7FA;border-radius:18px 18px 18px 4px;padding:12px 14px;font-weight:600;line-height:1.4}
+.pr-res{margin-top:22px}.pr-bot{background:#F6F8FC;border-radius:18px 18px 18px 4px;padding:12px 14px;font-weight:600;line-height:1.4}
 .pr-sugs{display:grid;gap:12px;margin-top:12px}
 .pr-sug{display:flex;gap:12px;align-items:center;background:#fff;border:1px solid var(--trazo);border-radius:18px;padding:10px;text-decoration:none;color:inherit;box-shadow:var(--sombra);min-width:0}
-.pr-sug-f{width:84px;height:84px;flex:none;border-radius:14px;overflow:hidden;background:#EEF3EE;display:grid;place-items:center;font-size:32px}
+.pr-sug-f{width:84px;height:84px;flex:none;border-radius:14px;overflow:hidden;background:#F6F8FC;display:grid;place-items:center;font-size:32px}
 .pr-sug-f img{width:100%;height:100%;object-fit:cover}.pr-sug-t{flex:1;min-width:0}.pr-sug-t b{display:block;overflow-wrap:anywhere}
 .pr-sug-t small{display:block;color:var(--tenue);font-size:12.5px;overflow-wrap:anywhere}.pr-sug-p{display:block;margin-top:4px;font-size:13px}
 .pr-sug-b{flex:none;font-weight:800;color:#3056ED;font-size:13px}
@@ -780,7 +781,7 @@ JS_PRO = (r"""
       pcgCargando('Activando…');
       post('/web/pro/suscribir').then(function(j){
         pcgCargando(false);
-        if(j.ok){ pcgAvisar({titulo: '¡Ya eres Pro! 🎾', icono: '👑', confirmar: 'Genial', mensaje: 'Tu membresía ⟦MARCA⟧ Pro está activa hasta el ' + j.hasta + '. Se renueva sola desde tu saldo.'}).then(function(){ pcgRecargar('Actualizando…'); }); return; }
+        if(j.ok){ pcgAvisar({titulo: '¡Ya eres Pro!', icono: '👑', confirmar: 'Genial', mensaje: 'Tu membresía ⟦MARCA⟧ Pro está activa hasta el ' + j.hasta + '. Se renueva sola desde tu saldo.'}).then(function(){ pcgRecargar('Actualizando…'); }); return; }
         if(j.falta_saldo){
           pcgConfirmar({titulo: 'Te falta saldo', icono: '👛', confirmar: 'Recargar saldo', cancelar: 'Ahora no',
                         mensaje: '⟦MARCA⟧ Pro se cobra de tu saldo (' + fmt(j.requerido || C.precio) + '/mes). Tu saldo es ' + fmt(j.saldo) + '. Recarga y actívalo al toque.'})
@@ -839,14 +840,14 @@ JS_TARJETAS = r"""
         Culqi.settings({title: 'Guardar tarjeta', currency: 'PEN', amount: 100});
         Culqi.options({lang: 'es', installments: false,
           paymentMethods: {tarjeta: true, yape: false, bancaMovil: false, agente: false, billetera: false, cuotealo: false},
-          style: {logo: '', bannerColor: '#333333', buttonBackground: '#3056ED', buttonText: 'Guardar tarjeta', buttonTextColor: '#FFFFFF'}});
+          style: {logo: '', bannerColor: '#1B2140', buttonBackground: '#3056ED', buttonText: 'Guardar tarjeta', buttonTextColor: '#FFFFFF'}});
         window.culqi = function(){
           if(Culqi.token){
             var token = Culqi.token.id;
             Culqi.close(); pcgCargando('Guardando tu tarjeta…');
             post('/web/tarjetas/agregar', {token: token}).then(function(j){
               pcgCargando(false);
-              if(j.ok) pcgAvisar({titulo: 'Tarjeta guardada ✅', icono: '💳', confirmar: 'Listo', mensaje: 'Ya puedes pagar en un toque con tu ' + (j.metodo.marca || 'tarjeta') + ' ···· ' + (j.metodo.ultimos4 || '') + '.'}).then(function(){ pcgRecargar('Actualizando…'); });
+              if(j.ok) pcgAvisar({titulo: 'Tarjeta guardada', icono: '💳', confirmar: 'Listo', mensaje: 'Ya puedes pagar en un toque con tu ' + (j.metodo.marca || 'tarjeta') + ' ···· ' + (j.metodo.ultimos4 || '') + '.'}).then(function(){ pcgRecargar('Actualizando…'); });
               else pcgAvisar({titulo: 'No se pudo guardar', icono: '⚠️', mensaje: j.mensaje || 'Reintenta con otra tarjeta.'});
             }).catch(function(){ pcgCargando(false); pcgAvisar({titulo: 'Sin conexión', icono: '⚠️', mensaje: 'Reintenta.'}); });
           } else { pcgAvisar({titulo: 'No se pudo', icono: '⚠️', mensaje: (Culqi.error && Culqi.error.user_message) || 'Culqi no pudo leer la tarjeta.'}); }
@@ -896,7 +897,7 @@ JS_RECORDAR = r"""
     pcgCargando('Enviando…', {demora: 250});
     post('/anfitrion/recordatorios/enviar', {fecha: C.fecha, ids: f.ids}).then(function(j){
       pcgCargando(false);
-      if(j.ok){ hecho(fila); pcgToast('Le recordé por la app 📲'); }
+      if(j.ok){ hecho(fila); pcgToast('Le recordé por la app'); }
       else pcgAvisar({titulo: 'No se pudo', icono: '⚠️', mensaje: j.mensaje || 'Reintenta.'});
     }).catch(function(){ pcgCargando(false); pcgAvisar({titulo: 'Sin conexión', icono: '⚠️', mensaje: 'Reintenta.'}); });
   });
@@ -907,7 +908,7 @@ JS_RECORDAR = r"""
     if(!ids.length){ pcgToast('No queda nadie por recordar por la app.'); return; }
     pcgCargando('Recordando a tus clientes…');
     post('/anfitrion/recordatorios/enviar', {fecha: C.fecha, ids: ids}).then(function(j){
-      if(j.ok) pcgAvisar({titulo: '✅ Recordatorios enviados', icono: '📲', confirmar: 'Listo', mensaje: 'Recordé a ' + j.enviados + ' jugador(es) por la app. Los que no tienen la app: tócales “WhatsApp”.'}).then(function(){ pcgRecargar('Actualizando…'); });
+      if(j.ok) pcgAvisar({titulo: 'Recordatorios enviados', icono: '📲', confirmar: 'Listo', mensaje: 'Recordé a ' + j.enviados + ' jugador(es) por la app. Los que no tienen la app: tócales “WhatsApp”.'}).then(function(){ pcgRecargar('Actualizando…'); });
       else { pcgCargando(false); pcgAvisar({titulo: 'No se pudo', icono: '⚠️', mensaje: j.mensaje || 'Reintenta.'}); }
       pcgCargando(false);
     }).catch(function(){ pcgCargando(false); pcgAvisar({titulo: 'Sin conexión', icono: '⚠️', mensaje: 'Reintenta.'}); });

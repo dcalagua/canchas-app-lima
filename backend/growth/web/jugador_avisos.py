@@ -20,17 +20,18 @@ from db import pg
 from web import horarios, ui
 from web.jugador_billetera import _email, _gate
 from web.ui import e
+from web.jugador_ui import ic as _ic  # íconos de línea (rediseño v3)
 
 router = APIRouter()
 
 # tipo → (ícono, a dónde lleva tocarlo)
 _DESTINO = {
-    "reserva": ("📅", "/mis-reservas"), "reserva_manual": ("📅", "/mis-reservas"), "reserva_cancelada": ("📅", "/mis-reservas"),
-    "espera": ("🔔", "/mis-reservas"), "puntos": ("⭐", "/mis-puntos"), "bono": ("🎟️", "/mis-bonos"),
-    "reto": ("🎾", "/liga?tab=retos"), "partido": ("⚽", "/partidos"), "boleador": ("🥎", "/anfitrion/boleador"),
-    "fotos_local": ("📷", "/anfitrion/mis-canchas"), "mensaje": ("💬", "/mensajes"), "pago": ("💳", "/mis-pagos"),
-    "recarga": ("👛", "/mi-billetera"), "matricula": ("🎓", "/mis-clases"), "cuota": ("🎓", "/mis-clases"),
-    "entrenador": ("🤖", ""), "bodega": ("🧃", "/mis-pedidos-bodega"), "venta": ("🛍️", "/mis-ordenes"),
+    "reserva": (f"{_ic('calendario')}", "/mis-reservas"), "reserva_manual": (f"{_ic('calendario')}", "/mis-reservas"), "reserva_cancelada": (f"{_ic('calendario')}", "/mis-reservas"),
+    "espera": (f"{_ic('campana')}", "/mis-reservas"), "puntos": (f"{_ic('estrella')}", "/mis-puntos"), "bono": (f"{_ic('bono')}", "/mis-bonos"),
+    "reto": (f"{_ic('tenis')}", "/liga?tab=retos"), "partido": (f"{_ic('futbol')}", "/partidos"), "boleador": (f"{_ic('tenis')}", "/anfitrion/boleador"),
+    "fotos_local": (f"{_ic('camara')}", "/anfitrion/mis-canchas"), "mensaje": (f"{_ic('chat')}", "/mensajes"), "pago": (f"{_ic('tarjeta')}", "/mis-pagos"),
+    "recarga": (f"{_ic('billetera')}", "/mi-billetera"), "matricula": (f"{_ic('academias')}", "/mis-clases"), "cuota": (f"{_ic('academias')}", "/mis-clases"),
+    "entrenador": (f"{_ic('chispa')}", ""), "bodega": (f"{_ic('bodega')}", "/mis-pedidos-bodega"), "venta": (f"{_ic('tienda')}", "/mis-ordenes"),
 }
 
 
@@ -93,14 +94,14 @@ def pagina_avisos(request: Request) -> HTMLResponse:
     if lst:
         items = ""
         for a in lst:
-            ico, href = _DESTINO.get(a["tipo"], ("🔔", ""))
+            ico, href = _DESTINO.get(a["tipo"], (f"{_ic('campana')}", ""))
             cuerpo = (f"<span class='av-ic'>{ico}</span><span class='av-tx'><b>{e(a['titulo'])}</b>"
                       f"<span>{e(a['cuerpo'])}</span><small>{e(_hace(a['creado']))}</small></span>")
             items += (f"<a class='av-it' data-id='{a['id']}' href='{href}'>{cuerpo}<span class='av-chev'>›</span></a>" if href
                       else f"<div class='av-it' data-id='{a['id']}'>{cuerpo}</div>")
         lista = f"<div class='av-lista'>{items}</div>"
     else:
-        lista = ("<div class='vacio' style='margin-top:24px'><div style='font-size:46px'>🔔</div><h3>Aún no tienes notificaciones</h3>"
+        lista = (f"<div class='vacio' style='margin-top:24px'><div style='font-size:46px'>{_ic('campana')}</div><h3>Aún no tienes notificaciones</h3>"
                  "<p class='sub'>Aquí verás tus reservas confirmadas, turnos que se liberan, retos, pagos y más.</p></div>")
     ultimo = lst[0]["id"] if lst else 0
     cuerpo = (

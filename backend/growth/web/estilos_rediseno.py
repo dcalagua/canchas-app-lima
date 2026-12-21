@@ -38,9 +38,9 @@ header.cl{display:contents}
 .cl-barra .cab-der a.host:hover{background:rgba(255,255,255,.24)}
 .entrar-pill{display:inline-flex;align-items:center;min-height:42px;background:var(--azul-osc);color:#fff;border:1.5px solid rgba(255,255,255,.6);border-radius:999px;padding:0 18px;font-weight:700;font-size:14px;text-decoration:none;white-space:nowrap}
 .entrar-pill:hover{background:#1C37A8}.entrar-pill .c{display:none}
-.cl-barra .redondo{background:rgba(255,255,255,.16);color:#fff}
-.cl-barra .redondo:hover{background:rgba(255,255,255,.28)}
-.cl-barra .redondo img,.cl-barra .redondo .ini{background:#fff;color:var(--azul)}
+
+
+
 .cl-barra a:focus-visible,.cl-barra button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 /* modo anfitrión: las pestañas (Hoy, Calendario…) van blancas dentro de la barra */
 .cl-barra .cab.anfitrion .cab-tabs{flex:1;justify-content:center;justify-content:safe center;height:72px;align-items:stretch}
@@ -50,13 +50,13 @@ header.cl{display:contents}
 /* pastillas por deporte (fila blanca) */
 .cl-fila-tabs{background:#fff;border-bottom:1px solid var(--trazo)}
 .cl-fila-tabs .cab-tabs{border-top:0;margin:0;padding:12px 2px;gap:10px;justify-content:center;justify-content:safe center;align-items:center}
-.cl-pills .cat{gap:8px;padding:0 16px;height:42px;border:1px solid var(--trazo);border-radius:999px;background:#fff;color:var(--carbon);font-weight:600;font-size:14px;box-shadow:0 1px 3px rgba(17,24,39,.06);flex:none}
-.cl-pills .cat .ico{color:var(--azul);font-size:18px;display:inline-flex;filter:none}
-.cl-pills .cat:after,.cl-pills .cat:hover:after{display:none}
-.cl-pills .cat:hover{border-color:var(--azul-claro);color:var(--carbon)}.cl-pills .cat:hover .ico{transform:none}
-.cl-pills .cat[data-dep=academias]:not(.sel){background:var(--azul-tinte);border-color:transparent;color:var(--azul-osc)}
-.cl-pills .cat.sel{background:var(--carbon);color:#fff;border-color:var(--carbon);font-weight:700}
-.cl-pills .cat.sel .ico{color:#fff}
+
+
+
+
+
+
+
 /* franja celeste del buscador */
 .cl-banda{background:var(--azul-tinte);position:relative;z-index:25}
 .cl-banda.grande{padding:34px 0 26px}
@@ -159,18 +159,18 @@ footer.pie>*{position:relative}
 .acc-local .btn{min-height:46px;font-size:16px}.acc-local .btn svg{flex:none}
 .acc-local .btn.dark:hover{background:#000}
 .pill.sello-ok{background:var(--ok-fg);color:#fff}
-.sr-solo-pie{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
+
 /* login (/entrar): tarjeta centrada + ilustración a la izquierda (Frame 7) */
-.entrar-esc{position:relative}
-.entrar-esc .ilus{display:none}
-@media(min-width:1200px){.entrar-esc .ilus{display:block;position:absolute;left:calc(50% - 560px);bottom:-40px;width:300px;height:auto;pointer-events:none;z-index:0}}
-.entrar-esc>.panel{position:relative;z-index:1;padding:40px 36px 30px;border-radius:20px;box-shadow:0 10px 40px rgba(48,86,237,.10)}
-.entrar-logo{display:flex;flex-direction:column;align-items:center;gap:22px;margin:6px 0 20px;text-decoration:none}
-.entrar-logo img:first-child{width:122px;height:auto}.entrar-logo img+img{width:min(300px,80%);height:auto}
-@media(max-width:560px){.entrar-esc>.panel{padding:28px 20px 22px}.entrar-logo img:first-child{width:90px}}
+
+
+
+
+
+
+
 /* Libro de Reclamaciones y páginas legales */
-.lr-cab{display:flex;align-items:center;gap:14px;color:var(--azul)}
-.lr-cab h1{color:var(--azul)}
+
+
 /* ═════════ 6. móvil ═════════ */
 @media(max-width:1060px){.cab-links a{padding:10px 10px;font-size:14px}}
 @media(max-width:900px){

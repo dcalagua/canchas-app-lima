@@ -87,7 +87,7 @@ def test_sitemap_paginas_por_zona_y_manifest(db):
     z = client.get("/canchas/futbol/san-borja")
     assert z.status_code == 200 and "Canchas de fútbol en San Borja" in z.text and "c_lima" in z.text
     assert client.get("/canchas/futbol/zona-que-no-existe").status_code == 404
-    assert "class='sr-only'" in client.get("/").text   # la portada tiene h1
+    assert client.get("/").text.count("<h1") == 1   # la portada tiene UN h1 (visible desde el rediseño v3)
     m = client.get("/manifest.webmanifest").json()
     assert m["display"] == "standalone" and m["icons"]
 

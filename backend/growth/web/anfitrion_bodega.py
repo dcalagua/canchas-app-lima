@@ -34,7 +34,7 @@ from db.store import stores
 from marketing import bodega_web
 from marketing import packshot as packshot_svc
 from pagos import router as _pagos
-from web import almacen, datos, sesion, ui
+from web import almacen, datos, iconos, sesion, ui
 from web import bodega_datos as bd
 from web import estilos_v_comercio as vc
 from web import vista_anfitrion as va
@@ -94,6 +94,11 @@ def pais_dueno(email: str, canchas: list[dict] | None = None) -> str:
 
 def _sim(iso: str) -> str:
     return paises.simbolo_de_moneda(paises.moneda_de_pais(iso))
+
+
+def _ic(nombre: str, tam: int = 16) -> str:
+    """Ícono de línea alineado con el texto que lo acompaña."""
+    return iconos.svg(nombre, tam).replace("<svg ", "<svg style='vertical-align:-3px;flex:none' ", 1)
 
 
 def _m(sim: str, v: float) -> str:
@@ -214,7 +219,7 @@ CSS = r"""
 .bopc{display:flex;flex-direction:column;gap:8px}
 .bopc button{display:flex;align-items:center;gap:12px;text-align:left;width:100%;border:1px solid var(--trazo);background:#fff;border-radius:14px;padding:12px 14px;cursor:pointer;font:inherit;color:inherit}
 .bopc button:hover{border-color:var(--esmeralda);background:var(--tinte)}
-.bopc .ic{font-size:22px;width:30px;text-align:center;flex:none}.bopc b{display:block}.bopc small{color:var(--tenue);font-size:12px}
+.bopc .ic{font-size:22px;width:30px;text-align:center;flex:none;display:inline-flex;align-items:center;justify-content:center;color:var(--azul,#3056ED)}.bopc b{display:block}.bopc small{color:var(--tenue);font-size:12px}
 .bopc .av{width:34px;height:34px;border-radius:50%;object-fit:cover;flex:none;background:var(--tinte);color:var(--teal);font-weight:800;display:inline-flex;align-items:center;justify-content:center}
 .bform label.l{display:block;font-weight:800;margin:14px 0 6px}
 .bform input[type=text],.bform input[type=number]{width:100%;border:1px solid var(--trazo);border-radius:12px;padding:11px 12px;font:inherit}
@@ -286,7 +291,7 @@ def _vista_caja(prods: list[dict], sim: str) -> str:
             f"<span style='display:flex;gap:10px;align-items:center;min-width:0'>{imagen(p)}<span class='nm'>{e(p['nombre'])}</span></span>"
             f"<span class='pr'>{e(_m(p['moneda'] or sim, p['precio']))}</span>"
             f"<span class='st{' bajo' if agot or bd.stock_bajo(p) else ''}'>{e(st)}</span><span class='cant' hidden></span></button>")
-    return ("<input class='bbusca' id='bBusca' aria-label='Buscar producto' type='search' placeholder='🔎 Buscar producto…' autocomplete='off'>"
+    return ("<input class='bbusca' id='bBusca' aria-label='Buscar producto' type='search' placeholder='Buscar producto…' autocomplete='off'>"
             f"{chips}<div id='bTicket'></div><p class='sub' id='bTip' style='margin:12px 0 0'>Toca un producto para sumarlo al ticket.</p>"
             f"<p class='sub' id='bSinRes' hidden style='text-align:center;margin:18px 0'>Sin resultados con ese filtro.</p>"
             f"<div class='bgrid'>{''.join(tarjetas)}</div>")
@@ -296,7 +301,7 @@ def _vista_productos(prods: list[dict], sim: str) -> str:
     filas = []
     for p in prods:
         bajo = bd.stock_bajo(p)
-        cam = "" if p.get("foto_url") else "<span class='cam'>📷</span>"
+        cam = "" if p.get("foto_url") else "<span class='cam'>" + iconos.svg("camara", 11) + "</span>"
         filas.append(
             f"<div class='bfila' data-editar='{e(p['id'])}'>"
             f"<button type='button' class='bfoto' data-foto='{e(p['id'])}' aria-label='Cambiar foto'>{imagen(p)}{cam}</button>"
@@ -348,8 +353,8 @@ def _vista_pedidos(pedidos: list[dict], cfg: dict) -> str:
             f"<button type='button' class='sw{' on' if cfg['acepta_pedidos'] else ''}' data-sw='acepta_pedidos' "
             f"role='switch' aria-checked='{'true' if cfg['acepta_pedidos'] else 'false'}' aria-label='Acepto pedidos'></button></div>"
             f"<div style='display:flex;justify-content:space-between;gap:10px;align-items:center;margin-top:10px;flex-wrap:wrap'>"
-            f"<small class='sub' style='margin:0'>📍 Zonas: {e(zonas)}</small>"
-            "<button type='button' class='btn sec' data-zonas style='padding:8px 14px'>📍 Zonas de entrega</button></div></div>")]
+            f"<small class='sub' style='margin:0'>{_ic('pin', 14)} Zonas: {e(zonas)}</small>"
+            "<button type='button' class='btn sec' data-zonas style='padding:8px 14px'>" + _ic('pin') + " Zonas de entrega</button></div></div>")]
     if not orden:
         out.append(va.vacio("campana", "Sin pedidos aún", "Activa el interruptor y tus clientes podrán pedir desde su cancha."))
     for p in orden:
@@ -357,17 +362,17 @@ def _vista_pedidos(pedidos: list[dict], cfg: dict) -> str:
         cab = (f"<div class='t'><b>{e(bd.resumen(p['items']))} → {e(p['zona'])}</b><b style='white-space:nowrap'>{e(_m(p['moneda'], p['total']))}</b></div>"
                f"<div class='sub2'>{e(p['cliente_nombre'] or p['cliente'])} · {e(_hace(p['creado']))}</div>")
         if p["pagado"]:
-            cab += f"<div class='pag'>💳 PAGADO con saldo {MARCA} · solo entrégalo</div>"
+            cab += f"<div class='pag'>{_ic('tarjeta')} PAGADO con saldo {MARCA} · solo entrégalo</div>"
         if est == "pendiente":
-            acc = (f"<div class='acc'><button type='button' class='btn' data-resp='{e(p['id'])}' data-v='1'>Confirmar ✅</button>"
+            acc = (f"<div class='acc'><button type='button' class='btn' data-resp='{e(p['id'])}' data-v='1'>Confirmar</button>"
                    f"<button type='button' class='btn sec' data-resp='{e(p['id'])}' data-v='0' style='color:var(--rojo,#C0392B)'>Rechazar</button></div>")
         elif est == "confirmado":
             acc = (f"<div class='acc'><button type='button' class='btn' data-entregar='{e(p['id'])}' data-pagado='{1 if p['pagado'] else 0}' "
                    f"data-total='{p['total']:.2f}' data-mon='{e(p['moneda'])}' data-zona='{e(p['zona'])}' data-cli='{e(p['cliente'])}'>"
-                   f"{'Entregado ✓ (ya pagado con saldo)' if p['pagado'] else '✅ Entregado · cobrar y descontar stock'}</button></div>")
+                   f"{_ic('check')} {'Entregado (ya pagado con saldo)' if p['pagado'] else 'Entregado · cobrar y descontar stock'}</button></div>")
         else:
             acc = "<div class='sub2' style='margin-top:8px;font-weight:700'>" + e({
-                "entregado": "Entregado ✅ (venta registrada)", "rechazado": "Rechazado",
+                "entregado": "Entregado (venta registrada)", "rechazado": "Rechazado",
                 "cancelado": "Cancelado por el cliente"}.get(est, "Sin respuesta (expiró)")) + "</div>"
         out.append(f"<div class='bped{' pend' if est == 'pendiente' else ''}'>{cab}{acc}</div>")
     return "".join(out)
@@ -379,7 +384,7 @@ def _vista_cuentas(cuentas: list[dict], cfg: dict, sim: str) -> str:
     topes = "".join(
         f"<button type='button' class='chip{' sel' if abs(cfg['tope_cuenta'] - v) < 0.001 else ''}' data-tope='{v:g}'>"
         f"{'Sin tope' if v == 0 else e(f'{sim} {v:.0f}')}</button>" for v in bd.TOPES)
-    out = [("<div class='bsec'><div class='bsw'><div><b>Permito cuenta abierta 📒</b>"
+    out = [("<div class='bsec'><div class='bsw'><div><b>Permito cuenta abierta</b>"
             "<small>El cliente identificado consume y paga todo al retirarse. La abres con «A la cuenta» al entregar o cobrar.</small></div>"
             f"<button type='button' class='sw{' on' if cfg['permite_cuenta'] else ''}' data-sw='permite_cuenta' role='switch' "
             f"aria-checked='{'true' if cfg['permite_cuenta'] else 'false'}' aria-label='Permito cuenta abierta'></button></div>"
@@ -388,11 +393,11 @@ def _vista_cuentas(cuentas: list[dict], cfg: dict, sim: str) -> str:
     if not abiertas:
         out.append(va.vacio("libro", "Sin cuentas abiertas", "Al entregar un pedido (o cobrar en caja) elige «A la cuenta» y el cliente paga al salir."))
     for c in abiertas:
-        out.append(f"<div class='bcta'><div class='t'><b>📒 {e(c['cliente_nombre'] or c['cliente'])}</b><b>{e(_m(c['moneda'], c['total']))}</b></div>"
+        out.append(f"<div class='bcta'><div class='t'><b>{_ic('libro')} {e(c['cliente_nombre'] or c['cliente'])}</b><b>{e(_m(c['moneda'], c['total']))}</b></div>"
                    f"<div style='font-size:13px;margin-top:4px'>{e(bd.resumen(c['items']))}</div>"
                    f"<div class='sub2' style='color:var(--tenue);font-size:12px;margin-top:2px'>Abierta {e(_hace(c['creado']))}</div>"
                    f"<button type='button' class='btn' style='width:100%;margin-top:10px' data-cerrar='{e(c['id'])}' "
-                   f"data-total='{c['total']:.2f}' data-mon='{e(c['moneda'])}' data-nom='{e(c['cliente_nombre'])}'>🧾 Cobrar y cerrar cuenta</button></div>")
+                   f"data-total='{c['total']:.2f}' data-mon='{e(c['moneda'])}' data-nom='{e(c['cliente_nombre'])}'>{_ic('recibo')} Cobrar y cerrar cuenta</button></div>")
     if cerradas:
         out.append("<h3 style='font-size:15px;margin:18px 0 8px'>Cerradas (últimos 30 días)</h3>")
         for c in cerradas:
@@ -403,16 +408,16 @@ def _vista_cuentas(cuentas: list[dict], cfg: dict, sim: str) -> str:
 
 def _modal_carta(carta: str, base: str) -> str:
     enlace = f"{base}/b/{carta}"
-    wa = ui.boton_whatsapp(f"Mira la carta de mi bodega 🧃🍺: {enlace}", "💬 Compartir", "btn sec")
+    wa = ui.boton_whatsapp(f"Mira la carta de mi bodega 🧃🍺: {enlace}", _ic("whatsapp") + " Compartir", "btn sec")
     return ("<div class='modal' id='modalCarta' role='dialog' aria-modal='true'><div class='modal-caja' style='max-width:460px'>"
-            "<div class='modal-cab'><button type='button' class='cerrar' data-cerrar-modal aria-label='Cerrar'>✕</button><h3>Carta digital de tu bodega 🧾</h3></div>"
+            "<div class='modal-cab'><button type='button' class='cerrar' data-cerrar-modal aria-label='Cerrar'>" + _ic('cerrar') + "</button><h3>Carta digital de tu bodega</h3></div>"
             "<div class='modal-cuerpo'><section class='bqr'><p class='sub' style='margin:0 0 14px'>Imprime el QR y pégalo junto a tu Yape: tus "
             "clientes ven la carta con precios siempre al día. Pagan contigo, como siempre.</p>"
             f"<img src='/b/{e(carta)}/qr.png' alt='QR de la carta' loading='lazy'>"
             "<div class='acciones' style='justify-content:center;margin-top:14px'>"
-            f"<a class='btn' href='/b/{e(carta)}/qr.png' target='_blank' rel='noopener'>🖨️ Ver QR (imprimir)</a>"
-            f"<a class='btn sec' href='/b/{e(carta)}' target='_blank' rel='noopener'>👀 Ver mi carta</a>{wa}"
-            f"<button type='button' class='btn sec' data-copiar='{e(enlace)}'>🔗 Copiar enlace</button></div></section></div></div></div>")
+            f"<a class='btn' href='/b/{e(carta)}/qr.png' target='_blank' rel='noopener'>{_ic('imprimir')} Ver QR (imprimir)</a>"
+            f"<a class='btn sec' href='/b/{e(carta)}' target='_blank' rel='noopener'>{_ic('ojo')} Ver mi carta</a>{wa}"
+            f"<button type='button' class='btn sec' data-copiar='{e(enlace)}'>{_ic('enlace')} Copiar enlace</button></div></section></div></div></div>")
 
 
 @router.get(BASE, response_class=HTMLResponse)
@@ -455,6 +460,8 @@ def pagina_bodega(request: Request, tab: str = "caja") -> HTMLResponse:
         "abiertas": [{"id": c["id"], "cliente": c["cliente"], "nombre": c["cliente_nombre"], "total": c["total"], "moneda": c["moneda"]}
                      for c in cuentas if c["estado"] == "abierta"],
         "firma": [[p["id"], p["estado"]] for p in pedidos],
+        "ic": {"billete": iconos.svg("billete", 22), "movil": iconos.svg("movil", 22), "regalo": iconos.svg("regalo", 22),
+               "libro": iconos.svg("libro", 22), "mas": iconos.svg("mas", 22), "x": iconos.svg("cerrar", 14)},
     }
     cab = va.cabecera("Mi bodega", "Tu caja: vende, controla stock y recibe pedidos a la cancha. La plata de la caja es tuya: cero comisión.",
                       acciones=f"<button type='button' class='btn sec' data-abrir='modalCarta'>{vc.ico('qr', 18)}Carta digital y QR</button>")
@@ -464,7 +471,7 @@ def pagina_bodega(request: Request, tab: str = "caja") -> HTMLResponse:
         "<div class='bbarra' id='bBarra'><button type='button' class='btn lg' id='bCobrar'>Cobrar</button></div>"
         f"{_modal_carta(carta, _base_landing(request))}"
         "<div class='modal' id='bModal' role='dialog' aria-modal='true'><div class='modal-caja' style='max-width:480px'>"
-        "<div class='modal-cab'><button type='button' class='cerrar' data-cerrar-modal aria-label='Cerrar'>✕</button><h3 id='bModalTit'></h3></div>"
+        "<div class='modal-cab'><button type='button' class='cerrar' data-cerrar-modal aria-label='Cerrar'>" + _ic('cerrar') + "</button><h3 id='bModalTit'></h3></div>"
         "<div class='modal-cuerpo' id='bModalCuerpo'></div></div></div>"
         f"<script>var BOD={ui.json_js(cfg_js, ensure_ascii=False)};</script><script>{JS}</script>")
     return ui.shell("Mi bodega", va.vista(cuerpo, "vc-bodega"), sesion=ses, ancho=True, titulo_tab="Mi bodega · Modo anfitrión",
@@ -661,14 +668,14 @@ def vender(request: Request, body: dict = Body(default_factory=dict)) -> JSONRes
         _push(res["cliente"], "Anotado en tu cuenta 📒",
               f"Se agregó {bd.resumen(items)}. Llevas {_m(res['moneda'], res['total'])}; pagas al salir.",
               destino="cliente", dueno=email)
-        return JSONResponse({"ok": True, "mensaje": f"Anotado a la cuenta de {res['cliente_nombre']} 📒 · lleva {_m(res['moneda'], res['total'])}"})
+        return JSONResponse({"ok": True, "mensaje": f"Anotado a la cuenta de {res['cliente_nombre']} · lleva {_m(res['moneda'], res['total'])}"})
     venta = {"id": bd.nuevo_id("bv"), "dueno": email, "items": items,
              "total": 0.0 if medio == "cortesia" else bd.total_items(items), "medio_pago": medio}
     if not bd.registrar_venta(venta, descuentos):
         return JSONResponse({"ok": False, "error": "No se pudo registrar. Revisa tu conexión e intenta."}, status_code=502)
     bajos = _bajos_tras(email, descuentos)
-    return JSONResponse({"ok": True, "mensaje": "Venta registrada ✅ · stock actualizado" if not bajos
-                         else f"Venta registrada ✅ · ¡Repón: {', '.join(bajos)}!"})
+    return JSONResponse({"ok": True, "mensaje": "Venta registrada · stock actualizado" if not bajos
+                         else f"Venta registrada · ¡Repón: {', '.join(bajos)}!"})
 
 
 # ── Configuración ─────────────────────────────────────────────────────────────
@@ -788,7 +795,7 @@ def entregar_pedido(request: Request, pid: str, body: dict = Body(default_factor
             _push(p["cliente"], "¡Te llegaron puntos! ⭐",
                   f"Ganaste +{puntos} puntos {MARCA} por tu pedido pagado con saldo. Canjéalos como descuento en tu próxima reserva online.",
                   tipo="puntos")
-        return JSONResponse({"ok": True, "mensaje": "Entregado ✅ · ya estaba pagado con saldo (el monto entra a tu «por recibir»)"})
+        return JSONResponse({"ok": True, "mensaje": "Entregado · ya estaba pagado con saldo (el monto entra a tu «por recibir»)"})
     medio = str(body.get("medio") or "")
     if medio not in bd.MEDIOS_CAJA + ("cuenta",):
         return JSONResponse({"ok": False, "error": "Elige cómo pagó."}, status_code=400)
@@ -814,14 +821,14 @@ def entregar_pedido(request: Request, pid: str, body: dict = Body(default_factor
         _push(p["cliente"], "Anotado en tu cuenta 📒",
               f"Tu pedido ({bd.resumen(p['items'])}) quedó en tu cuenta. Llevas {_m(res['moneda'], res['total'])}; pagas al salir.",
               destino="cliente", dueno=email)
-        return JSONResponse({"ok": True, "mensaje": f"Anotado a la cuenta de {res['cliente_nombre']} 📒"})
+        return JSONResponse({"ok": True, "mensaje": f"Anotado a la cuenta de {res['cliente_nombre']}"})
     venta = {"id": bd.nuevo_id("bv"), "dueno": email, "items": p["items"],
              "total": 0.0 if medio == "cortesia" else p["total"], "medio_pago": medio}
     if not bd.registrar_venta(venta, descuentos):
         bd.forzar_estado(pid, "confirmado", email)  # la venta no entró: se puede volver a cobrar
         return JSONResponse({"ok": False, "error": "No se pudo registrar la venta. Vuelve a intentarlo."}, status_code=502)
     _push(p["cliente"], "Pedido entregado ✅", "¡Que lo disfrutes! Gracias por pedir en la bodega.", destino="cliente", dueno=email)
-    return JSONResponse({"ok": True, "mensaje": "Entregado ✅ · venta registrada y stock actualizado"})
+    return JSONResponse({"ok": True, "mensaje": "Entregado · venta registrada y stock actualizado"})
 
 
 # ── Cuenta abierta: cobrar y cerrar ───────────────────────────────────────────
@@ -847,7 +854,7 @@ def cerrar_cuenta(request: Request, cid: str, body: dict = Body(default_factory=
         _push(c["cliente"], "Cuenta cerrada ✅",
               "Tu cuenta quedó como cortesía del local. ¡Gracias!" if medio == "cortesia"
               else f"Pagaste {_m(c['moneda'], c['total'])}. ¡Gracias, vuelve pronto!", destino="cliente", dueno=email)
-    return JSONResponse({"ok": True, "mensaje": "Cuenta cerrada y venta registrada ✅" if ok
+    return JSONResponse({"ok": True, "mensaje": "Cuenta cerrada y venta registrada" if ok
                          else "Cuenta cerrada, pero la venta no entró al reporte (sin conexión). Revisa el reporte más tarde."})
 
 
@@ -861,7 +868,7 @@ function prod(id){for(var i=0;i<B.prods.length;i++)if(B.prods[i].id===id)return 
 function total(){var t=0;for(var id in ticket){var p=prod(id);if(p)t+=p.precio*ticket[id]}return t}
 function items(){var n=0;for(var id in ticket)n+=ticket[id];return n}
 async function post(url,body,msg){pcgCargando(msg||'Guardando…',{demora:250});try{var r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})});var j={};try{j=await r.json()}catch(e){}pcgCargando(false);return j}catch(e){pcgCargando(false);return {ok:false,error:'Revisa tu conexión e intenta.'}}}
-async function tras(j,okMsg){if(j.ok){try{sessionStorage.setItem('bod_msg',j.mensaje||okMsg||'Listo ✅')}catch(e){}pcgRecargar();return true}
+async function tras(j,okMsg){if(j.ok){try{sessionStorage.setItem('bod_msg',j.mensaje||okMsg||'Listo')}catch(e){}pcgRecargar();return true}
   if(j.aviso){await pcgAvisar({titulo:j.aviso.titulo,mensaje:j.aviso.mensaje,icono:'ℹ️'});pcgRecargar();return false}
   if(j.estado){pcgRecargar('Actualizando…');return false}
   pcgToast(j.error||'No se pudo guardar.');return false}
@@ -877,7 +884,7 @@ document.addEventListener('click',function(ev){var c=ev.target.closest('[data-ce
   var cp=ev.target.closest('[data-copiar]');if(cp){(navigator.clipboard?navigator.clipboard.writeText(cp.dataset.copiar):Promise.reject()).then(function(){pcgToast('Enlace copiado.')},function(){pcgToast(cp.dataset.copiar)})}});
 document.querySelectorAll('.modal').forEach(function(m){m.addEventListener('click',function(ev){if(ev.target===m){if(m===modal)cerrarModal(null);else m.classList.remove('open')}})});
 document.addEventListener('keydown',function(ev){if(ev.key==='Escape'&&modal.classList.contains('open'))cerrarModal(null)});
-function mediosPago(extraCuenta){var o=[{v:'efectivo',ico:'💵',t:'Efectivo'},{v:'yape',ico:'📱',t:B.medioLocal},{v:'cortesia',ico:'🎁',t:'Cortesía (no se cobra)'}];if(extraCuenta)o.push(extraCuenta);return o}
+function mediosPago(extraCuenta){var o=[{v:'efectivo',ico:B.ic.billete,t:'Efectivo'},{v:'yape',ico:B.ic.movil,t:B.medioLocal},{v:'cortesia',ico:B.ic.regalo,t:'Cortesía (no se cobra)'}];if(extraCuenta)o.push(extraCuenta);return o}
 
 // ── CAJA ──
 function pintarCaja(){
@@ -890,7 +897,7 @@ function pintarCaja(){
   if(!ids.length){t.innerHTML='';$('bBarra').classList.remove('on');return}
   var h="<div class='bticket'><div style='display:flex;justify-content:space-between;align-items:center'><b>Ticket · "+ids.length+" línea(s)</b><button type='button' class='btn sec' id='bVaciar' style='padding:6px 12px'>Vaciar</button></div>";
   ids.forEach(function(id){var p=prod(id);if(!p)return;h+="<div class='ln'><div><b>"+esc(p.nombre)+"</b><small>"+esc(fmt(p.moneda,p.precio))+" c/u</small></div><div class='sub3'><span class='bstep'><button type='button' data-menos='"+esc(id)+"' aria-label='Quitar uno'>−</button><span>"+ticket[id]+"</span><button type='button' data-mas='"+esc(id)+"' aria-label='Sumar uno'>+</button></span>"
-    +"<b style='min-width:78px;text-align:right'>"+esc(fmt(p.moneda,p.precio*ticket[id]))+"</b><button type='button' data-quitar='"+esc(id)+"' aria-label='Quitar' style='border:0;background:none;cursor:pointer;color:var(--tenue)'>✕</button></div></div>"});
+    +"<b style='min-width:78px;text-align:right'>"+esc(fmt(p.moneda,p.precio*ticket[id]))+"</b><button type='button' data-quitar='"+esc(id)+"' aria-label='Quitar' style='border:0;background:none;cursor:pointer;color:var(--tenue)'>"+B.ic.x+"</button></div></div>"});
   h+="<div class='btot'><span class='sub' style='margin:0;font-weight:800'>TOTAL</span><b>"+esc(fmt(B.sim,total()))+"</b></div></div>";
   t.innerHTML=h;
   $('bCobrar').textContent='Cobrar '+fmt(B.sim,total())+' · '+items()+' ítem(s)';$('bBarra').classList.add('on');
@@ -906,20 +913,20 @@ if(B.tab==='caja'&&$('bTicket')){
   $('bCobrar').addEventListener('click',cobrar);
 }
 async function cobrar(){if(!Object.keys(ticket).length)return;
-  var cta=B.permiteCuenta?{v:'cuenta',ico:'📒',t:'A la cuenta (paga al salir)',sub:B.abiertas.length?B.abiertas.length+' cuenta(s) abierta(s)':'Abrir cuenta a un cliente registrado'}:null;
+  var cta=B.permiteCuenta?{v:'cuenta',ico:B.ic.libro,t:'A la cuenta (paga al salir)',sub:B.abiertas.length?B.abiertas.length+' cuenta(s) abierta(s)':'Abrir cuenta a un cliente registrado'}:null;
   var medio=await opciones('Cobrar '+fmt(B.sim,total())+' — ¿cómo pagó?',mediosPago(cta));if(!medio)return;
   var its=Object.keys(ticket).map(function(id){return {id:id,cantidad:ticket[id]}}),body={items:its,medio:medio};
   if(medio==='cuenta'){var cli=await elegirCuenta();if(!cli)return;body.cliente=cli}
   await tras(await post('/anfitrion/bodega/vender',body,'Registrando venta…'))}
 async function elegirCuenta(){
-  if(B.abiertas.length){var ops=B.abiertas.map(function(c){return {v:c.cliente,ico:'📒',t:c.nombre||c.cliente,sub:'Lleva '+fmt(c.moneda,c.total)}});ops.push({v:'__nueva',ico:'➕',t:'Abrir cuenta nueva',sub:'A un cliente registrado del local'});
+  if(B.abiertas.length){var ops=B.abiertas.map(function(c){return {v:c.cliente,ico:B.ic.libro,t:c.nombre||c.cliente,sub:'Lleva '+fmt(c.moneda,c.total)}});ops.push({v:'__nueva',ico:B.ic.mas,t:'Abrir cuenta nueva',sub:'A un cliente registrado del local'});
     var v=await opciones('¿A la cuenta de quién?',ops);if(v!=='__nueva')return v}
   return await elegirCliente()}
 async function elegirCliente(){pcgCargando('Buscando tus clientes…',{demora:250});var j={};try{j=await (await fetch('/anfitrion/bodega/clientes.json')).json()}catch(e){}pcgCargando(false);
   var lista=(j&&j.clientes)||[];
   if(!lista.length){await pcgAvisar({titulo:'Sin clientes registrados',mensaje:'La cuenta abierta es solo para clientes registrados (así sabes quién te debe). Aparecerán aquí cuando reserven en tus canchas con la app.',icono:'🪪'});return null}
   return new Promise(function(res){resolver=res;
-    abrirModal('Abrir cuenta · ¿para quién?',"<section><input class='bbusca' id='bCliQ' aria-label='Buscar cliente por nombre' type='search' placeholder='🔎 Buscar por nombre…' autocomplete='off'><div class='bopc' id='bCliL' style='margin-top:10px'></div></section>");
+    abrirModal('Abrir cuenta · ¿para quién?',"<section><input class='bbusca' id='bCliQ' aria-label='Buscar cliente por nombre' type='search' placeholder='Buscar por nombre…' autocomplete='off'><div class='bopc' id='bCliL' style='margin-top:10px'></div></section>");
     function pinta(f){f=(f||'').toLowerCase();var vis=lista.filter(function(c){return !f||c.nombre.toLowerCase().indexOf(f)>=0||c.email.indexOf(f)>=0});
       $('bCliL').innerHTML=vis.length?vis.map(function(c,i){return "<button type='button' data-cli='"+esc(c.email)+"'>"+(c.foto?"<img class='av' src='"+esc(c.foto)+"' alt='' referrerpolicy='no-referrer'>":"<span class='av'>"+esc((c.nombre||'?').charAt(0).toUpperCase())+"</span>")+"<span><b>"+esc(c.nombre)+"</b>"+(c.hoy?"<small style='color:var(--esmeralda)'>Con reserva hoy · está en el local</small>":"")+"</span></button>"}).join(''):"<p class='sub' style='text-align:center'>Nadie coincide con esa búsqueda.</p>";
       $('bCliL').querySelectorAll('[data-cli]').forEach(function(b){b.onclick=function(){cerrarModal(b.dataset.cli)}})}
@@ -945,7 +952,7 @@ function editor(p){var nuevo=!p;p=p||{id:'',nombre:'',categoria:'Bebidas',precio
     if(ev.target.id==='bfOk'){var n=$('bfNom').value.trim(),pr=parseFloat(($('bfPre').value||'').replace(',','.'));
       if(!n){$('bfErr').textContent='Ponle nombre al producto.';return}if(!(pr>0)){$('bfErr').textContent='Ponle el precio de venta.';return}
       var j2=await post('/anfitrion/bodega/producto',{id:p.id,nombre:n,categoria:cat,precio:pr,stock:parseInt($('bfSt').value)||0,stock_min:parseInt($('bfMin').value)||0},'Guardando…');
-      if(j2.ok){modal.classList.remove('open');tras({ok:true,mensaje:'Producto guardado ✅'})}else $('bfErr').textContent=j2.error||'No se pudo guardar.'}}}
+      if(j2.ok){modal.classList.remove('open');tras({ok:true,mensaje:'Producto guardado'})}else $('bfErr').textContent=j2.error||'No se pudo guardar.'}}}
 document.addEventListener('click',function(ev){if(ev.target.closest('[data-nuevo]')){editor(null);return}
   var f=ev.target.closest('[data-foto]');if(f){ev.stopPropagation();if(!B.storage){pcgToast('Las fotos se suben desde la app en este ambiente.');return}fotoDe=f.dataset.foto;$('bInFoto').click();return}
   var ed=ev.target.closest('[data-editar]');if(ed)editor(prod(ed.dataset.editar))},true);
@@ -953,7 +960,7 @@ var fotoDe=null;
 function comprimir(file){return new Promise(function(res,rej){var img=new Image(),url=URL.createObjectURL(file);img.onload=function(){var M=900,w=img.width,h=img.height,k=Math.min(1,M/Math.max(w,h));var cv=document.createElement('canvas');cv.width=Math.round(w*k);cv.height=Math.round(h*k);cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);URL.revokeObjectURL(url);cv.toBlob(function(b){b?res(b):rej(new Error('img'))},'image/jpeg',0.85)};img.onerror=function(){URL.revokeObjectURL(url);rej(new Error('img'))};img.src=url})}
 if($('bInFoto'))$('bInFoto').addEventListener('change',async function(){var f=this.files&&this.files[0];this.value='';if(!f||!fotoDe)return;pcgCargando('Subiendo foto…');
   try{var blob=await comprimir(f);var r=await fetch('/anfitrion/bodega/producto/'+encodeURIComponent(fotoDe)+'/foto',{method:'POST',body:blob,headers:{'Content-Type':'image/jpeg'}});var j=await r.json();pcgCargando(false);
-    if(j.ok){tras({ok:true,mensaje:'Foto actualizada 📷'})}else pcgToast(j.error||'No se pudo subir la foto.')}catch(e){pcgCargando(false);pcgToast('No se pudo subir la foto. Revisa tu conexión.')}});
+    if(j.ok){tras({ok:true,mensaje:'Foto actualizada'})}else pcgToast(j.error||'No se pudo subir la foto.')}catch(e){pcgCargando(false);pcgToast('No se pudo subir la foto. Revisa tu conexión.')}});
 
 // ── CONFIG (switches, zonas, tope) ──
 document.addEventListener('click',async function(ev){var sw=ev.target.closest('[data-sw]');if(sw){var v=!sw.classList.contains('on'),b={};b[sw.dataset.sw]=v;var j=await post('/anfitrion/bodega/config',b);
@@ -961,21 +968,21 @@ document.addEventListener('click',async function(ev){var sw=ev.target.closest('[
   var t=ev.target.closest('[data-tope]');if(t){var j2=await post('/anfitrion/bodega/config',{tope_cuenta:parseFloat(t.dataset.tope)});if(j2.ok){document.querySelectorAll('[data-tope]').forEach(function(z){z.classList.toggle('sel',z===t)});pcgToast('Tope guardado.')}else pcgToast(j2.error||'No se pudo guardar.');return}
   if(ev.target.closest('[data-zonas]'))zonas()});
 function zonas(){var zs=B.zonas.slice();
-  function pinta(){$('bzL').innerHTML=zs.map(function(z,i){return "<span class='chip sel'>"+esc(z)+(zs.length>1?" <button type='button' data-zq='"+i+"' aria-label='Quitar' style='border:0;background:none;cursor:pointer;font-weight:900'>✕</button>":"")+"</span>"}).join('')}
-  resolver=null;abrirModal('Zonas de entrega 📍',"<section class='bform'><p class='sub' style='margin:0 0 12px'>El cliente elige a dónde le llevas su pedido.</p><div class='chips' id='bzL'></div>"
+  function pinta(){$('bzL').innerHTML=zs.map(function(z,i){return "<span class='chip sel'>"+esc(z)+(zs.length>1?" <button type='button' data-zq='"+i+"' aria-label='Quitar' style='border:0;background:none;cursor:pointer;font-weight:900;color:inherit'>"+B.ic.x+"</button>":"")+"</span>"}).join('')}
+  resolver=null;abrirModal('Zonas de entrega',"<section class='bform'><p class='sub' style='margin:0 0 12px'>El cliente elige a dónde le llevas su pedido.</p><div class='chips' id='bzL'></div>"
     +"<label class='l' for='bzN'>Agregar zona</label><div style='display:flex;gap:8px'><input type='text' id='bzN' maxlength='20' placeholder='Ej.: Cancha 3'><button type='button' class='btn sec' id='bzAdd' aria-label='Agregar zona'>＋</button></div>"
     +"<div class='acciones' style='justify-content:flex-end;margin-top:14px'><button type='button' class='btn' id='bzOk'>Guardar</button></div></section>");pinta();
   $('bModalCuerpo').onclick=async function(ev){var qz=ev.target.closest('[data-zq]');if(qz){zs.splice(+qz.dataset.zq,1);pinta();return}
     if(ev.target.id==='bzAdd'){var z=$('bzN').value.trim();if(z&&zs.indexOf(z)<0){zs.push(z);$('bzN').value='';pinta()}return}
-    if(ev.target.id==='bzOk'){var j=await post('/anfitrion/bodega/config',{zonas:zs});if(j.ok){modal.classList.remove('open');tras({ok:true,mensaje:'Zonas guardadas 📍'})}else pcgToast(j.error||'No se pudo guardar.')}}}
+    if(ev.target.id==='bzOk'){var j=await post('/anfitrion/bodega/config',{zonas:zs});if(j.ok){modal.classList.remove('open');tras({ok:true,mensaje:'Zonas guardadas'})}else pcgToast(j.error||'No se pudo guardar.')}}}
 
 // ── PEDIDOS ──
 document.addEventListener('click',async function(ev){var r=ev.target.closest('[data-resp]');if(r){r.disabled=true;var j=await post('/anfitrion/bodega/pedido/'+encodeURIComponent(r.dataset.resp)+'/responder',{confirmar:r.dataset.v==='1'});
-    await tras(j,r.dataset.v==='1'?'Pedido confirmado 🏃':'Pedido rechazado');r.disabled=false;return}
+    await tras(j,r.dataset.v==='1'?'Pedido confirmado':'Pedido rechazado');r.disabled=false;return}
   var d=ev.target.closest('[data-entregar]');if(d){var body={};
     if(d.dataset.pagado!=='1'){var ab=null;for(var i=0;i<B.abiertas.length;i++)if(B.abiertas[i].cliente===d.dataset.cli)ab=B.abiertas[i];var tot=parseFloat(d.dataset.total)||0;
       var cabe=B.permiteCuenta&&d.dataset.cli&&(B.tope<=0||((ab?ab.total:0)+tot<=B.tope+1e-9));
-      var m=await opciones('Entregado a la '+d.dataset.zona+' · cobrar '+fmt(d.dataset.mon,tot)+' — ¿cómo pagó?',mediosPago(cabe?{v:'cuenta',ico:'📒',t:'A la cuenta (paga al salir)',sub:ab?'Lleva '+fmt(ab.moneda,ab.total):'Le abre su cuenta en la bodega'}:null));if(!m)return;body.medio=m}
+      var m=await opciones('Entregado a la '+d.dataset.zona+' · cobrar '+fmt(d.dataset.mon,tot)+' — ¿cómo pagó?',mediosPago(cabe?{v:'cuenta',ico:B.ic.libro,t:'A la cuenta (paga al salir)',sub:ab?'Lleva '+fmt(ab.moneda,ab.total):'Le abre su cuenta en la bodega'}:null));if(!m)return;body.medio=m}
     d.disabled=true;await tras(await post('/anfitrion/bodega/pedido/'+encodeURIComponent(d.dataset.entregar)+'/entregar',body,d.dataset.pagado==='1'?'Verificando pago…':'Registrando…'));d.disabled=false;return}
   var c=ev.target.closest('[data-cerrar]');if(c){var m2=await opciones('Cerrar la cuenta de '+c.dataset.nom+' · cobrar '+fmt(c.dataset.mon,c.dataset.total)+' — ¿cómo pagó?',mediosPago(null));if(!m2)return;
     await tras(await post('/anfitrion/bodega/cuenta/'+encodeURIComponent(c.dataset.cerrar)+'/cerrar',{medio:m2},'Registrando…'))}});

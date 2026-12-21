@@ -1,5 +1,7 @@
-"""Barra del modo anfitrión con los cinco desplegables (rediseño del
-diseñador, 16-nov-2026, `docs/plan/REDISENO_ANFITRION.md` fase F0)."""
+"""Barra del modo anfitrión (rediseño v3, dic-2026): blanca con filo azul,
+accesos planos Hoy · Calendario · Ingresos · Publicar cancha y "Módulos" con
+todos los módulos de `anfitrion.GRUPOS_MENU` (antes: cinco desplegables,
+`docs/plan/REDISENO_ANFITRION.md` fase F0)."""
 import re
 
 import pytest
@@ -24,10 +26,19 @@ def _con_ruta(ruta, fn):
         ui.RUTA_REQUEST.reset(tok)
 
 
-def test_cada_modulo_tiene_icono_de_color_y_el_menu_es_el_del_disenador(monkeypatch):
+def test_cada_modulo_tiene_icono_y_el_menu_es_el_del_disenador(monkeypatch):
     from web import iconos
     assert set(nav.ICONOS) == {it[0] for it in ITEMS}
-    assert all(iconos.existe(ico) and re.fullmatch(r"#[0-9A-F]{6}", col) for col, ico in nav.ICONOS.values())
+    assert all(iconos.existe(ico) for ico in nav.ICONOS.values())
+    # Todos los módulos salen en "Módulos", cada uno con su ícono y bajo el título de su grupo.
+    from web import encargados, permisos
+    monkeypatch.setattr(encargados, "disponible", lambda: True)
+    monkeypatch.setattr(permisos, "es_solo_encargado", lambda email: False)
+    monkeypatch.setitem(stores.config, "acad_modelo", "suscripcion")
+    html = nav.menu_html(SES, "/anfitrion")
+    assert re.findall(r"<h2 class='anf-mod-t' id='anfG\d'>([^<]+)</h2>", html) == [g for g, _ in GRUPOS_MENU]
+    for it in ITEMS:
+        assert re.search(rf"<a class='anf-dd-it[^>]*href='{re.escape(it[5])}'[^>]*><span class='ic'><svg", html), it[0]
     assert [g for g, _ in GRUPOS_MENU] == ["Mi club", "Negocio", "Academia", "Comercio", "Roles"]
     assert [len(i) for _, i in GRUPOS_MENU] == [7, 7, 3, 2, 2]
     # Textos del desplegable sin jerga de un solo país (Culqi/Yape/Plin solo en Perú).
@@ -37,7 +48,7 @@ def test_cada_modulo_tiene_icono_de_color_y_el_menu_es_el_del_disenador(monkeypa
 def test_marca_el_modulo_de_la_pagina_y_su_grupo(monkeypatch):
     monkeypatch.setitem(stores.config, "acad_modelo", "suscripcion")
     html = _con_ruta("/anfitrion/academia/plan", lambda: nav.menu_html(SES, "/anfitrion/academia/plan"))
-    sel = re.findall(r"<details class='anf-dd sel'[^>]*><summary class='anf-dd-btn'><span>([^<]+)", html)
+    sel = re.findall(r"<section class='anf-mod-g sel'[^>]*><h2 class='anf-mod-t'[^>]*>([^<]+)", html)
     assert sel == ["Academia"]
     assert "aria-current='page'" in html and html.count("aria-current='page'") == 1
     assert re.search(r"class='anf-dd-it sel'[^>]*href='/anfitrion/academia/plan'", html)
@@ -59,17 +70,44 @@ def test_recepcion_solo_ve_lo_que_su_rol_puede_abrir(monkeypatch):
     # Plan Academia solo con el modelo de suscripción.
     monkeypatch.setitem(stores.config, "acad_modelo", "comision")
     assert "/anfitrion/academia/plan" not in nav.menu_html(SES, "/anfitrion")
+    # Recepción tampoco ve los accesos de plata ni el de publicar.
+    barra = _con_ruta("/anfitrion", lambda: nav.barra(SES))
+    assert re.findall(r"data-tab='(\w+)'", barra) == ["hoy", "calendario"]
+    menu = barra.split("<nav class='anf-nav'", 1)[1].split("</nav>", 1)[0]
+    assert "href='/anfitrion/ingresos'" not in menu and "href='/anfitrion/nueva'" not in menu
 
 
-def test_barra_blanca_con_pastilla_avatar_y_boton_de_menu_para_el_celular():
+def test_barra_blanca_con_accesos_planos_modulos_pastilla_y_avatar(monkeypatch):
+    from web import cobro_directo_web, permisos
+    monkeypatch.setattr(permisos, "es_solo_encargado", lambda email: False)
+    monkeypatch.setattr(cobro_directo_web, "pendientes_operables", lambda email: 0)
     html = _con_ruta("/anfitrion/tienda", lambda: ui.cabecera(ses=SES, modo="anfitrion", volver="/anfitrion"))
     assert "class='nav anf-cab'" in html and "cl-barra" not in html
-    assert "class='anf-modo' href='/'" in html and "Modo anfitrión" in html
-    # El avatar abre el menú de la cuenta (sin ☰ aparte) y ahí sigue "Cambiar a modo jugador".
-    assert "id='btnMenu' aria-label='Tu cuenta'" in html and "M4 7h16M4 12h16M4 17h16'/></svg></button>" not in html.split("anf-nav-btn")[0]
-    assert "Cambiar a modo jugador" in html
-    assert "id='anfNavBtn' aria-controls='anfNav'" in html
+    # Cuatro accesos planos + "Módulos" (un solo desplegable, sin botón aparte para el celular).
+    assert re.findall(r"<a class='anf-tab[^']*' data-tab='(\w+)' href='([^']+)'", html) == [
+        ("hoy", "/anfitrion"), ("calendario", "/anfitrion/calendario"), ("ingresos", "/anfitrion/ingresos"),
+        ("publicar", "/anfitrion/nueva")]
+    assert html.count("<details") == 1 and "<details class='anf-dd sel' id='anfMod'>" in html and "<span>Módulos</span>" in html
+    assert "anfNavBtn" not in html and "anf-cnt" not in html   # sin pagos por confirmar no hay contador
     assert "anf-dd-it sel" in html and "href='/anfitrion/tienda'" in html
+    # Pastilla suave para volver al modo jugador; en el menú de la cuenta sigue "Cambiar a modo jugador".
+    assert "class='anf-modo' href='/'" in html and "Cambiar a jugador" in html and "Cambiar a modo jugador" in html
+    assert "id='btnMenu'" in html and "href='/anfitrion/perfil'" in html
+    assert "onclick" not in html.split("<nav class='anf-nav'", 1)[1].split("</nav>", 1)[0]
+    # El acceso de la página abierta va marcado; con pagos por confirmar, "Hoy" lleva el contador.
+    monkeypatch.setattr(cobro_directo_web, "pendientes_operables", lambda email: 3)
+    hoy = _con_ruta("/anfitrion", lambda: nav.barra(SES))
+    assert "<a class='anf-tab sel' data-tab='hoy' href='/anfitrion' aria-current='page'>" in hoy
+    assert "<span class='anf-cnt' aria-label='3 pagos por confirmar'>3</span>" in hoy
+    cal = _con_ruta("/anfitrion/mis-canchas", lambda: nav.barra(SES))
+    assert "<a class='anf-tab sel' data-tab='calendario'" in cal and "<details class='anf-dd' id='anfMod'>" in cal
+
+
+def test_css_de_la_barra_blanca_con_filo_azul_y_pestanas_deslizables_en_el_celular():
+    css = nav.CSS
+    assert "background:#fff;border-top:3px solid #3056ED;border-bottom:1px solid #E5E9F5" in css
+    assert "position:sticky" in css and "@media(max-width:900px)" in css and "overflow-x:auto" in css
+    assert "#FF385C" not in css.upper() and "linear-gradient" not in css
 
 
 @pytest.fixture

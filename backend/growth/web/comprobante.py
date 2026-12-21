@@ -18,7 +18,10 @@ import empresa
 from paises import simbolo_de_moneda
 from pagos import cargo_servicio as _cs
 from pagos import devoluciones as _dev
-from web import beneficios, datos, horarios, pago_hospedado, sesion, ui
+from urllib.parse import quote
+
+from web import beneficios, datos, horarios, iconos, pago_hospedado, sesion, ui
+from web import dividir_pago as _dividir_web  # noqa: E402 — acceso al pago dividido
 from pagos import cobro_directo as _cd
 from web.ui import e
 from config import MARCA  # noqa: E402 — nombre y dominio de marca (un solo lugar)
@@ -48,7 +51,7 @@ def _cabecera_revision(ref: str, v: dict | None) -> str:
         except (TypeError, ValueError):
             vence = ""
     op = f" (operación {e(v.get('operacion'))})" if v and v.get("operacion") else ""
-    return ("<div style='font-size:44px' aria-hidden='true'>⏳</div><h1>Pago en revisión del club</h1>"
+    return ("<div class='cp-burb' aria-hidden='true'>" + iconos.svg('espera', 30) + "</div><h1>Pago en revisión del club</h1>"
             f"<p class='sub'>Subiste tu comprobante{op}. El club lo confirmará{vence} y te avisaremos. "
             f"Tu horario sigue apartado.</p><p class='sub'>Reserva <b>{e(ref)}</b></p>")
 
@@ -60,7 +63,7 @@ def _pagina_pago_caido(ref: str, v: dict, ses: dict | None) -> HTMLResponse:
     rech = v.get("estado") == "rechazado"
     motivo = MOTIVO_RECHAZO.get(v.get("motivo_rechazo") or "", v.get("motivo_rechazo") or "") if rech else "El club no lo revisó a tiempo."
     cuerpo = ("<div style='max-width:560px;margin:26px auto 0'><div class='panel' style='text-align:center'>"
-              "<div style='font-size:44px' aria-hidden='true'>🧾</div>"
+              "<div class='cp-burb' aria-hidden='true'>" + iconos.svg('recibo', 30) + "</div>"
               f"<h1>{'El club no confirmó tu pago' if rech else 'Tu pago no se revisó a tiempo'}</h1>"
               f"<p class='sub'>{e(c.get('nombre') or 'Cancha')}{(' · ' + e(c.get('club'))) if c.get('club') else ''}</p>"
               f"<div class='cl-aviso bad' style='text-align:left;margin-top:14px'><b>{e(motivo)}</b>"
@@ -137,6 +140,41 @@ def _calificar_comprobante(filas: list[dict], c: dict | None, ses: dict | None, 
             f"<style>{_jr.CSS}</style><script>{_jr.js()}</script>")
 
 
+def _qr_data(texto: str) -> str:
+    """QR del comprobante como data URL (misma lib `qrcode` de la carta de
+    bodega); sin la lib o si falla, cadena vacía y se muestra solo el código."""
+    try:
+        import base64
+        import io
+        import qrcode
+        img = qrcode.make(texto, box_size=5, border=2)
+        buf = io.BytesIO()
+        img.save(buf, format="PNG")
+        return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
+    except Exception:  # noqa: BLE001
+        return ""
+
+
+def _ticket(ref: str, base: str) -> str:
+    """Código corto de la reserva (+ QR al comprobante) para mostrar en el club."""
+    qr = _qr_data(f"{base}/reserva/{ref}") if base else ""
+    return ("<div class='cp-ticket'>"
+            + (f"<img src='{qr}' alt='Código QR de tu reserva' width='116' height='116'>" if qr else "")
+            + f"<div><span>Código de tu reserva</span><b title='{e(ref)}'>{e(ui.codigo_corto(ref))}</b>"
+              "<small>Muéstralo al llegar al club.</small></div></div>")
+
+
+def _chat_club(c: dict, ses: dict | None) -> str:
+    """"Escribir al club" (mensajería web): solo locales verificados con dueño
+    y nunca al propio dueño (misma regla que la ficha)."""
+    dueno = (c.get("dueno") or "").strip().lower() if c else ""
+    yo = ((ses or {}).get("email") or "").strip().lower()
+    if not c or not dueno or dueno == yo or not datos.reservable(c):
+        return ""
+    return (f"<a class='btn sec' href='/mensajes/nuevo?cancha={quote(str(c['id']), safe='')}'>"
+            f"{iconos.svg('chat', 18)} Escribir al club</a>")
+
+
 @router.get("/reserva/{ref}", response_class=HTMLResponse)
 def pagina_comprobante(ref: str, request: Request = None, enviado: str = "", cambiada: str = "") -> HTMLResponse:
     ses = sesion.de_request(request)
@@ -203,14 +241,14 @@ def pagina_comprobante(ref: str, request: Request = None, enviado: str = "", cam
     canje_fid = datos.canje_por_ref(ref)
     if canje_fid and canje_fid.get("estado") == "usado":
         import fidelidad as _fid
-        lineas += (f"<div class='linea' style='color:var(--verde)'><span>🎁 Premio de fidelidad · "
+        lineas += (f"<div class='linea' style='color:var(--verde)'><span>Premio de fidelidad · "
                    f"{'hora gratis' if canje_fid.get('tipo') == 'hora_gratis' else 'descuento'}</span>"
                    f"<b>ya descontado {e(sim)} {float(canje_fid.get('descuento') or 0):.2f}</b></div>")
     if aj["bono_cubre"] > 0:
-        lineas += (f"<div class='linea' style='color:var(--verde)'><span>🎟️ Pagado con tu bono · {aj['bono_horas']} "
+        lineas += (f"<div class='linea' style='color:var(--verde)'><span>Pagado con tu bono · {aj['bono_horas']} "
                    f"{'hora' if aj['bono_horas'] == 1 else 'horas'}</span><b>−{e(sim)} {aj['bono_cubre']:.2f}</b></div>")
     if aj["puntos_desc"] > 0:
-        lineas += (f"<div class='linea' style='color:var(--verde)'><span>⭐ Canje de {aj['puntos']} puntos {MARCA}</span>"
+        lineas += (f"<div class='linea' style='color:var(--verde)'><span>Canje de {aj['puntos']} puntos {MARCA}</span>"
                    f"<b>−{e(sim)} {aj['puntos_desc']:.2f}</b></div>")
     if cargo_c > 0:
         lineas += (f"<div class='linea'><span>Cargo por servicio {MARCA}</span><b>{e(sim)} {cargo_c / 100.0:.2f}</b></div>")
@@ -224,9 +262,9 @@ def pagina_comprobante(ref: str, request: Request = None, enviado: str = "", cam
     boton_wa = ui.boton_whatsapp(
         f"Reservé en {c.get('nombre', 'una cancha')} por {MARCA}: "
         f"{horarios.fecha_larga(filas[0]['fecha'])} {filas[0]['hora_inicio']}–{filas[-1]['hora_fin']}. "
-        f"Comprobante: {base}/reserva/{ref}", etiqueta="💬 Compartir", clase="btn sec")
-    medio = {"yape": "Yape", "tarjeta": "tarjeta", "fidelidad": "tu premio de fidelidad 🎁", "sena": "seña en línea",
-             "bono": "tu bono de horas 🎟️", "plin": "Plin", "transferencia": "transferencia bancaria",
+        f"Comprobante: {base}/reserva/{ref}", etiqueta=f"{iconos.svg('v3_compartir', 18)} Compartir", clase="btn sec")
+    medio = {"yape": "Yape", "tarjeta": "tarjeta", "fidelidad": "tu premio de fidelidad", "sena": "seña en línea",
+             "bono": "tu bono de horas", "plin": "Plin", "transferencia": "transferencia bancaria",
              "qr": "QR", "billetera": "billetera digital"}.get(str(filas[0].get("medio_pago") or ""), "en línea")
     if voucher and voucher.get("estado") == "aprobado":
         medio += " · confirmado por el club"
@@ -234,12 +272,12 @@ def pagina_comprobante(ref: str, request: Request = None, enviado: str = "", cam
         # Cobro por pasarela hospedada ($ / Bs): se nombra la pasarela.
         medio += f" · {pago_hospedado.nombre_pasarela(str(cobro.culqi_charge_id).split(':', 1)[0])}"
     cuerpo = (
-        "<div style='max-width:640px;margin:26px auto 0'>"
-        + ("<div class='cl-aviso' role='status' style='margin-bottom:14px'><b>✅ Recibimos tu comprobante</b>"
+        "<div class='cp' style='max-width:640px;margin:26px auto 0'>"
+        + ("<div class='cl-aviso' role='status' style='margin-bottom:14px'><b>Recibimos tu comprobante</b>"
            "<span>Te avisamos apenas el club lo confirme.</span></div>" if (enviado and en_revision) else "")
         + f"<div class='panel' style='text-align:center'>"
         + (_cabecera_revision(ref, voucher) if en_revision else
-           ("<div class='estado ok' role='status' style='text-align:left'>🔁 Listo: cambiaste el horario de tu reserva. El local ya lo ve en su agenda.</div>" if cambiada else "")
+           ("<div class='estado ok' role='status' style='text-align:left'>Listo: cambiaste el horario de tu reserva. El local ya lo ve en su agenda.</div>" if cambiada else "")
            + f"{ui.check_svg()}<h1>¡Reserva confirmada!</h1><p class='sub'>Comprobante <b title='{e(ref)}'>{e(ui.codigo_corto(ref))}</b> · pagado con {e(medio)}</p>")
         +
         f"<h3 style='margin-top:16px'>{e(c.get('nombre') or 'Cancha')}</h3>"
@@ -254,9 +292,15 @@ def pagina_comprobante(ref: str, request: Request = None, enviado: str = "", cam
            "Guarda este enlace: es tu comprobante.</div>" if es_titular else
            "<div class='sub' style='margin-top:12px'>Inicia sesión con la cuenta de la reserva para ver sus datos.</div>")
         +
+        (_ticket(ref, base) if (es_titular and not en_revision) else "")
+        + "<div class='acciones cp-acc'>"
+        f"<a class='btn' href='/mis-reservas'>{iconos.svg('calendario', 18)} Mis reservas</a>"
+        + _chat_club(c, ses)
+        + (_dividir_web.enlace_comprobante(filas, (ses or {}).get("email") or "") if ses else "")
+        + "</div>"
         "<div class='acciones'>"
-        f"<a class='btn sec' href='/reserva/{e(ref)}.ics'>📅 Agregar al calendario</a>"
-        + (f"<a class='btn sec' href='{_maps(c)}' target='_blank' rel='noopener'>📍 Cómo llegar</a>" if c else "")
+        f"<a class='btn sec' href='/reserva/{e(ref)}.ics'>{iconos.svg('calendario', 18)} Agregar al calendario</a>"
+        + (f"<a class='btn sec' href='{_maps(c)}' target='_blank' rel='noopener'>{iconos.svg('pin', 18)} Cómo llegar</a>" if c else "")
         + boton_wa
         + "</div>"
         + (f"<div class='acciones'>{_boton_cambiar(ref, filas, c, ses)}{_boton_cancelar(filas, c, ses, 'btn sec')}</div>" if (not en_revision and _boton_cancelar(filas, c, ses)) else "")

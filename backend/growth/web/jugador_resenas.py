@@ -73,7 +73,7 @@ def calificar(request: Request, body: dict = Body(None)):
 
 def boton(cancha_id: str, local: str, mis_est: int = 0) -> str:
     """Botón "⭐ Califica" para una tarjeta de reserva pasada (va dentro del <a>)."""
-    txt = f"Tu calificación {'★' * mis_est}" if mis_est else "⭐ Califica"
+    txt = f"Tu calificación {'★' * mis_est}" if mis_est else "★ Califica"
     return (f"<span class='lnk calificar' role='button' tabindex='0' data-cancha='{e(cancha_id)}' data-local='{e(local)}' "
             f"data-est='{int(mis_est)}'>{txt}</span>")
 
@@ -104,8 +104,8 @@ CSS = """
 .cal-ov{position:fixed;inset:0;background:rgba(15,27,45,.45);z-index:80;display:flex;align-items:center;justify-content:center;padding:16px}
 .cal{background:#fff;border-radius:24px;max-width:440px;width:100%;padding:22px;max-height:calc(100dvh - 32px);overflow:auto}
 .cal h3{margin:0 0 4px}.cal-est{display:flex;gap:6px;margin:14px 0 6px}
-.cal-est button{width:48px;height:48px;border-radius:50%;border:1px solid var(--trazo);background:#fff;font-size:24px;color:#C8CED6;cursor:pointer}
-.cal-est button.on{color:var(--dorado-txt);border-color:var(--dorado-txt);background:#FFF8E1}
+.cal-est button{width:48px;height:48px;border-radius:50%;border:1px solid var(--trazo);background:#fff;font-size:24px;color:#CFD7EC;cursor:pointer}
+.cal-est button.on{color:var(--dorado-txt);border-color:var(--dorado-txt);background:#FFF4E5}
 .cal .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.cal .chip.sel{background:var(--tinte);border-color:var(--esmeralda)}
 .cal .acciones{margin-top:16px;display:flex;gap:10px;justify-content:flex-end}
 """
