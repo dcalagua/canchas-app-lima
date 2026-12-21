@@ -18,6 +18,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import hmac
+import html
 import json
 import urllib.parse
 
@@ -57,58 +58,55 @@ class _Contacto:
 CONTACTO = _Contacto()
 VIGENCIA = "29 de agosto de 2026"
 
-_ESTILO = """
-<link rel='preconnect' href='https://fonts.googleapis.com'><link rel='preconnect' href='https://fonts.gstatic.com' crossorigin>
-<link href='https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,500;9..40,700;9..40,800&display=swap' rel='stylesheet'>
-<style>
- /* Rediseño azul (nov-2026): mismos colores que web/ui.py */
- :root{--azul:#3056ED;--azul-osc:#2442C4;--tinte:#F3F5FF;--tx:#1B2140;--mut:#5A6278}
- *{box-sizing:border-box}
- body{margin:0;font-family:"DM Sans",system-ui,Segoe UI,Roboto,-apple-system,sans-serif;
-   color:var(--tx);line-height:1.6;background:#FFFFFF}
- .wrap{max-width:760px;margin:0 auto;padding:28px 20px 60px}
- header{background:#F3F5FF;color:#1B2140;border-bottom:1px solid #E3E8FF;padding:18px 20px 28px}
- header .wrap{padding:0 20px}
- header .logo{display:inline-flex;align-items:center;gap:10px;margin-bottom:18px;text-decoration:none}
- header .logo img{display:block;height:34px;width:auto}header .logo img+img{height:14px}
- h1{margin:0;font-size:28px;font-weight:800;letter-spacing:-.3px}
- .sub{color:#5A6278;font-size:14px;margin-top:4px}
- h2{color:#1B2140;font-size:19px;font-weight:800;margin:28px 0 8px}
- p,li{font-size:15px}
- a{color:var(--azul-osc)}
- .box{background:var(--tinte);border-radius:12px;padding:14px 16px;margin:16px 0}
- .mut{color:var(--mut);font-size:13px}
- ol li,ul li{margin:6px 0}
- footer{margin-top:34px;border-top:1px solid #DCE1F0;padding-top:14px}
-</style>
-"""
+# Al imprimir una página legal sale solo el documento, sin la interfaz del sitio.
+_IMPRIMIR = ("@media print{header,footer.pie,.cl-barra,.cl-fila-tabs,.doc-nav,.tabbar,.tabbar-esp,.no-print{display:none!important}"
+             "body{background:#fff}}")
+
+# Estilo del documento: todo bajo `.doc-legal`, para no tocar la cabecera ni el pie del sitio.
+_ESTILO = """<style>
+.doc-legal{max-width:760px;margin:0 auto;padding:26px 0 20px;line-height:1.6}
+.doc-legal h1{font-size:30px;letter-spacing:-.02em;line-height:1.2}
+.doc-legal .doc-sub{color:var(--tenue);font-size:14px;margin:6px 0 0}
+.doc-nav{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 0 22px;padding:2px 0}
+.doc-nav::-webkit-scrollbar{display:none}
+.doc-nav a{flex:none;display:inline-flex;align-items:center;min-height:44px;padding:0 15px;border:1px solid var(--trazo);border-radius:999px;background:#fff;color:var(--tenue);font-size:13.5px;font-weight:600;text-decoration:none;white-space:nowrap}
+.doc-nav a:hover{border-color:var(--borde-fuerte);color:var(--noche)}
+.doc-nav a.sel{background:var(--azul-suave);border-color:var(--azul);color:var(--azul-osc);font-weight:700}
+.doc-legal h2{font-size:19px;margin:28px 0 8px}
+.doc-legal p,.doc-legal li{font-size:15px;overflow-wrap:anywhere}
+.doc-legal li{margin:6px 0}
+.doc-legal a{color:var(--azul-osc)}
+.doc-legal .box{background:var(--azul-suave);border-radius:12px;padding:14px 16px;margin:16px 0}
+.doc-legal .mut{color:var(--tenue);font-size:13px}
+.doc-pie{margin-top:34px;border-top:1px solid var(--trazo);padding-top:14px}
+@media(max-width:900px){.doc-legal{padding-top:14px}.doc-legal h1{font-size:24px}}
+""" + _IMPRIMIR + "</style>"
+
+_DOCS = (("/legal/terminos", "Términos"), ("/legal/privacidad", "Privacidad"), ("/legal/devoluciones", "Devoluciones"),
+         ("/legal/eliminar-cuenta", "Eliminar mi cuenta"), ("/legal/eliminacion-datos", "Datos de redes sociales"),
+         ("/libro-de-reclamaciones", "Libro de Reclamaciones"))
 
 
-def _logo_legal() -> str:
-    """Logo azul de la cabecera clara (el mismo de la web)."""
-    try:
-        from web import ui
-        if ui._logo_propio_cl():
-            return ("<a class='logo' href='/' aria-label='" + MARCA + "'><img src='/static/brand/cl_icono_azul.png' alt=''>"
-                    "<img src='/static/brand/cl_wordmark_azul.png' alt='" + MARCA + "'></a>")
-    except Exception:  # noqa: BLE001
-        pass
-    return f"<a class='logo' href='/' style='color:#3056ED;font-weight:800;font-size:20px'>{MARCA}</a>"
+def _nav_docs(ruta: str) -> str:
+    """Barra para saltar entre los documentos legales."""
+    sel = " class='sel' aria-current='page'"
+    enlaces = "".join(f"<a href='{h}'{sel if h == ruta else ''}>{t}</a>" for h, t in _DOCS)
+    return f"<nav class='doc-nav' aria-label='Documentos legales'>{enlaces}</nav>"
 
 
-def _doc(titulo: str, cuerpo: str) -> str:
+def _doc(request: Request, ruta: str, titulo: str, cuerpo: str) -> HTMLResponse:
+    """Documento legal con la cabecera y el pie del sitio. Es público: sin
+    sesión responde 200 igual (Meta y Google Play lo revisan desde fuera)."""
+    from web import sesion, ui
     em = _em()
-    return (
-        "<!doctype html><html lang='es'><head><meta charset='utf-8'>"
-        "<meta name='viewport' content='width=device-width,initial-scale=1'>"
-        f"<title>{titulo} · {MARCA}</title>{_ESTILO}</head><body>"
-        f"<header><div class='wrap'>{_logo_legal()}<h1>{titulo}</h1>"
-        f"<div class='sub'>{MARCA} · un producto de {em['razon_social']}</div></div></header>"
-        f"<div class='wrap'>{cuerpo}"
-        f"<footer><p class='mut'>{MARCA} es un producto de <b>{em['razon_social']}</b> "
+    return ui.shell(titulo, (
+        f"{_ESTILO}<article class='doc-legal'>{_nav_docs(ruta)}<h1>{titulo}</h1>"
+        f"<p class='doc-sub'>{MARCA} · un producto de {em['razon_social']}</p>"
+        f"{cuerpo}"
+        f"<div class='doc-pie'><p class='mut'>{MARCA} es un producto de <b>{em['razon_social']}</b> "
         f"({em['doc_etiqueta']} {em['ruc']} · {em['direccion']}). Contacto: <a href='mailto:{CONTACTO}'>{CONTACTO}</a>.</p>"
-        f"<p class='mut'>Vigente desde el {VIGENCIA}.</p></footer>"
-        "</div></body></html>")
+        f"<p class='mut'>Vigente desde el {VIGENCIA}.</p></div></article>"),
+        sesion=sesion.de_request(request), canonical=ruta, desc=f"{titulo} de {MARCA}.")
 
 
 # `home.html` (junto a este archivo) son las secciones de comercio de la portada:
@@ -178,7 +176,7 @@ def post_reclamacion(req: ReclamacionReq) -> dict:
 
 
 @router.get("/legal/privacidad", response_class=HTMLResponse)
-def privacidad() -> str:
+def privacidad(request: Request) -> HTMLResponse:
     cuerpo = f"""
     <p>En <b>{MARCA}</b> ({_em()["razon_social"]}) tratamos tus datos conforme a la
     <b>Ley N.° 29733</b> de Protección de Datos Personales del Perú y su
@@ -319,11 +317,11 @@ def privacidad() -> str:
     <p>Si actualizamos esta política publicaremos la nueva versión en esta misma
     dirección, con su fecha de vigencia.</p>
     """
-    return _doc("Política de privacidad", cuerpo)
+    return _doc(request, "/legal/privacidad", "Política de privacidad", cuerpo)
 
 
 @router.get("/legal/eliminar-cuenta", response_class=HTMLResponse)
-def eliminar_cuenta() -> str:
+def eliminar_cuenta(request: Request) -> HTMLResponse:
     """Página de ELIMINACIÓN DE CUENTA que exige Google Play para toda app con
     registro de usuarios. Debe ser pública y accesible sin instalar la app."""
     cuerpo = f"""
@@ -375,11 +373,11 @@ def eliminar_cuenta() -> str:
     <p class="mut">¿Sólo quieres desconectar tus redes sociales, sin borrar la
     cuenta? Mira <a href="/legal/eliminacion-datos">eliminación de datos de redes</a>.</p>
     """
-    return _doc("Eliminar tu cuenta", cuerpo)
+    return _doc(request, "/legal/eliminar-cuenta", "Eliminar tu cuenta", cuerpo)
 
 
 @router.get("/legal/terminos", response_class=HTMLResponse)
-def terminos() -> str:
+def terminos(request: Request) -> HTMLResponse:
     cuerpo = f"""
     <p>Estos Términos y Condiciones regulan el uso de <b>{MARCA}</b>, plataforma
     operada por <b>{_em()["razon_social"]}</b> ({_em()["doc_etiqueta"]} {_em()["ruc"]}, {_em()["direccion"]}). Al crear una cuenta o usar la
@@ -475,11 +473,11 @@ def terminos() -> str:
     <h2>10. Contacto</h2>
     <p>Escríbenos a <a href="mailto:{CONTACTO}">{CONTACTO}</a>.</p>
     """
-    return _doc("Términos y Condiciones", cuerpo)
+    return _doc(request, "/legal/terminos", "Términos y Condiciones", cuerpo)
 
 
 @router.get("/legal/devoluciones", response_class=HTMLResponse)
-def devoluciones() -> str:
+def devoluciones(request: Request) -> HTMLResponse:
     """Política de CAMBIOS, CANCELACIONES y DEVOLUCIONES en página propia
     (Culqi la exige publicada y con la razón social explícita)."""
     em = _em()
@@ -554,7 +552,7 @@ def devoluciones() -> str:
     máximo de 15 días hábiles. Esta política no limita los derechos que te reconoce el
     Código de Protección y Defensa del Consumidor (Ley N.° 29571).</p>
     """
-    return _doc("Política de cambios, cancelaciones y devoluciones", cuerpo)
+    return _doc(request, "/legal/devoluciones", "Política de cambios, cancelaciones y devoluciones", cuerpo)
 
 
 _LIBRO_JS = """
@@ -607,7 +605,7 @@ LIBRO_CSS = """
 .lr label,.lr .lbl{display:block;font-size:13px;font-weight:700;margin:16px 0 8px;color:var(--noche)}
 .lr input:not([type=radio]),.lr select,.lr textarea{width:100%;padding:14px 16px;border:1px solid #CFD7EC;border-radius:10px;font:inherit;font-size:15px;background:#fff;min-height:52px}
 .lr input:focus,.lr textarea:focus{outline:3px solid rgba(48,86,237,.3);border-color:var(--azul)}
-.lr textarea{min-height:200px;resize:vertical}
+.lr textarea{min-height:120px;resize:vertical}
 .lr .row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 28px}@media(max-width:620px){.lr .row{grid-template-columns:minmax(0,1fr)}}
 .lr .radio-row{display:flex;gap:10px 22px;flex-wrap:wrap;font-size:14px;margin-top:10px;align-items:center}.lr .radio-row label{display:inline-flex;align-items:center;gap:8px;margin:0;font-weight:600}
 .lr .radio-row input[type=radio]{width:22px;height:22px;accent-color:var(--azul)}
@@ -630,7 +628,7 @@ LIBRO_CSS = """
 .hoja .obs{border:1px dashed var(--trazo);border-radius:10px;padding:10px 12px;font-size:13.5px;color:var(--tenue);min-height:48px}
 .hoja.lista{display:block}
 /* Imprimir = SOLO la hoja registrada, tanto en su página como en la portada */
-@media print{body:has(.hoja.lista) :not(:has(.hoja)):not(.hoja):not(.hoja *){display:none !important}.hoja{border:0;padding:0}body{background:#fff}}
+@media print{body:has(.hoja.lista) :not(:has(.hoja)):not(.hoja):not(.hoja *){display:none !important}.hoja{border:0;padding:0}}
 """
 
 
@@ -658,35 +656,35 @@ def libro_formulario() -> str:
 <form id='lr-form' class='lr' novalidate>
   <h3>1. Identificación del consumidor reclamante</h3>
   <div class='row'>
-    <div><label for='c_nombre'>Nombre completo *</label><input id='c_nombre' name='c_nombre' required autocomplete='name'></div>
-    <div><label for='c_doc'>DNI / CE / pasaporte *</label><input id='c_doc' name='c_doc' required></div>
+    <div><label for='c_nombre'>Nombre completo *</label><input id='c_nombre' name='c_nombre' maxlength='120' required autocomplete='name'></div>
+    <div><label for='c_doc'>DNI / CE / pasaporte *</label><input id='c_doc' name='c_doc' maxlength='20' required></div>
   </div>
   <div class='row'>
-    <div><label for='c_tel'>Teléfono *</label><input id='c_tel' name='c_tel' required inputmode='tel' autocomplete='tel'></div>
-    <div><label for='c_email'>Correo electrónico *</label><input id='c_email' name='c_email' type='email' required autocomplete='email'></div>
+    <div><label for='c_tel'>Teléfono *</label><input id='c_tel' name='c_tel' maxlength='30' required inputmode='tel' autocomplete='tel'></div>
+    <div><label for='c_email'>Correo electrónico *</label><input id='c_email' name='c_email' maxlength='120' type='email' required autocomplete='email'></div>
   </div>
-  <label for='c_dir'>Domicilio</label><input id='c_dir' name='c_dir' autocomplete='street-address'>
+  <label for='c_dir'>Domicilio</label><input id='c_dir' name='c_dir' maxlength='200' autocomplete='street-address'>
   <div class='radio-row'><span style='font-weight:700;font-size:13px;color:var(--noche)'>¿El consumidor es menor de edad?</span>
     <label><input type='radio' name='c_menor' value='No' checked> No</label>
     <label><input type='radio' name='c_menor' value='Sí'> Sí</label></div>
-  <div id='apoBox' style='display:none'><label for='c_apoderado'>Nombre del padre, madre o tutor que presenta el reclamo *</label><input id='c_apoderado' name='c_apoderado'></div>
+  <div id='apoBox' style='display:none'><label for='c_apoderado'>Nombre del padre, madre o tutor que presenta el reclamo *</label><input id='c_apoderado' name='c_apoderado' maxlength='120'></div>
 
   <h3>2. Identificación del bien contratado</h3>
   <div class='row'>
     <div><span class='lbl' id='lblTipo'>Tipo *</span><div class='radio-row pastillas' role='radiogroup' aria-labelledby='lblTipo'>
       <label title='Reserva, matrícula, suscripción'><input type='radio' name='b_tipo' value='Servicio' checked> Servicio</label>
       <label title='Marketplace'><input type='radio' name='b_tipo' value='Producto'> Producto</label></div></div>
-    <div><label for='b_monto'>Monto reclamado (S/)</label><input id='b_monto' name='b_monto' inputmode='decimal' placeholder='Ej.: 60.00'></div>
+    <div><label for='b_monto'>Monto reclamado (S/)</label><input id='b_monto' name='b_monto' maxlength='20' inputmode='decimal' placeholder='Ej.: 60.00'></div>
   </div>
-  <label for='b_desc'>Descripción del bien o servicio</label><input id='b_desc' name='b_desc' placeholder='Ej.: Reserva de cancha de fútbol · 12/07 20:00 · N.º de operación'>
+  <label for='b_desc'>Descripción del bien o servicio</label><input id='b_desc' name='b_desc' maxlength='300' placeholder='Ej.: Reserva de cancha de fútbol · 12/07 20:00 · N.º de operación'>
 
   <h3>3. Detalle de la reclamación</h3>
   <div class='radio-row pastillas' role='radiogroup' aria-label='Reclamo o queja'>
     <label><input type='radio' name='d_tipo' value='Reclamo' checked> Reclamo</label>
     <label><input type='radio' name='d_tipo' value='Queja'> Queja</label></div>
   <p class='libro-ley' style='margin-top:10px'><b>Reclamo:</b> disconformidad con el producto o servicio. <b>Queja:</b> malestar o descontento por la atención al público (no se relaciona con el producto o servicio).</p>
-  <label for='d_detalle'>Detalle *</label><textarea id='d_detalle' name='d_detalle' required></textarea>
-  <label for='d_pedido'>Pedido del consumidor *</label><textarea id='d_pedido' name='d_pedido' required placeholder='¿Qué solución solicitas?'></textarea>
+  <label for='d_detalle'>Detalle *</label><textarea id='d_detalle' name='d_detalle' maxlength='2000' required></textarea>
+  <label for='d_pedido'>Pedido del consumidor *</label><textarea id='d_pedido' name='d_pedido' maxlength='1000' required placeholder='¿Qué solución solicitas?'></textarea>
   <div class='acciones' style='margin-top:18px;align-items:center'><button type='submit' class='btn enviar'>Enviar reclamo</button><span class='hint'>Los campos con * son obligatorios.</span></div>
   <p style='font-size:12.5px;color:var(--tenue);margin-top:14px'>La formulación del reclamo no impide acudir a otras vías de solución de controversias ni es requisito previo
   para interponer una denuncia ante INDECOPI. El proveedor debe dar respuesta en un plazo no mayor a quince (15) días hábiles,
@@ -736,13 +734,13 @@ def libro_de_reclamaciones(request: Request) -> HTMLResponse:
     implementada de forma correcta": ahora hay URL propia y hoja completa.)"""
     from web import sesion, ui
     ses = sesion.de_request(request)
-    cuerpo = f"<style>{LIBRO_CSS}</style><div style='padding-top:6px'>{_libro_html()}</div>"
+    cuerpo = f"<style>{_IMPRIMIR}{LIBRO_CSS}</style><div style='padding-top:6px'>{_libro_html()}</div>"
     return ui.shell("Libro de Reclamaciones", cuerpo, sesion=ses, nav=ui.nav_simple(ses, volver="/"),
                     desc=f"Libro de Reclamaciones virtual de {MARCA}: registra tu reclamo o queja y recibe respuesta en 15 días hábiles.")
 
 
 @router.get("/legal/eliminacion-datos", response_class=HTMLResponse)
-def eliminacion_datos() -> str:
+def eliminacion_datos(request: Request) -> HTMLResponse:
     cuerpo = f"""
     <p>Puedes eliminar los datos que {MARCA} guarda de tus redes sociales en
     cualquier momento, por cualquiera de estas vías:</p>
@@ -762,7 +760,7 @@ def eliminacion_datos() -> str:
     <p class="mut">Esta página también funciona como destino del proceso automático
     de eliminación de datos de Meta.</p>
     """
-    return _doc("Eliminación de datos", cuerpo)
+    return _doc(request, "/legal/eliminacion-datos", "Eliminación de datos", cuerpo)
 
 
 def _b64url_decode(s: str) -> bytes:
@@ -829,12 +827,12 @@ async def data_deletion_callback(request: Request) -> JSONResponse:
 
 
 @router.get("/legal/eliminacion-datos/estado", response_class=HTMLResponse)
-def estado_eliminacion(code: str = "") -> str:
+def estado_eliminacion(request: Request, code: str = "") -> HTMLResponse:
     cuerpo = f"""
     <p>Tu solicitud de eliminación de datos fue <b>recibida y procesada</b>.</p>
-    <div class="box">Código de confirmación: <b>{code or '(sin código)'}</b></div>
+    <div class="box">Código de confirmación: <b>{html.escape(code[:60]) or '(sin código)'}</b></div>
     <p>Eliminamos el token de acceso y los datos de conexión de tus redes que
     teníamos guardados. Si tienes dudas, escríbenos a
     <a href="mailto:{CONTACTO}">{CONTACTO}</a>.</p>
     """
-    return _doc("Estado de eliminación de datos", cuerpo)
+    return _doc(request, "/legal/eliminacion-datos/estado", "Estado de eliminación de datos", cuerpo)
