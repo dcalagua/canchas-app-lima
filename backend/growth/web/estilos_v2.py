@@ -30,9 +30,9 @@ CSS = _CANCHAS + r"""
 /* ═════════ 2. portada ═════════ */
 .cl-banda.grande{background:#0B1A63 url(/static/brand/portada_noche.svg) center 30%/cover no-repeat;padding:64px 0 40px}
 .cl-banda.grande::before,.cl-banda.grande::after{display:none}
-.hero-tx{text-align:center;color:#fff;max-width:820px;margin-bottom:10px}
-.hero-tx b{display:block;font-size:clamp(32px,4.6vw,56px);line-height:1.04;font-weight:800;letter-spacing:-.018em;text-wrap:balance;text-shadow:0 2px 24px rgba(7,18,63,.55)}
-.hero-tx span{display:block;text-wrap:balance;margin-top:12px;font-size:clamp(15px,1.4vw,18px);font-weight:600;text-shadow:0 1px 12px rgba(7,18,63,.8)}
+
+
+
 .cl-banda.grande .busq{max-width:860px;box-shadow:0 18px 50px rgba(7,18,63,.38)}
 .cl-banda.grande .barra-filtros{max-width:860px}
 .cl-banda.grande .barra-filtros .chip{box-shadow:0 2px 10px rgba(7,18,63,.25)}
@@ -109,23 +109,23 @@ body:is(.pcg-cta,.pcg-msj) .pie-bajo,body.pcg-anf .pie-bajo{border-top:0;color:v
 body:is(.pcg-cta,.pcg-msj) .pie-bajo a,body.pcg-anf .pie-bajo a{color:var(--anf-tenue)}
 body:is(.pcg-cta,.pcg-msj) .pie-bajo a:hover,body.pcg-anf .pie-bajo a:hover{color:var(--azul-osc)}
 /* en escritorio "Modo anfitrión" ya está en la barra; el botón flotante tapaba el menú del perfil */
-@media(min-width:901px){.perf-host{display:none}}
+
 .va{max-width:1280px}
 .va-kpi,.va-panel{border-radius:18px;box-shadow:0 1px 2px rgba(20,33,90,.05)}
 .va-kpi-v b{font-size:30px;letter-spacing:-.02em}
 .va-cab h1{font-size:32px;letter-spacing:-.02em}
-.ai-hero{background:linear-gradient(90deg,rgba(11,26,99,.92),rgba(11,26,99,.35) 60%,rgba(11,26,99,.05)),#0B1A63 url(/static/brand/portada_noche.svg) center 42%/cover no-repeat;border-radius:0;padding:52px 0 112px}
-.ai-hero:after,.ai-cuerpo:before{display:none}
-.ai-hero h1{font-size:40px;letter-spacing:-.018em;text-shadow:0 2px 20px rgba(7,18,63,.6)}
-.ai-hero p{font-weight:600;text-shadow:0 1px 10px rgba(7,18,63,.8)}
-.ai-kpis{margin-top:-72px}
-.ai-kpi{border-radius:18px;padding:22px;box-shadow:0 14px 36px rgba(20,33,90,.14)}
-.ai-kpi .ai-kpi-t b{font-size:34px;letter-spacing:-.02em}
-.ai-ic{width:42px;height:42px;border-radius:12px}
+
+
+
+
+
+
+
+
 .ai-acc-g{grid-template-columns:repeat(2,minmax(0,1fr))}
 .ai-acc-g a{flex-direction:row;text-align:left;background:var(--azul-suave);border-radius:12px;padding:8px;font-weight:700;color:var(--anf-texto);min-height:44px}
 .ai-acc-g a span{width:36px;height:36px;flex:none}
-@media(max-width:900px){.cl-banda.grande{padding:36px 0 18px}.hero-tx{margin-bottom:6px}.lst-grid{gap:18px}.lst .l1 b{font-size:16.5px}}
-@media(max-width:600px){.ai-hero{padding:30px 0 96px}.ai-hero h1{font-size:30px}.ai-kpi{padding:14px}.ai-kpi .ai-kpi-t b{font-size:24px}.ai-ic{width:34px;height:34px}.va-cab h1{font-size:26px}.va-kpi-v b{font-size:24px}
+@media(max-width:900px){.cl-banda.grande{padding:36px 0 18px}.lst-grid{gap:18px}.lst .l1 b{font-size:16.5px}}
+@media(max-width:600px){.va-cab h1{font-size:26px}.va-kpi-v b{font-size:24px}
   .ai-acc-g a{font-size:12.5px;gap:6px}}
 """

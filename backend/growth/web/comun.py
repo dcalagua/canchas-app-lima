@@ -11,6 +11,8 @@ llegar" y la página 404 de "Cancha no disponible".
 from __future__ import annotations
 
 import hashlib
+import html
+import json
 import hmac
 from urllib.parse import quote
 
@@ -162,6 +164,18 @@ def _es_osm(lugar_id) -> bool:
     return i.startswith("osm_") or i.startswith("gp_osm_")
 
 
+def galeria_visor(clase: str, partes: str, fotos: list[str]) -> str:
+    """Galería con fotos REALES lista para el visor ampliado de `ui.JS_NAV`
+    (clic en una foto o en "Mostrar todas las fotos"): lleva TODAS las fotos en
+    `data-fotos`, aunque el mosaico muestre solo las primeras."""
+    from web import iconos
+    n = len(fotos)
+    boton = (f"<button type='button' class='gal-todas'>{iconos.svg('v3_fotos', 16)} Mostrar todas las fotos ({n})</button>"
+             if n >= 2 else "")
+    return (f"<div class='{clase}' data-fotos='{html.escape(json.dumps(fotos), quote=True)}'>"
+            f"{partes}{boton}</div>")
+
+
 def _galeria(c: dict) -> str:
     fs = _fotos(c)
     if not fs and _es_osm(c.get("id")):
@@ -179,23 +193,24 @@ def _galeria(c: dict) -> str:
         return (f"<div class='galeria una' id='galeria'><div class='sinfoto principal'{dep_attr(c.get('deporte'))}>{_deporte(c.get('deporte'))[1]}</div></div>"
                 "<script>(function(){fetch('/web/foto?" + q + "').then(function(r){return r.json();}).then(function(j){"
                 "var f=(j&&j.fotos)||[];if(!f.length)return;var g=document.getElementById('galeria');if(!g)return;"
+                "g.dataset.fotos=JSON.stringify(f);var T=f.length>1?'<button type=button class=gal-todas>Mostrar todas las fotos ('+f.length+')</button>':'';"
                 "var esc=function(s){return String(s).replace(/[&<>\"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c];});};"
                 "var g9=(j&&j.minis_g)||[],m=(j&&j.minis)||[];"
                 "var im=function(i,cl,sz,ms){var x=ms[i]||{};return '<img'+(cl?' class='+cl:'')+' src=\"'+esc(x.s||f[i])+'\"'+(x.ss?' srcset=\"'+esc(x.ss)+'\" sizes=\"'+sz+'\"':'')+' alt=\"\" decoding=async'+(cl?'':' loading=lazy')+'>';};"
                 "var P='" + miniaturas.SIZES_PRINCIPAL + "',S='" + miniaturas.SIZES_CHICA + "';"
-                "if(f.length===1){g.innerHTML=im(0,'principal',P,g9);return;}"
+                "if(f.length===1){g.innerHTML=im(0,'principal',P,g9);if(window.pcgGaleria)pcgGaleria();return;}"
                 "var n=f.length>=5?5:(f.length>=3?3:2);g.className='galeria'+(n===5?' bento':(n===2?' par':''));"
-                "g.innerHTML=im(0,'principal',P,g9)+f.slice(1,n).map(function(u,i){return im(i+1,'',S,m);}).join('');"
+                "g.innerHTML=im(0,'principal',P,g9)+f.slice(1,n).map(function(u,i){return im(i+1,'',S,m);}).join('')+T;if(window.pcgGaleria)pcgGaleria();"
                 "}).catch(function(){});})();</script>")
     principal = miniaturas.img(fs[0], c.get("nombre") or "", w=960, sizes=miniaturas.SIZES_PRINCIPAL,
                                clase="principal", prioridad=True)
     if len(fs) == 1:
-        return f"<div class='galeria una'>{principal}</div>"
+        return galeria_visor("galeria una", principal, fs)
     # Mosaico: 5 fotos → 1 grande + 4; 3-4 → 1 grande + 2; 2 → mitades.
     n = 5 if len(fs) >= 5 else (3 if len(fs) >= 3 else 2)
     partes = [principal] + [miniaturas.img(u, sizes=miniaturas.SIZES_CHICA) for u in fs[1:n]]
     clase = "galeria bento" if n == 5 else ("galeria par" if n == 2 else "galeria")
-    return f"<div class='{clase}'>{''.join(partes)}</div>"
+    return galeria_visor(clase, "".join(partes), fs)
 
 
 def _maps(c: dict) -> str:

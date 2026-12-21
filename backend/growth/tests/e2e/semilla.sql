@@ -156,7 +156,7 @@ insert into pichangol_academias (id, dueno, data) values ('demo_ac_raqueta', 'du
   'id', 'demo_ac_raqueta', 'nombre', 'Academia Raqueta San Isidro', 'deporte', 'tenis', 'dueno', 'dueno@e2e.canchalibre.test',
   'descripcion', 'Tenis para niños y adultos.', 'sedeClub', 'Club Raqueta San Isidro', 'lat', -12.0975, 'lng', -77.0365,
   'zona', 'San Isidro', 'whatsapp', '987654321', 'moneda', 'S/', 'logoUrl', '{{BASE}}/static/brand/cancha_tenis.svg',
-  'fotos', jsonb_build_array('{{BASE}}/static/brand/cancha_futbol.svg'),
+  'fotos', jsonb_build_array('{{BASE}}/static/brand/cancha_tenis.svg'),
   'redes', jsonb_build_object('instagram', '@raqueta.e2e'),
   'planes', jsonb_build_array(
     jsonb_build_object('id', 'Bola Roja | 2x', 'nombre', 'Bola Roja · 2x/sem', 'tipo', 'mensual', 'precioMes', 220, 'meses', 1,

@@ -117,8 +117,8 @@ h1{font-size:28px;line-height:1.15}h2{font-size:20px}h3{font-size:16px}
 /* Mis reservas (tarjetas simples, se conservan para otras páginas) */
 .res{background:var(--blanco);border:1px solid var(--trazo);border-radius:var(--r);padding:16px 18px;margin-top:12px;box-shadow:var(--sombra)}
 .res.pasada{opacity:.85}
-.res-cab{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}.res-cab b{font-size:16px}
-.res-cuando{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px;font-size:14px;font-weight:600;color:var(--noche)}
+
+
 .res .acciones{margin-top:10px}.res .acciones .btn{flex:0 0 auto;min-width:0;padding:9px 14px;font-size:13.5px}
 .pill.warn{background:var(--warn-bg);color:var(--warn-fg)}.pill.bad{background:var(--bad-bg);color:var(--bad-fg)}.pill.ok{background:var(--ok-bg);color:var(--ok-fg)}
 /* mapa de "Cómo llegar" dentro de la ficha */
@@ -300,9 +300,9 @@ footer.pie{margin-top:56px;background:var(--blanco);border-top:1px solid var(--t
 .cat.sel{color:var(--noche);font-weight:700}.cat.sel:after{content:"";position:absolute;left:10px;right:10px;bottom:-2px;height:2px;background:var(--noche)}
 .cab-der a.host{color:var(--noche);text-decoration:none;font-weight:600;font-size:14px;padding:10px 14px;border-radius:999px;white-space:nowrap}
 .cab-der a.host:hover{background:var(--gris)}
-.redondo{width:40px;height:40px;border-radius:50%;border:0;background:var(--gris);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0;color:var(--noche);text-decoration:none;flex:none;overflow:hidden}
-.redondo:hover{background:#E3E8E4}.redondo svg{width:18px;height:18px}
-.redondo img,.redondo .ini{width:100%;height:100%;object-fit:cover;display:inline-flex;align-items:center;justify-content:center;background:var(--tinte);color:var(--teal);font-weight:800;font-size:15px}
+
+
+
 .menu{position:relative}
 .menu-panel{display:none;position:absolute;right:0;top:48px;width:264px;max-height:calc(100vh - 110px);max-height:calc(100dvh - 110px);overflow-y:auto;overscroll-behavior:contain;background:var(--blanco);border-radius:16px;box-shadow:0 8px 28px rgba(15,27,45,.18);border:1px solid var(--trazo);padding:8px 0;z-index:40;text-align:left}
 .menu-panel.open{display:block}
@@ -408,7 +408,7 @@ footer.pie{margin-top:56px;background:var(--blanco);border-top:1px solid var(--t
 .anf-hero h1{color:#fff;font-size:30px;display:inline-block;vertical-align:middle;margin:0}
 .anf-hero .volver{color:#fff;text-decoration:none;font-size:34px;line-height:1;margin-right:14px;vertical-align:middle;display:inline-block}
 .anf-hero p{margin:8px 0 0;font-size:17px;opacity:.92;max-width:640px}
-.anf-menu{display:flex;flex-direction:column;gap:14px;max-width:760px;margin:22px auto 0}
+
 .anf-item{display:flex;align-items:center;gap:16px;background:var(--blanco);border-radius:18px;padding:16px 18px;text-decoration:none;color:inherit;box-shadow:0 2px 12px rgba(15,27,45,.08);border:1px solid var(--trazo);transition:box-shadow .15s,transform .15s}
 .anf-item:hover{box-shadow:0 8px 24px rgba(15,27,45,.14);transform:translateY(-1px)}
 .anf-item .ico,.anf-item-ico{flex:none;width:56px;height:56px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:26px;color:#fff}
@@ -418,10 +418,10 @@ footer.pie{margin-top:56px;background:var(--blanco);border-top:1px solid var(--t
 .anf-back{display:inline-block;margin-top:18px;color:var(--tenue);font-weight:700;text-decoration:none;font-size:14px}.anf-back:hover{color:var(--noche)}
 /* panel del anfitrión */
 .anf-hola{font-size:28px;margin:26px 0 4px}
-.anf-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0 12px}
-.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
-.anf-tabs .chip.sel small{color:inherit;opacity:.85}
-.anf-tabs .chip.sel{background:var(--noche);color:#fff;border-color:var(--noche)}
+
+
+
+
 .anf-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:14px}
 .anf-res{background:var(--blanco);border:1px solid var(--trazo);border-radius:16px;padding:14px 16px;box-shadow:var(--sombra);min-width:0}
 .anf-res .hora{font-size:20px;font-weight:800}
@@ -435,26 +435,26 @@ footer.pie{margin-top:56px;background:var(--blanco);border-top:1px solid var(--t
 .kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(200px,100%),1fr));gap:14px;margin-top:16px}
 .kpi{background:var(--blanco);border:1px solid var(--trazo);border-radius:16px;padding:16px 18px;box-shadow:var(--sombra)}
 .kpi small{display:block;color:var(--tenue);font-weight:600;font-size:12.5px}.kpi b{font-size:24px;display:block;margin-top:4px}
-.cal-sem{overflow-x:auto;margin-top:12px;border:1px solid var(--trazo);border-radius:16px}
-.cal-sem table{border-collapse:collapse;min-width:760px;width:100%;font-size:12.5px}
-.cal-sem th{position:sticky;top:0;background:var(--blanco);padding:10px 6px;border-bottom:1px solid var(--trazo);font-weight:700;text-align:center}
-.cal-sem th.hoy{color:var(--esmeralda)}
-.cal-sem td{border-top:1px solid var(--trazo);border-left:1px solid var(--trazo);padding:4px;height:44px;vertical-align:top;min-width:96px}
-.cal-sem td:first-child{border-left:0;font-weight:700;white-space:nowrap;background:var(--papel);width:64px;vertical-align:middle;text-align:center}
-.cal-sem .oc{background:var(--tinte);border-radius:8px;padding:5px 7px;font-weight:700;color:var(--teal);line-height:1.2}
-.cal-sem .oc small{display:block;font-weight:600;color:var(--tenue)}
-.cal-sem .oc.ef{background:var(--warn-bg);color:var(--warn-fg)}.cal-sem .oc.ef small{color:#8a6d1f}
-.cal-sem .bl{background:var(--gris);border-radius:8px;padding:5px 7px;font-weight:700;color:var(--tenue)}
-.cal-sem td.pasado{background:#FAFBFA}
+
+
+
+
+
+
+
+
+
+
+
 .cal-nav2{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:14px}
 .cal-nav2 .btn{padding:8px 12px;font-size:13.5px}
-.anf-cancha{display:flex;gap:14px;background:var(--blanco);border:1px solid var(--trazo);border-radius:16px;padding:12px;box-shadow:var(--sombra);min-width:0}
-.anf-cancha .f{flex:none;width:110px;height:110px;border-radius:12px;overflow:hidden;background:var(--tinte);display:flex;align-items:center;justify-content:center;font-size:40px}
-.anf-cancha .f img{width:100%;height:100%;object-fit:cover}
-.anf-cancha .acciones .btn{flex:0 0 auto;min-width:0;padding:8px 12px;font-size:13px}.anf-local{background:var(--blanco);border:1px solid var(--trazo);border-radius:18px;padding:14px;box-shadow:var(--sombra);min-width:0}.anf-local .cab{display:flex;gap:14px;align-items:flex-start}.anf-local .cab .f{flex:none;width:84px;height:84px;border-radius:12px;overflow:hidden;background:var(--tinte);display:flex;align-items:center;justify-content:center;font-size:34px}.anf-local .cab .f img{width:100%;height:100%;object-fit:cover}.anf-local .cab .ico{display:inline-flex;color:var(--verde);flex:none;vertical-align:-3px}.anf-local .cab .tit{display:flex;gap:8px;align-items:center;min-width:0}.anf-local .filas{margin-top:12px;border-top:1px solid var(--trazo)}.anf-dep{font-size:12px;font-weight:800;color:var(--tenue);text-transform:uppercase;letter-spacing:.4px;padding:12px 0 2px}.anf-fila{display:flex;gap:10px;padding:12px 0;border-bottom:1px solid var(--trazo)}.anf-fila .ico{flex:none;width:32px;height:32px;border-radius:50%;background:var(--tinte);display:flex;align-items:center;justify-content:center;font-size:16px}.anf-local .acciones .btn{flex:0 0 auto;min-width:0;padding:8px 12px;font-size:13px}
+
+
+
+
 /* calendario interactivo del anfitrión */
-.cal-act td[data-t]{cursor:pointer}.cal-act td.libre:hover{background:var(--tinte)}.cal-act td .li{opacity:0;font-size:12px;color:var(--teal);font-weight:800;text-align:center}
-.cal-act td.libre:hover .li{opacity:1}.cal-act td.res:hover .oc,.cal-act td.bloq:hover .bl{filter:brightness(.95)}
+
+
 .modal .quien .av{width:36px;height:36px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:var(--tinte);color:var(--teal);font-weight:800;flex:none}
 .chk{display:flex;align-items:center;gap:10px;font-weight:700;font-size:14px;cursor:pointer}.chk input{width:18px;height:18px;padding:0;margin:0;accent-color:var(--esmeralda)}.chk small{font-weight:500;color:var(--tenue)}
 .aviso.warn{background:var(--warn-bg);color:var(--warn-fg);border-radius:14px;padding:12px 16px;font-weight:600}
@@ -473,14 +473,14 @@ footer.pie{margin-top:56px;background:var(--blanco);border-top:1px solid var(--t
 .tabla{overflow-x:auto;border:1px solid var(--trazo);border-radius:14px}.tabla table{width:100%;border-collapse:collapse;font-size:14px}
 .tabla th{text-align:left;font-size:12.5px;color:var(--tenue);padding:10px 12px;border-bottom:1px solid var(--trazo);white-space:nowrap}.tabla td{padding:10px 12px;border-bottom:1px solid var(--trazo);vertical-align:top}
 .tabla tr:last-child td{border-bottom:0}
-.planes{display:flex;flex-direction:column;gap:12px;margin-top:12px}.plan-card{border:1px solid var(--trazo);border-radius:14px;padding:14px 16px}
-.plan-card label{margin-top:10px}.plan-card .mini{width:30px;height:30px;border-radius:50%;border:1px solid var(--trazo);background:#fff;cursor:pointer;font-family:inherit;font-weight:800}
+.planes{display:flex;flex-direction:column;gap:12px;margin-top:12px}
+
 /* Programas y tarifario (Mi academia): programa = tarjeta, tarifas = filas adentro */
 .prog-card{border:1px solid var(--trazo);border-radius:14px;padding:14px 16px}.prog-card label{margin-top:10px}
 .prog-head{display:flex;justify-content:space-between;align-items:center;gap:8px}.prog-head b{font-size:16px}
 .prog-card .mini{width:30px;height:30px;border-radius:50%;border:1px solid var(--trazo);background:#fff;cursor:pointer;font-family:inherit;font-weight:800;flex:none}
 .tarifas{display:flex;flex-direction:column;gap:10px;margin-top:6px}.tarifa{background:#F5F7FA;border:1px solid var(--trazo);border-radius:12px;padding:10px 12px 12px}
-.tarifa-top{display:flex;justify-content:space-between;align-items:center;gap:8px}.tarifa .tnombre{font-weight:800;color:var(--noche)}.tarifa label{margin-top:8px}
+.tarifa label{margin-top:8px}
 .btn.chico{padding:9px 14px;font-size:13.5px}
 .lst .badge.aca{background:var(--tinte);color:var(--teal)}
 /* Ficha de academia: tarifario por programa + comprobante de matrícula */
@@ -494,7 +494,7 @@ footer.pie{margin-top:56px;background:var(--blanco);border-top:1px solid var(--t
 .sueltos{margin-top:14px}.suelto{display:flex;justify-content:space-between;align-items:center;gap:8px;border:1px dashed var(--trazo);border-radius:12px;padding:8px 12px;margin-top:6px}
 .suelto .mini{width:30px;height:30px;border-radius:50%;border:1px solid var(--trazo);background:#fff;cursor:pointer;font-family:inherit;font-weight:800;flex:none}
 /* editor de cancha */
-.edit-top{margin-top:22px}.volver-lnk{font-weight:700;color:var(--noche);text-decoration:none;font-size:14px}.volver-lnk:hover{text-decoration:underline}
+
 .edit-grid{display:grid;grid-template-columns:240px minmax(0,1fr);gap:28px;align-items:start;margin-top:18px}
 .edit-nav{position:sticky;top:96px;display:flex;flex-direction:column;gap:2px}
 .edit-nav-it{display:block;padding:10px 14px;border-radius:12px;color:var(--noche);text-decoration:none;font-weight:600;font-size:14.5px}
@@ -583,7 +583,7 @@ body.sin-scroll{overflow:hidden}
 .modal-cuerpo h4{margin:0 0 14px;font-size:18px;font-weight:600}
 /* Accesibilidad (W2.7): foco visible en TODO lo interactivo, no solo en inputs */
 a:focus-visible,button:focus-visible,summary:focus-visible,[role=button]:focus-visible,.chip:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--esmeralda);outline-offset:2px}
-button.btn,a.btn,button.chip,a.chip,.redondo{min-height:44px}.redondo{min-width:44px}
+button.btn,a.btn,button.chip,a.chip,.redondo{min-height:44px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 /* Pago con comprobante (cobro directo al club) */
 .vch-ov{position:fixed;inset:0;background:rgba(10,27,61,.5);z-index:78;display:flex;align-items:center;justify-content:center;padding:24px 16px}
@@ -607,7 +607,7 @@ button.btn,a.btn,button.chip,a.chip,.redondo{min-height:44px}.redondo{min-width:
 @media (max-width:600px){.vch-ov{align-items:flex-end;padding:0}.vch{border-radius:22px 22px 0 0;max-height:92dvh;padding:16px 18px calc(16px + env(safe-area-inset-bottom,0px))}}
 .pcg-dlg{display:none;position:fixed;inset:0;background:rgba(10,27,61,.5);z-index:80;align-items:center;justify-content:center;padding:24px 16px}.pcg-dlg.open{display:flex}
 .pcg-dlg .caja{background:var(--blanco);border-radius:24px;width:100%;max-width:420px;padding:28px 24px 20px;text-align:center;box-shadow:0 12px 40px rgba(10,27,61,.3);animation:pop .18s ease-out;display:flex;flex-direction:column;align-items:center;max-height:calc(100vh - 48px);max-height:calc(100dvh - 48px)}
-.pcg-dlg .ico{width:56px;height:56px;border-radius:50%;background:var(--tinte);display:inline-flex;align-items:center;justify-content:center;font-size:26px;margin-bottom:12px;flex:none}.pcg-dlg .ico.mal{background:#FDECE8}
+.pcg-dlg .ico{width:56px;height:56px;border-radius:50%;background:var(--tinte);display:inline-flex;align-items:center;justify-content:center;font-size:26px;margin-bottom:12px;flex:none}.pcg-dlg .ico.mal{background:#FDECE8}.pcg-dlg .ico svg{color:var(--azul)}.pcg-dlg .ico.mal svg{color:#C13515}.pcg-ic{vertical-align:-.2em;flex:none}
 .pcg-dlg .ico.marca{background:var(--blanco);box-shadow:0 2px 10px rgba(10,27,61,.12)}.pcg-dlg .ico img{width:38px;height:38px;object-fit:contain;display:block}
 .pcg-dlg h3{margin:0 0 8px;font-size:19px;color:var(--noche);flex:none}.pcg-dlg p,.pcg-dlg .msg{margin:0 0 20px;color:var(--tenue);font-size:15px;line-height:1.45}
 .pcg-dlg .msg{width:100%;min-height:0;flex:0 1 auto;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:0 2px}
@@ -631,10 +631,10 @@ button.btn,a.btn,button.chip,a.chip,.redondo{min-height:44px}.redondo{min-width:
 .tile{display:flex;flex-direction:column;align-items:center;gap:10px;padding:16px 8px 14px;border:1px solid var(--trazo);border-radius:14px;background:var(--blanco);cursor:pointer;font-family:inherit;font-size:13.5px;font-weight:500;color:var(--noche);text-align:center;transition:border-color .12s,box-shadow .12s}
 .tile .ico{font-size:40px;line-height:1}
 .tile:hover{border-color:var(--noche)}.tile.sel{border-color:var(--noche);box-shadow:inset 0 0 0 1px var(--noche);background:var(--gris)}
-.segm{display:flex;border:1px solid var(--trazo);border-radius:14px;padding:4px;background:var(--blanco)}
-.segm button{flex:1;border:0;background:transparent;padding:12px 8px;border-radius:12px;font-family:inherit;font-weight:500;font-size:14px;cursor:pointer;color:var(--noche);position:relative}
-.segm button+button:before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:1px;background:var(--trazo)}
-.segm button:hover{background:var(--gris)}.segm button.on{background:var(--gris);box-shadow:inset 0 0 0 2px var(--noche);font-weight:600}.segm button.on:before,.segm button.on+button:before{display:none}
+
+
+
+
 .histo{display:flex;align-items:flex-end;gap:2px;height:64px;padding:0 8px;margin-bottom:-6px}
 .histo i{flex:1;background:#D9DFDC;border-radius:3px 3px 0 0;min-width:0}.histo i.on{background:var(--esmeralda)}
 .rango{position:relative;height:28px;margin:0 8px}
@@ -837,11 +837,14 @@ def enlace_whatsapp(texto: str, tel: str = "", pc: bool = False) -> str:
     return f"https://wa.me/{digitos}?text={_up.quote(t)}"
 
 
-def boton_whatsapp(texto: str, etiqueta: str = "💬 WhatsApp", clase: str = "btn",
+def boton_whatsapp(texto: str, etiqueta: str = "", clase: str = "btn",
                    tel: str = "", extra: str = "") -> str:
     """Botón de WhatsApp de la web: el `href` es la versión de ESCRITORIO (sin
     emojis) y `data-wa-movil` la completa; `JS_NAV` cambia al móvil por UA al
     hacer clic. Así el mensaje nunca llega con "�" en ninguna plataforma."""
+    if not etiqueta:
+        from web import iconos as _ic
+        etiqueta = _ic.svg("whatsapp", 18) + " WhatsApp"
     return (f"<a class='{e(clase)}' href='{e(enlace_whatsapp(texto, tel, pc=True))}' "
             f"data-wa-movil='{e(enlace_whatsapp(texto, tel))}' target='_blank' "
             f"rel='noopener'{(' ' + extra) if extra else ''}>{etiqueta}</a>")
@@ -1076,8 +1079,10 @@ def selector_medio_directo(directo: dict) -> str:
         chips += ("<button type='button' class='chip sel' data-medio='yape'><span class='yape'>Yape</span> Yape <small>Recomendado</small></button>"
                   "<button type='button' class='chip' data-medio='tarjeta'><span class='visa'>VISA</span><span class='mc'><i></i><i></i></span> Tarjeta</button>")
     if medios:
+        from web import iconos as _ic
+        recibo = _ic.svg("recibo", 16)
         chips += (f"<button type='button' class='chip{'' if culqi else ' sel'}' data-medio='voucher' data-nombre='comprobante' "
-                  f"data-corto='🧾 Comprobante'>🧾 Pagar con comprobante</button>")
+                  f"data-corto='{e(recibo)} Comprobante'>{recibo} Pagar con comprobante</button>")
     pie = ("Pagas directo al club" + (" · Culqi" if culqi else "")
            + (f". Con comprobante: {nombres}; el club lo confirma." if medios else "."))
     return ("<div class='medio-pago' id='medioPago'><div class='mp-t'>¿Cómo quieres pagar?</div>"
@@ -1345,7 +1350,104 @@ def barra_movil(ses: dict | None = None) -> str:
 
 # JS de la cabecera: menú ☰ (abre/cierra, se cierra al hacer clic fuera o con
 # Esc), desplegable del buscador y cerrar sesión.
+# Emoji que aún mandan los diálogos (`pcgConfirmar({icono: '…'})`) → ícono de línea de web/iconos.py.
+_ICONO_DE_EMOJI = {
+    "⚠": "alerta",
+    "✅": "check",
+    "👛": "billetera",
+    "🏆": "trofeo",
+    "🔔": "campana",
+    "📍": "pin",
+    "✍": "escribir",
+    "⚔": "reto",
+    "🧾": "recibo",
+    "📷": "camara",
+    "💳": "tarjeta",
+    "🔁": "intercambio",
+    "🛡": "escudo",
+    "🚪": "salir",
+    "📶": "senal",
+    "📣": "megafono",
+    "💜": "corazon",
+    "👥": "usuarios",
+    "👑": "corona",
+    "⏳": "espera",
+    "🚫": "alerta",
+    "🔒": "candado",
+    "📋": "portapapeles",
+    "💬": "chat",
+    "🔎": "lupa",
+    "🎾": "tenis",
+    "🎟": "bono",
+    "🎁": "regalo",
+    "🌎": "globo",
+    "⭐": "estrella",
+    "☝": "mano",
+    "⏱": "reloj",
+    "ℹ": "info",
+    "🪪": "identidad",
+    "🧹": "basura",
+    "🗄": "archivo",
+    "🔐": "candado",
+    "🔌": "interruptor",
+    "📝": "lapiz",
+    "📆": "calendario",
+    "📅": "calendario",
+    "📄": "documento",
+    "💰": "billete",
+    "👤": "usuario",
+    "🏷": "etiqueta",
+    "🏃": "racha",
+    "✉": "chat",
+    "☀": "luces",
+    "↩": "deshacer",
+    "🚩": "bandera",
+    "🙈": "ojo",
+    "🙂": "saludo",
+    "🗑": "basura",
+    "🔢": "lista",
+    "🔄": "intercambio",
+    "📲": "movil",
+    "📨": "chat",
+    "❓": "info",
+    "📦": "paquete",
+    "💸": "billete",
+    "💵": "billete",
+    "🏟": "cancha",
+    "📊": "barras",
+    "🎓": "academias",
+    "🔗": "enlace",
+    "⚙": "ajustes",
+    "🎉": "chispa",
+    "📱": "movil",
+    "🖨": "imprimir",
+    "🛒": "carrito",
+    "👋": "saludo",
+    "🕒": "reloj",
+    "📞": "telefono",
+}
+
+
+def _iconos_js() -> str:
+    import json
+    from web import iconos as _ic
+    return json.dumps(_ic._I, ensure_ascii=True, separators=(",", ":"))
+
+
+def _emoji_js() -> str:
+    import json
+    return json.dumps(_ICONO_DE_EMOJI, ensure_ascii=True, separators=(",", ":"))
+
+
 JS_NAV = (r"""
+// Íconos de línea para el JavaScript (los mismos trazos de web/iconos.py): pcgIcono('regalo', 18) → <svg>.
+// `pcgIconoDe(x)` acepta el nombre del ícono o el emoji que aún mandan los diálogos viejos (`icono: '…'`).
+(function(){
+  var I = ⟦ICONOS⟧, E = ⟦ICONOS_EMOJI⟧;
+  window.pcgIcono = function(n, tam){ var c = I[n]; if(!c) return ''; tam = tam || 18;
+    return '<svg class="ic-l pcg-ic" viewBox="0 0 24 24" width="' + tam + '" height="' + tam + '" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + c + '</svg>'; };
+  window.pcgIconoDe = function(em, tam){ var k = String(em || '').replace(/\uFE0F/g, ''); return I[k] ? pcgIcono(k, tam) : pcgIcono(E[k] || 'info', tam); };
+})();
 (function(){
   // Medio de pago del checkout web (Yape por defecto, pedido del director 27-sep-2026):
   // `pcgMedioPago()` → 'yape' | 'tarjeta'. El selector (#medioPago) y el chip de la barra
@@ -1386,7 +1488,7 @@ JS_NAV = (r"""
     window.addEventListener('unhandledrejection', function(ev){ enviar('promesa: ' + ((ev && ev.reason && (ev.reason.message || ev.reason)) || '')); });
   })();
   function bordesTabs(){
-    document.querySelectorAll('.cab-tabs').forEach(function(t){
+    document.querySelectorAll('.cab-tabs,.anf-nav').forEach(function(t){
       var mas = t.scrollWidth > t.clientWidth + 2;
       t.classList.toggle('mas-izq', mas && t.scrollLeft > 4);
       t.classList.toggle('mas-der', mas && t.scrollLeft + t.clientWidth < t.scrollWidth - 4);
@@ -1435,7 +1537,7 @@ JS_NAV = (r"""
     document.body.appendChild(d); return d; }
   function abrirDlg(o, conCancelar){ return new Promise(function(res){ var d = dlg(), ok = d.querySelector('#pcgDlgOk'), no = d.querySelector('#pcgDlgNo'), ico = d.querySelector('#pcgDlgIco');
     d.querySelector('#pcgDlgTit').textContent = o.titulo || (conCancelar ? '¿Seguro?' : 'Aviso'); var msgEl = d.querySelector('#pcgDlgMsg'); if(o.html){ msgEl.innerHTML = o.html; } else { msgEl.textContent = o.mensaje || ''; }
-    if(o.logo){ ico.innerHTML = "<img src='/marca/logo.png' alt='⟦MARCA⟧'>"; } else { ico.textContent = o.icono || (o.destructivo ? '🗑' : (conCancelar ? '❓' : 'ℹ️')); }
+    if(o.logo){ ico.innerHTML = "<img src='/marca/logo.png' alt='⟦MARCA⟧'>"; } else { ico.innerHTML = pcgIconoDe(o.icono || (o.destructivo ? 'basura' : 'info'), 26); }
     ico.classList.toggle('mal', !!o.destructivo); ico.classList.toggle('marca', !!o.logo);
     ok.textContent = o.confirmar || (conCancelar ? 'Sí, continuar' : 'Entendido'); ok.classList.toggle('mal', !!o.destructivo); no.textContent = o.cancelar || 'Cancelar'; no.style.display = conCancelar ? '' : 'none';
     // Accesible: el foco queda DENTRO del diálogo (Tab da la vuelta) y vuelve al botón que lo abrió.
@@ -1518,6 +1620,128 @@ JS_NAV = (r"""
       var fin = function(){ clearTimeout(t); nBar = Math.max(0, nBar - 1); if(!nBar) barra(false); };
       return f0.apply(this, arguments).then(function(r){ fin(); return r; }, function(err){ fin(); throw err; }); };
     fw.__pcg = true; window.fetch = fw; }
+  // ── Compartir (copia el enlace) y Guardar ♥ (favoritos) en fichas: [data-compartir] / [data-fav='<id>'] ──
+  (function(){
+    function favs(){ try { return JSON.parse(localStorage.getItem('pcg_fav') || '{}') || {}; } catch(e){ return {}; } }
+    function pintar(b, on){ b.classList.toggle('on', !!on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      var t = b.querySelector('.tx'); if(t) t.textContent = on ? 'Guardado' : 'Guardar'; }
+    var bf = document.querySelectorAll('[data-fav]'), conCuenta = false;
+    if(bf.length){
+      var f0 = favs(); bf.forEach(function(b){ pintar(b, f0[b.dataset.fav]); });
+      fetch('/web/favoritos').then(function(r){ return r.ok ? r.json() : null; }).then(function(j){
+        if(!j || !j.ok) return; conCuenta = true;
+        bf.forEach(function(b){ if((j.ids || []).indexOf(b.dataset.fav) >= 0) pintar(b, true); });
+      }).catch(function(){});
+    }
+    document.addEventListener('click', function(ev){
+      var c = ev.target.closest && ev.target.closest('[data-compartir]');
+      if(c){ ev.preventDefault();
+        var url = c.dataset.compartir || location.href, ok = function(){ window.pcgToast && pcgToast('Enlace copiado'); };
+        if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(ok, function(){ window.pcgToast && pcgToast(url); });
+        else { var ta = document.createElement('textarea'); ta.value = url; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select();
+          try { document.execCommand('copy'); ok(); } catch(e){ window.pcgToast && pcgToast(url); } ta.remove(); }
+        return; }
+      var b = ev.target.closest && ev.target.closest('[data-fav]'); if(!b) return;
+      ev.preventDefault();
+      var id = b.dataset.fav, f = favs(), on = !b.classList.contains('on');
+      if(on) f[id] = 1; else delete f[id];
+      try { localStorage.setItem('pcg_fav', JSON.stringify(f)); } catch(e){}
+      pintar(b, on);   // optimista: se pinta ya y, si la cuenta no lo guarda, se revierte
+      if(conCuenta) fetch('/web/favoritos', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({id: id, on: on})})
+        .then(function(r){ if(!r.ok) throw 0; }).catch(function(){ pintar(b, !on); window.pcgToast && pcgToast('No se pudo guardar. Inténtalo de nuevo.'); });
+      if(on && window.pcgToast) pcgToast(conCuenta ? 'Guardado en tus favoritos' : 'Guardado en este navegador. Inicia sesión para tenerlo en tu cuenta.');
+    });
+  })();
+  // ── Doble envío (v3.5): un formulario se manda UNA vez. Mientras viaja queda `aria-busy` y sus
+  // botones de enviar se apagan; si el navegador vuelve con "atrás", se rehabilita. ──
+  (function(){
+    function soltar(f){ f.removeAttribute('aria-busy'); delete f.dataset.enviando;
+      f.querySelectorAll('[data-apagado]').forEach(function(b){ b.disabled = false; b.removeAttribute('data-apagado'); }); }
+    document.addEventListener('submit', function(ev){
+      var f = ev.target; if(!f || f.tagName !== 'FORM' || f.hasAttribute('data-reenviable')) return;
+      if(f.dataset.enviando){ ev.preventDefault(); return; }
+      // Se marca en el siguiente tic: si otro manejador canceló el envío (validación), no se bloquea.
+      setTimeout(function(){ if(ev.defaultPrevented) return;
+        f.dataset.enviando = '1'; f.setAttribute('aria-busy', 'true');
+        f.querySelectorAll('button[type=submit],button:not([type]),input[type=submit]').forEach(function(b){ if(!b.disabled){ b.disabled = true; b.setAttribute('data-apagado', '1'); } });
+        setTimeout(function(){ soltar(f); }, 12000); }, 0);
+    }, true);
+    window.addEventListener('pageshow', function(){ document.querySelectorAll('form[data-enviando]').forEach(soltar); });
+    // Botones que disparan un fetch: `pcgOcupado(boton, true)` evita el doble toque mientras responde.
+    window.pcgOcupado = function(b, on){ if(!b) return false;
+      if(on){ if(b.getAttribute('aria-busy') === 'true') return false; b.setAttribute('aria-busy', 'true'); b.disabled = true; return true; }
+      b.removeAttribute('aria-busy'); b.disabled = false; return true; };
+    // Notificaciones: al tocar la campana el contador se apaga al instante (la página lo confirma al abrir).
+    document.addEventListener('click', function(ev){
+      var a = ev.target.closest && ev.target.closest('a[href="/notificaciones"]'); if(!a) return;
+      document.querySelectorAll('[data-badge-avisos]').forEach(function(b){ b.hidden = true; });
+    });
+  })();
+  // ── Visor de fotos (galerías `.galeria[data-fotos]` de la ficha y la academia) ──
+  // Diálogo accesible: foco atrapado, ← → Esc, contador "1 / N" y el foco vuelve a la foto.
+  (function(){
+    var lb = null, fotos = [], idx = 0, antes = null;
+    function marcar(){ document.querySelectorAll('.galeria[data-fotos] img').forEach(function(im){
+      if(im.dataset.lb) return; im.dataset.lb = '1'; im.tabIndex = 0; im.setAttribute('role', 'button'); im.setAttribute('aria-label', 'Ampliar foto'); }); }
+    window.pcgGaleria = marcar;
+    function crear(){
+      lb = document.createElement('div'); lb.className = 'pcg-lb'; lb.setAttribute('role', 'dialog'); lb.setAttribute('aria-modal', 'true'); lb.setAttribute('aria-label', 'Fotos');
+      lb.innerHTML = '<div class="lb-top"><span class="lb-n" id="pcgLbN" aria-live="polite"></span><button type="button" class="lb-b lb-x" aria-label="Cerrar fotos">' + pcgIcono('cerrar', 22) + '</button></div>'
+        + '<button type="button" class="lb-b lb-ant" aria-label="Foto anterior">' + pcgIcono('flecha', 24) + '</button>'
+        + '<img class="lb-img" id="pcgLbImg" alt="">'
+        + '<button type="button" class="lb-b lb-sig" aria-label="Foto siguiente">' + pcgIcono('flecha', 24) + '</button>';
+      document.body.appendChild(lb);
+      lb.addEventListener('click', function(ev){
+        if(ev.target.closest('.lb-x') || ev.target === lb){ cerrar(); return; }
+        if(ev.target.closest('.lb-ant')) ir(-1); else if(ev.target.closest('.lb-sig')) ir(1);
+      });
+      var x0 = null;
+      lb.addEventListener('touchstart', function(ev){ x0 = ev.touches[0].clientX; }, {passive: true});
+      lb.addEventListener('touchend', function(ev){ if(x0 === null) return; var d = ev.changedTouches[0].clientX - x0; x0 = null; if(Math.abs(d) > 45) ir(d < 0 ? 1 : -1); }, {passive: true});
+    }
+    function pintar(){
+      var im = lb.querySelector('#pcgLbImg'); im.src = fotos[idx]; im.alt = 'Foto ' + (idx + 1) + ' de ' + fotos.length;
+      lb.querySelector('#pcgLbN').textContent = (idx + 1) + ' / ' + fotos.length;
+      var una = fotos.length < 2; lb.querySelector('.lb-ant').hidden = una; lb.querySelector('.lb-sig').hidden = una;
+    }
+    function ir(d){ if(fotos.length < 2) return; idx = (idx + d + fotos.length) % fotos.length; pintar(); }
+    function tecla(ev){
+      if(ev.key === 'Escape'){ ev.preventDefault(); cerrar(); return; }
+      if(ev.key === 'ArrowLeft'){ ir(-1); return; }
+      if(ev.key === 'ArrowRight'){ ir(1); return; }
+      if(ev.key === 'Tab'){
+        var f = Array.prototype.filter.call(lb.querySelectorAll('button'), function(b){ return !b.hidden; });
+        var pri = f[0], ult = f[f.length - 1];
+        if(ev.shiftKey && document.activeElement === pri){ ev.preventDefault(); ult.focus(); }
+        else if(!ev.shiftKey && document.activeElement === ult){ ev.preventDefault(); pri.focus(); }
+        else if(!lb.contains(document.activeElement)){ ev.preventDefault(); pri.focus(); }
+      }
+    }
+    function abrir(g, i){
+      try { fotos = JSON.parse(g.dataset.fotos || '[]'); } catch(e){ fotos = []; }
+      if(!fotos.length) return;
+      if(!lb) crear();
+      antes = document.activeElement; idx = Math.max(0, Math.min(i || 0, fotos.length - 1)); pintar();
+      lb.classList.add('open'); document.documentElement.classList.add('pcg-lb-on');
+      document.addEventListener('keydown', tecla); lb.querySelector('.lb-x').focus();
+    }
+    function cerrar(){
+      lb.classList.remove('open'); document.documentElement.classList.remove('pcg-lb-on');
+      document.removeEventListener('keydown', tecla);
+      try { if(antes && antes.focus) antes.focus(); } catch(e){}
+    }
+    function desde(ev){
+      var g = ev.target.closest && ev.target.closest('.galeria[data-fotos]'); if(!g) return null;
+      if(ev.target.closest('.gal-todas')) return [g, 0];
+      var im = ev.target.closest('img'); if(!im) return null;
+      return [g, Array.prototype.indexOf.call(g.querySelectorAll('img'), im)];
+    }
+    document.addEventListener('click', function(ev){ var d = desde(ev); if(d){ ev.preventDefault(); abrir(d[0], d[1]); } });
+    document.addEventListener('keydown', function(ev){
+      if((ev.key !== 'Enter' && ev.key !== ' ') || !ev.target.matches || !ev.target.matches('.galeria[data-fotos] img')) return;
+      var d = desde(ev); if(d){ ev.preventDefault(); abrir(d[0], d[1]); } });
+    if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', marcar); else marcar();
+  })();
   if(!window.pcgToast){ window.pcgToast = function(t){ var el = document.createElement('div'); el.className = 'toast'; el.textContent = t; document.body.appendChild(el); setTimeout(function(){ el.classList.add('on'); }, 10); setTimeout(function(){ el.classList.remove('on'); setTimeout(function(){ el.remove(); }, 300); }, 2600); }; }
 })();
 """).replace('⟦MARCA⟧', MARCA)
@@ -1600,6 +1824,7 @@ from web.nav_anfitrion import JS as _JS_NAV_ANF  # noqa: E402
 JS_NAV = JS_NAV + _JS_NAV_ANF
 from web.vista_anfitrion import JS as _JS_VISTAS_ANF  # noqa: E402
 JS_NAV = JS_NAV + _JS_VISTAS_ANF
+JS_NAV = JS_NAV.replace('⟦ICONOS⟧', _iconos_js()).replace('⟦ICONOS_EMOJI⟧', _emoji_js())
 
 
 def nav_simple(ses: dict | None = None, volver: str = "/canchas") -> str:

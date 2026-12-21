@@ -20,7 +20,7 @@ body.pcg-anf{--anf-fondo:#F6F8FC;--anf-texto:#1B2140;--anf-tenue:#5A6278;--anf-b
 body.pcg-anf .panel,body.pcg-anf .va-kpi,body.pcg-anf .va-panel,body.pcg-anf .va-lat,body.pcg-anf .va-paso,
 body.pcg-anf .ng-hero,body.pcg-anf .ng-card,body.pcg-anf .ng-cli,body.pcg-anf .ng-bono,body.pcg-anf .vn-mas{
   border:1px solid #E5E9F5;border-radius:18px;box-shadow:none}
-body.pcg-anf .ng-local,body.pcg-anf .ng-fila{border-color:#E5E9F5}
+
 .va{max-width:1280px}
 .va-cab h1{font-size:30px;font-weight:800;letter-spacing:-.025em}
 .va-kpi-v b{font-size:28px;font-weight:800;letter-spacing:-.025em}
@@ -58,9 +58,9 @@ body.pcg-anf .ng-local,body.pcg-anf .ng-fila{border-color:#E5E9F5}
 .vn-bar.pico i{background:#3056ED}
 .vn-bar.hoy span{color:#2442C4}
 .vn-ing-v{color:#1B2140;font-weight:800;letter-spacing:-.025em}
-.ng-bar i{background:#CFD7EC;border-radius:8px 8px 0 0}
-.ng-hero>b,.ng-rc span{color:#1B2140}
-.ng-hb-p{background:#E5E9F5}.ng-hb-p i{background:#3056ED}
+
+
+
 .aco-bar i{background:#CFD7EC;border-radius:8px 8px 0 0}
 .aco-bar div:last-child i{background:#3056ED}
 /* mapa de calor (la rampa azul vive en estilos_anfitrion.RAMPA) */
@@ -79,4 +79,10 @@ body.pcg-anf .ng-local,body.pcg-anf .ng-fila{border-color:#E5E9F5}
 /* tablero: accesos rápidos (anula la capa v2) */
 .ai-acc-g a{background:#F6F8FC;color:#1B2140;font-size:14px}
 @media(max-width:600px){.va-cab h1{font-size:25px}.va-kpi-v b{font-size:22px}.ai-acc-g a{font-size:13px;gap:8px}}
+/* v3.5 · aviso de que hay más pestañas a los lados (lo activa `bordesTabs()` de JS_NAV) */
+@media(max-width:900px){
+  .anf-nav.mas-der::after,.anf-nav.mas-izq::before{content:"";position:sticky;flex:0 0 32px;align-self:stretch;pointer-events:none;z-index:1}
+  .anf-nav.mas-der::after{right:0;margin-left:-32px;background:linear-gradient(90deg,rgba(255,255,255,0),#fff 85%)}
+  .anf-nav.mas-izq::before{left:0;margin-right:-32px;background:linear-gradient(270deg,rgba(255,255,255,0),#fff 85%)}
+}
 """

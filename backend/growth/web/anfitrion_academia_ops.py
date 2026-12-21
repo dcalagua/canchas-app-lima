@@ -540,7 +540,7 @@ def _pagina(ses: dict, acads: list[dict], a: dict, sel: str, titulo: str, sub: s
     if not apw.beneficios(a):
         # PLAN ACADEMIA vencido: la gestión se pausa; los pagos reportados siguen en Cobros.
         cuerpo, js, extra_head = apw.paywall(a), "", ""
-    cfg = ui.json_js({"aid": a["id"], "sim": _sim(a)}, ensure_ascii=False).replace("</", "<\\/")
+    cfg = ui.json_js({"aid": a["id"], "sim": _sim(a), "icPin": _ic("pin", 15)}, ensure_ascii=False).replace("</", "<\\/")
     html = va.vista(va.cabecera(titulo, f"{a.get('nombre') or 'Academia'} · {sub}", volver="/anfitrion/academia")
                     + secciones(sel, a["id"]) + selector_academia(acads, a, ruta) + cuerpo
                     + f"<script>window.ACO={cfg};{_JS_BASE}{js}</script>", "vac")
@@ -585,6 +585,12 @@ def _deuda(m: dict, hoy: date) -> tuple[float, bool]:
             deuda += _num(c.get("monto"))
             venc = venc or _vencida(c, hoy)
     return deuda, venc
+
+
+def _ic(nombre: str, tam: int = 14) -> str:
+    """Ícono de línea alineado con el texto que lo sigue (en vez de un emoji)."""
+    from web import iconos
+    return iconos.svg(nombre, tam, 'ic-l').replace("<svg ", "<svg style='vertical-align:-2px;margin-right:4px;flex:none' ", 1)
 
 
 def _av(m: dict) -> str:
@@ -637,17 +643,17 @@ def pagina_asistencia(request: Request, academia: str = "", dia: str = "") -> HT
         pres = bool(mk.get("presente"))
         filas += (f"<div class='aco-card aco-fila aco-asis'>"
                   f"<div class='aco-fila'>{_av(m)}<div><b>{e(m.get('nombre') or 'Alumno')}</b>"
-                  f"<div class='aco-n'>{totales.get(m.get('id'), 0)} clases{' · avisado ✓' if mk.get('avisado') else ''}"
+                  f"<div class='aco-n'>{totales.get(m.get('id'), 0)} clases{' · avisado' if mk.get('avisado') else ''}"
                   f"{' · sin app' if not m.get('email') else ''}</div></div></div>"
-                  f"<div class='aco-rub'><span class='chip ok{' sel' if pres else ''}' data-asis='{e(m.get('id'))}' data-v='1'>✅ Vino</span>"
-                  f"<span class='chip bad{' sel' if mk and not pres else ''}' data-asis='{e(m.get('id'))}' data-v='0'>✖ Faltó</span></div></div>")
+                  f"<div class='aco-rub'><span class='chip ok{' sel' if pres else ''}' data-asis='{e(m.get('id'))}' data-v='1'>{_ic('check')}Vino</span>"
+                  f"<span class='chip bad{' sel' if mk and not pres else ''}' data-asis='{e(m.get('id'))}' data-v='0'>{_ic('cerrar')}Faltó</span></div></div>")
     from web import vista_anfitrion as va
     cuerpo = (nav_dia + ("" if activa else _falta_sql("La asistencia"))
               + ((va.kpis([va.kpi("comparar", "Presentes", f"{presentes} de {len(mats)}"),
                            va.kpi("calendario", "Faltaron", str(faltaron), color="rojo"),
                            va.kpi("campana", "Padres avisados", str(avisados), color="morado")])
                   + "<div class='vac-acc aco-noimp'>"
-                  f"<button class='btn sec' id='acoTodos' {'disabled' if not activa else ''}>✓ Todos presentes</button>"
+                  f"<button class='btn sec' id='acoTodos' {'disabled' if not activa else ''}>{_ic('check', 16)}Todos presentes</button>"
                   f"<button class='btn' id='acoAvisar' {'disabled' if not activa else ''}>Avisar a los padres</button></div>"
                   f"<div class='vac-lista'>{filas}</div>") if mats else
                  va.panel(va.vacio("comparar", "Aún no tienes alumnos en esta academia", "Cuando se matriculen, aquí tomas lista."))))
@@ -659,15 +665,15 @@ _JS_ASIS = r"""
 var di=document.getElementById('acoDia');if(di)di.addEventListener('change',function(){if(di.value)pcgIr('?academia='+encodeURIComponent(ACO.aid)+'&dia='+di.value,'Cargando…')});
 document.addEventListener('click',async function(ev){var c=ev.target.closest('[data-asis]');if(!c)return;
  var j=await acoPost('/anfitrion/academia/asistencia/marcar',{academia_id:ACO.aid,dia:ACO.dia,alumno_ids:[c.dataset.asis],presente:c.dataset.v==='1'});
- if(j.ok){c.parentNode.querySelectorAll('.chip').forEach(function(x){x.classList.toggle('sel',x===c)});pcgToast(c.dataset.v==='1'?'✅ Presente':'Falta registrada')}else acoErr(j)});
-var bt=document.getElementById('acoTodos');if(bt)bt.addEventListener('click',async function(){var j=await acoPost('/anfitrion/academia/asistencia/marcar',{academia_id:ACO.aid,dia:ACO.dia,alumno_ids:ACO.ids,presente:true});if(j.ok)pcgRecargar('✅ Todos presentes');else acoErr(j)});
+ if(j.ok){c.parentNode.querySelectorAll('.chip').forEach(function(x){x.classList.toggle('sel',x===c)});pcgToast(c.dataset.v==='1'?'Presente':'Falta registrada')}else acoErr(j)});
+var bt=document.getElementById('acoTodos');if(bt)bt.addEventListener('click',async function(){var j=await acoPost('/anfitrion/academia/asistencia/marcar',{academia_id:ACO.aid,dia:ACO.dia,alumno_ids:ACO.ids,presente:true});if(j.ok)pcgRecargar('Todos presentes');else acoErr(j)});
 var ba=document.getElementById('acoAvisar');if(ba)ba.addEventListener('click',async function(){
- if(!await pcgConfirmar({titulo:'Avisar a los padres',mensaje:'A los que tienen la app les llega un mensaje al instante (✅ asistió / ⚠️ faltó). A los demás te dejamos el WhatsApp listo para enviar. A quien ya avisaste hoy no se le reenvía.',confirmar:'Avisar',icono:'🔔'}))return;
+ if(!await pcgConfirmar({titulo:'Avisar a los padres',mensaje:'A los que tienen la app les llega un mensaje al instante (asistió o faltó). A los demás te dejamos el WhatsApp listo para enviar. A quien ya avisaste hoy no se le reenvía.',confirmar:'Avisar',icono:'🔔'}))return;
  var j=await acoPost('/anfitrion/academia/asistencia/avisar',{academia_id:ACO.aid,dia:ACO.dia},'Avisando a los padres…');if(!j.ok){acoErr(j);return}
- var h='<p style="margin:0">'+(j.enviados?('✅ Avisé a '+j.enviados+' padre(s) por la app.'):(j.pendientes?'Ningún padre con la app en esta lista.':'Ya avisaste a todos hoy. 🎉'))+'</p>';
+ var h='<p style="margin:0">'+(j.enviados?('Avisé a '+j.enviados+' padre(s) por la app.'):(j.pendientes?'Ningún padre con la app en esta lista.':'Ya avisaste a todos hoy.'))+'</p>';
  if((j.whatsapp||[]).length){h+='<p style="margin:12px 0 6px"><b>Sin la app · envía por WhatsApp</b></p>';j.whatsapp.forEach(function(w){h+='<div class="aco-cuota"><span>'+acoEsc(w.nombre)+'</span>'+(w.url?'<a class="btn aco-mini" target="_blank" rel="noopener" data-wa-av="'+acoEsc(w.id)+'" href="'+acoEsc(w.url)+'">Enviar</a>':'<span class="aco-n">Sin WhatsApp</span>')+'</div>'})}
  await pcgAvisar({titulo:'Avisos',html:h,icono:'🔔'});location.reload()});
-document.addEventListener('click',function(ev){var w=ev.target.closest('[data-wa-av]');if(!w)return;fetch('/anfitrion/academia/asistencia/avisado',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({academia_id:ACO.aid,dia:ACO.dia,alumno_id:w.dataset.waAv})});w.textContent='Enviado ✓'});
+document.addEventListener('click',function(ev){var w=ev.target.closest('[data-wa-av]');if(!w)return;fetch('/anfitrion/academia/asistencia/avisado',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({academia_id:ACO.aid,dia:ACO.dia,alumno_id:w.dataset.waAv})});w.textContent='Enviado'});
 """
 
 
@@ -806,7 +812,7 @@ def pagina_evaluaciones(request: Request, academia: str = "", alumno: str = "", 
         chips_plan = "<div class='chips aco-noimp vac-filtros'>" + "".join(
             f"<a class='chip{' sel' if p['id'] == plan['id'] else ''}' href='/anfitrion/academia/evaluaciones?academia={e(up.quote(a['id']))}"
             f"&plan={e(up.quote(p['id']))}{('&alumno=' + e(up.quote(alumno))) if alumno else ''}'>"
-            f"{'📘' if p.get('propio') else '📗'} {e(p['nombre'])}</a>" for p in opciones) + "</div>"
+            f"{_ic('libro') if p.get('propio') else _ic('portapapeles')}{e(p['nombre'])}</a>" for p in opciones) + "</div>"
     activa = tabla_existe("pichangol_academia_evaluaciones")
     evals = evaluaciones_de(a["id"], plan["id"]) if activa else {}
     sel = next((m for m in mats if m.get("id") == alumno), None)
@@ -871,7 +877,7 @@ var bn=document.getElementById('acoNota');if(bn)bn.addEventListener('click',asyn
  h+="</select><label>Observaciones <span class='aco-n'>(opcional)</span></label><div class='chips' data-g='obs' data-multi='1'>";ACO.obs.forEach(function(o){h+="<span class='chip' data-v='"+acoEsc(o)+"'>"+acoEsc(o)+"</span>"});h+="</div></div>";
  if(!await pcgConfirmar({titulo:'Clase de hoy',html:h,confirmar:'Guardar clase',icono:'📝'}))return;
  var j=await acoPost('/anfitrion/academia/evaluaciones/nota',{academia_id:ACO.aid,alumno_id:ACO.alumno,plan_id:ACO.plan,sesion:+document.getElementById('acoSes').value,desempeno:acoSel('des')[0]||'bien',observaciones:acoSel('obs')});
- if(j.ok)pcgRecargar('📝 Clase registrada');else acoErr(j)});
+ if(j.ok)pcgRecargar('Clase registrada');else acoErr(j)});
 """
 
 
@@ -973,7 +979,7 @@ def pagina_ranking(request: Request, academia: str = "", sede: str = "", categor
     filtros = ""
     if len(sedes) > 1:
         filtros += "<div class='chips aco-noimp vac-filtros'>" + f"<a class='chip{'' if sede else ' sel'}' href='?{q}&categoria={e(up.quote(categoria))}'>Todas las sedes</a>" + "".join(
-            f"<a class='chip{' sel' if s.get('id') == sede else ''}' href='?{q}&sede={e(up.quote(str(s.get('id'))))}&categoria={e(up.quote(categoria))}'>📍 {e(s.get('nombre'))}</a>" for s in sedes) + "</div>"
+            f"<a class='chip{' sel' if s.get('id') == sede else ''}' href='?{q}&sede={e(up.quote(str(s.get('id'))))}&categoria={e(up.quote(categoria))}'>{_ic('pin')}{e(s.get('nombre'))}</a>" for s in sedes) + "</div>"
     if cats_usadas:
         filtros += "<div class='chips aco-noimp vac-filtros'>" + f"<a class='chip{'' if categoria else ' sel'}' href='?{q}&sede={e(up.quote(sede))}'>Todas</a>" + "".join(
             f"<a class='chip{' sel' if c == categoria else ''}' href='?{q}&sede={e(up.quote(sede))}&categoria={e(up.quote(c))}'>{e(c)}</a>" for c in cats_usadas) + "</div>"
@@ -990,7 +996,7 @@ def pagina_ranking(request: Request, academia: str = "", sede: str = "", categor
         f = _dt(p.get("fecha"))
         lista += (f"<div class='aco-cuota'><div class='t'><b>{e(p.get('jugadorANombre'))}</b> vs <b>{e(p.get('jugadorBNombre'))}</b>"
                   f"<div class='aco-n'>{_f(f)} · ganó {e(gan)}{(' · ' + e(p.get('marcador'))) if p.get('marcador') else ''}"
-                  f"{(' · 📍 ' + e(nombres_sede.get(p.get('sedeId'), ''))) if p.get('sedeId') and nombres_sede.get(p.get('sedeId')) else ''}</div></div>"
+                  f"{(' · ' + _ic('pin', 12) + e(nombres_sede.get(p.get('sedeId'), ''))) if p.get('sedeId') and nombres_sede.get(p.get('sedeId')) else ''}</div></div>"
                   f"<button class='btn sec aco-mini aco-noimp' data-partido-borrar='{e(p.get('id'))}'>Quitar</button></div>")
     from web import vista_anfitrion as va
     cuerpo = (filtros
@@ -1230,14 +1236,14 @@ def pagina_reportes(request: Request, academia: str = "", rango_sel: str = "mes"
         f"<a class='chip{' sel' if k == rango_sel else ''}' href='?{q}&rango_sel={k}&sede={e(up.quote(sede))}'>{t}</a>" for k, t in RANGOS.items()) + "</div>"
     if r["por_sede"]:
         chips += "<div class='chips aco-noimp vac-filtros'>" + f"<a class='chip{'' if sede else ' sel'}' href='?{q}&rango_sel={rango_sel}'>Todas las sedes</a>" + "".join(
-            f"<a class='chip{' sel' if s['id'] == sede else ''}' href='?{q}&rango_sel={rango_sel}&sede={e(up.quote(str(s['id'])))}'>📍 {e(s['nombre'])}</a>" for s in r["por_sede"]) + "</div>"
+            f"<a class='chip{' sel' if s['id'] == sede else ''}' href='?{q}&rango_sel={rango_sel}&sede={e(up.quote(str(s['id'])))}'>{_ic('pin')}{e(s['nombre'])}</a>" for s in r["por_sede"]) + "</div>"
     mx = max([x["total"] for x in r["meses"]] + [1])
     barras = "".join(f"<div><b>{('' if not x['total'] else e(sim) + ' ' + format(x['total'], '.0f'))}</b><i style='height:{max(3, x['total'] / mx * 110):.0f}px;{'opacity:.25' if not x['total'] else ''}'></i><small>{x['mes']}</small></div>"
                      for x in r["meses"])
     moros = "".join(f"<div class='aco-cuota'><div class='t'><b>{e(x['nombre'])}</b><div class='aco-n'>{'vencido hace ' + str(x['dias']) + ' días' if x['vencido'] else 'por vencer'}</div></div>"
                     f"<b class='{'aco-rojo' if x['vencido'] else ''}'>{e(sim)} {x['deuda']:.2f}</b></div>" for x in r["morosos"][:30])
     progs = "".join(f"<div class='aco-cuota'><span>{e(k)}</span><b>{v} alumno{'s' if v != 1 else ''}</b></div>" for k, v in r["por_programa"])
-    sedes_html = "".join(f"<div class='aco-cuota'><span>📍 {e(s['nombre'])} · {s['alumnos']} alumno{'s' if s['alumnos'] != 1 else ''}</span><b>{e(sim)} {s['cobrado']:.2f}</b></div>" for s in r["por_sede"])
+    sedes_html = "".join(f"<div class='aco-cuota'><span>{_ic('pin')}{e(s['nombre'])} · {s['alumnos']} alumno{'s' if s['alumnos'] != 1 else ''}</span><b>{e(sim)} {s['cobrado']:.2f}</b></div>" for s in r["por_sede"])
     pct, res = _comision_digital(a, r["ini"], r["fin"])
     bruto, com, neto = _num(res.get("bruto_soles")), _num(res.get("comision_soles")), _num(res.get("neto_soles"))
     pct_ef = (com / bruto * 100) if bruto > 0 else pct
@@ -1268,7 +1274,7 @@ def pagina_reportes(request: Request, academia: str = "", rango_sel: str = "mes"
                          va.kpi("campana", "Vencido", f"{e(sim)} {r['vencido']:.2f}", color="rojo", tono="bad"),
                          va.kpi("comparar", "Alumnos", str(r['alumnos']))])
               + f"<div class='aco-grid'><div class='aco-card'><b>Ingresos cobrados · últimos 6 meses</b><div class='aco-bar'>{barras}</div></div>"
-              f"<div class='aco-card'><b>Morosidad hoy ({len(r['morosos'])})</b>{moros or '<p class=aco-n>Nadie debe. 🎉</p>'}</div>"
+              f"<div class='aco-card'><b>Morosidad hoy ({len(r['morosos'])})</b>{moros or '<p class=aco-n>Nadie debe.</p>'}</div>"
               f"<div class='aco-card'><b>Alumnos por programa</b>{progs or '<p class=aco-n>Sin alumnos.</p>'}</div>"
               + (f"<div class='aco-card'><b>Cobrado y alumnos por sede</b>{sedes_html}</div>" if sedes_html else "")
               + comision + club + "</div>"
@@ -1334,7 +1340,7 @@ def pagina_chats(request: Request, academia: str = "") -> HTMLResponse:
         titulo = ", ".join(n for n in noms if n) or "Alumno"
         ini = e(titulo[:1].upper())
         if ult:
-            prev = ("Tú: " if ult["esProfe"] else "") + (ult["texto"] or "📎 Adjunto")
+            prev = ("Tú: " if ult["esProfe"] else "") + (ult["texto"] or "Adjunto")
             lista += (f"<a class='aco-card aco-fila aco-link' href='{e(url_chat(a['id'], em))}'>"
                       f"<div class='aco-av'>{ini}</div><div class='aco-crece'><b>{e(titulo)}</b>"
                       f"<div class='aco-n aco-corta'>{e(prev)}</div></div>"
@@ -1342,7 +1348,7 @@ def pagina_chats(request: Request, academia: str = "") -> HTMLResponse:
         else:
             lista += (f"<div class='aco-card aco-fila'><div class='aco-av'>{ini}</div><div class='aco-crece'><b>{e(titulo)}</b>"
                       f"<div class='aco-n'>Sin mensajes todavía</div></div>"
-                      f"<button class='btn sec aco-mini' data-escribir='{e(ref_cuenta(em))}' data-nombre='{e(titulo)}'>✉️ Escribir</button></div>")
+                      f"<button class='btn sec aco-mini' data-escribir='{e(ref_cuenta(em))}' data-nombre='{e(titulo)}'>{_ic('escribir')}Escribir</button></div>")
     cuerpo = ((f"<div class='vac-lista'>{lista}</div>" if lista else
                _vacio("chat", "Aún no hay alumnos con la app en esta academia", "Cuando se matriculen con su cuenta, aquí aparece su chat."))
               + "<p class='aco-n aco-nota'>Las conversaciones se abren en <a href='/mensajes'>Mensajes</a>, igual que en la app.</p>")
@@ -1415,10 +1421,10 @@ _JS_SEDES = r"""
 var S=ACO.sedes.map(function(s){return {id:s.id,nombre:s.nombre||'',direccion:s.direccion||'',lat:s.lat,lng:s.lng}});
 function pintar(){var box=document.getElementById('acoSedes');var h='';
  if(!S.length)h="<div class='va-panel'><div class='va-vacio'><b>Aún no agregas sedes</b><p>Tu academia usa su sede principal.</p></div></div>";
- S.forEach(function(s,i){h+="<div class='aco-sede' data-i='"+i+"'><div style='display:flex;justify-content:space-between;gap:8px;align-items:center'><b>📍 Sede "+(i+1)+"</b><button class='btn sec aco-mini' data-quitar='"+i+"'>Quitar</button></div>"+
+ S.forEach(function(s,i){h+="<div class='aco-sede' data-i='"+i+"'><div style='display:flex;justify-content:space-between;gap:8px;align-items:center'><b>"+ACO.icPin+"Sede "+(i+1)+"</b><button class='btn sec aco-mini' data-quitar='"+i+"'>Quitar</button></div>"+
   "<div class='aco-dos' style='margin-top:8px'><div><label class='aco-n'>Nombre del local</label><input data-k='nombre' aria-label='Nombre del local de la sede' maxlength='80' value='"+acoEsc(s.nombre)+"' placeholder='Ej. Club Las Palmas'></div>"+
   "<div><label class='aco-n'>Dirección <span>(opcional)</span></label><input data-k='direccion' aria-label='Dirección de la sede (opcional)' maxlength='120' value='"+acoEsc(s.direccion)+"' placeholder='Calle y número'></div></div>"+
-  "<div class='aco-n' style='margin-top:8px'>Toca el mapa para ubicarla "+(s.lat?'· ✓ ubicada':'(opcional)')+"</div><div class='mapa' id='mapa"+i+"'></div>";
+  "<div class='aco-n' style='margin-top:8px'>Toca el mapa para ubicarla "+(s.lat?'· ubicada':'(opcional)')+"</div><div class='mapa' id='mapa"+i+"'></div>";
   h+="<div style='margin-top:12px'><b style='font-size:14px'>Horario por programa</b>";
   if(!ACO.programas.length)h+="<div class='aco-n'>Agrega programas en tu tarifario para fijar horarios por sede.</div>";
   ACO.programas.forEach(function(p){var k=s.id+'|'+p;h+="<label class='aco-n' style='display:block;margin-top:6px'>"+acoEsc(p)+"</label><input data-h='"+acoEsc(k)+"' aria-label='Horario de "+acoEsc(p)+"' maxlength='80' value='"+acoEsc(ACO.horarios[k]||'')+"' placeholder='Ej. Lun-Mié-Vie 4-6pm'>"});
@@ -1435,7 +1441,7 @@ document.getElementById('acoSedeMas').addEventListener('click',function(){leer()
 document.addEventListener('click',async function(ev){var q=ev.target.closest('[data-quitar]');if(!q)return;leer();
  if(!await pcgConfirmar({titulo:'Quitar sede',mensaje:'Se quitan también sus horarios y precios. Los alumnos que entrenaban ahí pasan a la sede principal.',confirmar:'Quitar',destructivo:true}))return;S.splice(+q.dataset.quitar,1);pintar()});
 document.getElementById('acoSedesGuardar').addEventListener('click',async function(){leer();
- var j=await acoPost('/anfitrion/academia/sedes/guardar',{academia_id:ACO.aid,sedes:S,horarios:ACO.horarios,precios:ACO.precios});if(j.ok)pcgRecargar('✅ Sedes guardadas');else acoErr(j)});
+ var j=await acoPost('/anfitrion/academia/sedes/guardar',{academia_id:ACO.aid,sedes:S,horarios:ACO.horarios,precios:ACO.precios});if(j.ok)pcgRecargar('Sedes guardadas');else acoErr(j)});
 pintar();
 """
 

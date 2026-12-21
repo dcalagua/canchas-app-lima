@@ -55,7 +55,10 @@ def _tarjeta_local(cs: list[dict]) -> str:
 
 def _tarjeta_torneo(c: dict) -> str:
     org = campeonato_web.organizador_de(c)
-    pill = e(L.estado(c)[1])
+    pill = L.estado(c)[1]
+    if pill and ord(pill[0]) > 0x2000 and " " in pill:   # el emoji del app no va en la interfaz web
+        pill = pill.split(" ", 1)[1]
+    pill = e(pill)
     logo = (f"<img src='{e(org['logo'])}' alt=''>" if org["logo"]
             else f"<span class='tn-em'>{_r._deporte(c.get('deporte') or 'tenis')[1]}</span>")
     meta = " · ".join(x for x in [_r._deporte(c.get("deporte") or "tenis")[0], str(c.get("categoria") or ""),

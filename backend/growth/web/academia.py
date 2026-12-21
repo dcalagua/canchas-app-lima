@@ -45,6 +45,7 @@ from pagos import cargo_servicio as _cs
 from paises import moneda_de_pais, pais_de_coordenadas, simbolo_de_moneda
 from web import catalogos, datos, miniaturas, sesion, ui
 from web import iconos  # noqa: E402 — íconos de línea del rediseño v3
+from web import comun  # noqa: E402 — galería con visor
 from web.comun import dep_attr
 from web.router import (PLAY_URL, _RED_SVG, _deporte, _maps, _no_encontrada, _pago_web_disponible,
                         _pasarela_web, _url_red, e)
@@ -186,19 +187,22 @@ def _fotos_academia(a: dict) -> list[str]:
 
 # ── ficha ─────────────────────────────────────────────────────────────────────
 
+# Estado de una cuota en el comprobante: ícono con su nombre para lectores de pantalla.
+_EST_PAGADA = f"<span class='cuota-est ok' role='img' aria-label='Pagada' title='Pagada'>{iconos.svg('check', 16)}</span>"
+_EST_PENDIENTE = f"<span class='cuota-est' role='img' aria-label='Pendiente' title='Pendiente'>{iconos.svg('espera', 16)}</span>"
+
+
 def _galeria(a: dict) -> str:
     fs = _fotos_academia(a)
-    emoji = _deporte(a.get("deporte"))[1] if a.get("deporte") else "🎓"
     if not fs:
-        return f"<div class='galeria una'><div class='sinfoto principal'{dep_attr(a.get('deporte'))}>{emoji}</div></div>"
+        return f"<div class='galeria una'><div class='sinfoto principal'{dep_attr(a.get('deporte'))}></div></div>"
     principal = miniaturas.img(fs[0], a.get("nombre", "") or "", w=960, sizes=miniaturas.SIZES_PRINCIPAL,
                                clase="principal", prioridad=True)
     if len(fs) == 1:
-        return f"<div class='galeria una'>{principal}</div>"
+        return comun.galeria_visor("galeria una", principal, fs)
     n = 5 if len(fs) >= 5 else (3 if len(fs) >= 3 else 2)   # mosaico como la ficha de cancha
     clase = "galeria bento" if n == 5 else ("galeria par" if n == 2 else "galeria")
-    return (f"<div class='{clase}'>" + principal
-            + "".join(miniaturas.img(u, sizes=miniaturas.SIZES_CHICA) for u in fs[1:n]) + "</div>")
+    return comun.galeria_visor(clase, principal + "".join(miniaturas.img(u, sizes=miniaturas.SIZES_CHICA) for u in fs[1:n]), fs)
 
 
 def _redes_html(a: dict) -> str:
@@ -207,7 +211,7 @@ def _redes_html(a: dict) -> str:
     for red, nombre in catalogos.REDES.items():
         url = _url_red(red, str(redes.get(red) or ""))
         if url:
-            out.append(f"<a class='btn sec red-{red}' href='{e(url)}' target='_blank' rel='noopener'>{_RED_SVG.get(red, '')} {e(nombre)}</a>")
+            out.append(f"<a class='red-pill red-{red}' href='{e(url)}' target='_blank' rel='noopener'>{_RED_SVG.get(red, '')} {e(nombre)}</a>")
     return "".join(out)
 
 
@@ -290,7 +294,7 @@ def pagina_academia(request: Request, academia_id: str) -> HTMLResponse:
     try:
         from db.store import stores as _st
         if academia_id in (_st.landings or {}):
-            landing = f"<a class='btn sec' href='/l/{e(academia_id)}'>Página de la academia</a>"
+            landing = f"<a class='red-pill' href='/l/{e(academia_id)}'>{iconos.svg('v3_noticias', 16)} Página de la academia</a>"
     except Exception:  # noqa: BLE001
         pass
     datos_li = ""
@@ -309,7 +313,8 @@ def pagina_academia(request: Request, academia_id: str) -> HTMLResponse:
                 f"<a href='https://www.google.com/maps/dir/?api=1&destination={a.get('lat')},{a.get('lng')}' target='_blank' rel='noopener'>Indicaciones paso a paso</a></div></div>")
     # Rediseño v3: título primero, luego la galería y la información en columna.
     cab = ("<div class='fx-cab'>"
-           f"<h1>{e(a['nombre'])}</h1>"
+           f"<div class='fx-tit'><h1>{e(a['nombre'])}</h1><div class='fx-acc'>"
+           f"<button type='button' class='fx-btn' data-compartir=''>{iconos.svg('v3_compartir', 18)}<span>Compartir</span></button></div></div>"
            f"<div class='fx-meta'><span class='pill gris'>{ui.bandera(pais)} {e(dep_nombre)}</span>"
            f"<span class='pill'>{iconos.svg('academias', 14)} Academia</span>"
            + (f"<span class='fx-lugar'>{iconos.svg('pin', 16)} {e(lugar)}</span>" if lugar else "")
@@ -318,7 +323,7 @@ def pagina_academia(request: Request, academia_id: str) -> HTMLResponse:
     info = ("<div class='fx-sec'><h2>Sobre la academia</h2>"
             + (f"<p style='margin:0 0 12px;line-height:1.6'>{e(a.get('descripcion'))}</p>" if a.get("descripcion") else "")
             + (f"<ul class='datos'>{datos_li}</ul>" if datos_li else "") + mapa
-            + (f"<div class='acciones' style='margin-top:12px'>{_redes_html(a)}{landing}</div>" if (_redes_html(a) or landing) else "")
+            + (f"<div class='fx-redes'>{_redes_html(a)}{landing}</div>" if (_redes_html(a) or landing) else "")
             + "</div>")
     tarifario = _tarifario(a, sim, puede)
 
@@ -330,8 +335,8 @@ def pagina_academia(request: Request, academia_id: str) -> HTMLResponse:
         panel = ("<div class='panel' style='margin-top:20px'><h2>¿Quieres matricularte?</h2>"
                  f"<p class='sub'>{'Esta academia recibe matrículas por WhatsApp.' if _planes(a) else 'Esta academia aún no publicó sus precios.'} Escríbele y coordina tu horario y tu pago.</p>"
                  "<div class='acciones'>"
-                 + (f"<a class='btn' href='{e(wa_url)}' target='_blank' rel='noopener'>💬 Escribir por WhatsApp</a>" if wa_url else "")
-                 + (f"<a class='btn{' sec' if wa_url else ''}' href='/mensajes/nuevo?academia={e(academia_id)}'>✉️ Escribir al profe</a>" if (a.get("dueno") and es_otro) else "")
+                 + (f"<a class='btn' href='{e(wa_url)}' target='_blank' rel='noopener'>{iconos.svg('whatsapp', 16)} Escribir por WhatsApp</a>" if wa_url else "")
+                 + (f"<a class='btn{' sec' if wa_url else ''}' href='/mensajes/nuevo?academia={e(academia_id)}'>{iconos.svg('chat', 16)} Escribir al profe</a>" if (a.get("dueno") and es_otro) else "")
                  + "</div></div>")
         cuerpo = f"<div class='fx'>{cab}<div class='fx-col fx-solo'>{info}{tarifario}{panel}</div></div>"
         return ui.shell(a["nombre"], cuerpo, desc=f"{a['nombre']} · academia de {dep_nombre.lower()} · {lugar}", sesion=ses,
@@ -343,7 +348,7 @@ def pagina_academia(request: Request, academia_id: str) -> HTMLResponse:
                    if iso != "PEN" else "El pago en línea desde la web se está habilitando."))
         panel = (f"<div class='panel' style='margin-top:20px'><h2>Matricúlate desde la app</h2><p class='sub'>{motivo} En la app {MARCA} te matriculas y pagas con los medios de tu país.</p>"
                  f"<div class='acciones'><a class='btn' href='{PLAY_URL}'>Abrir {MARCA} en Google Play</a>"
-                 + (f"<a class='btn sec' href='https://wa.me/{tel}' target='_blank' rel='noopener'>💬 Escribir a la academia</a>" if tel else "") + "</div></div>")
+                 + (f"<a class='btn sec' href='https://wa.me/{tel}' target='_blank' rel='noopener'>{iconos.svg('whatsapp', 16)} Escribir a la academia</a>" if tel else "") + "</div></div>")
         cuerpo = f"<div class='fx'>{cab}<div class='fx-col fx-solo'>{info}{tarifario}{panel}</div></div>"
         return ui.shell(a["nombre"], cuerpo, desc=f"{a['nombre']} · academia de {dep_nombre.lower()} · {lugar}", sesion=ses,
                         og_image=(_fotos_academia(a) or ["/marca/logo-og.png"])[0], extra_head=_LEAFLET if con_mapa else "")
@@ -534,7 +539,7 @@ _JS_ACADEMIA = (r"""
     $('emailPersonaBox').hidden = st.quien !== 'familiar';
     var fi = famInfo(), fb = $('dtoFamBox');
     fb.hidden = !(fi.pct > 0);
-    if(fi.pct > 0) fb.textContent = '🎉 Descuento familiar: ' + (fi.orden === 2 ? '2.º' : '3.º o más') + ' de tu familia en esta academia → −' + fi.pct + ' %.';
+    if(fi.pct > 0) fb.textContent = 'Descuento familiar: ' + (fi.orden === 2 ? '2.º' : '3.º o más') + ' de tu familia en esta academia → −' + fi.pct + ' %.';
     var ba = $('btnAgregar'); if(ba){ ba.hidden = !p; ba.disabled = nCar >= MAX_PERSONAS - 1; }
     var np = $('nPersonas'); if(np) np.textContent = (nCar + (p ? 1 : 0)) > 1 ? ((nCar + (p ? 1 : 0)) + ' personas · un solo pago') : '';
     var lineas = '';
@@ -557,7 +562,7 @@ _JS_ACADEMIA = (r"""
     cotUlt = cg;
     if(C.cargo){
       lineas += '<div class="linea" id="lineaCargo"><span>Cargo por servicio ⟦MARCA⟧ ' + BTN_INFO + '</span><span>' + (cg ? fmt(cargo) : '…') + '</span></div>';
-      if(cg && cg.ahorro_centimos > 0) lineas += '<div class="linea" id="lineaAhorro"><span class="ok">🎉 Ahorras ' + fmt(cg.ahorro_centimos / 100) + ' en el cargo por pagar en familia (un solo cobro)</span></div>';
+      if(cg && cg.ahorro_centimos > 0) lineas += '<div class="linea" id="lineaAhorro"><span class="ok">' + pcgIcono("chispa") + ' Ahorras ' + fmt(cg.ahorro_centimos / 100) + ' en el cargo por pagar en familia (un solo cobro)</span></div>';
     }
     $('lineas').innerHTML = lineas;
     var totalPagar = total + cargo;
@@ -1305,7 +1310,7 @@ def comprobante_matricula(request: Request, academia_id: str, alumno_id: str) ->
     cargo_html, total_pagado = _cargo_comprobante(pw, sim, individual=True)
     total_pagado += total
     filas = "".join(
-        f"<li>{'✅' if c.get('pagada') else '⏳'} <span>{e(c.get('concepto'))} · {e(sim)} {float(c.get('monto') or 0):.2f}"
+        f"<li>{_EST_PAGADA if c.get('pagada') else _EST_PENDIENTE} <span>{e(c.get('concepto'))} · {e(sim)} {float(c.get('monto') or 0):.2f}"
         f"{' · pagada' if c.get('pagada') else ' · vence ' + e(str(c.get('vencimiento'))[:10])}</span></li>" for c in cuotas)
     op = next((c.get("operacionId") for c in pagadas if c.get("operacionId")), "")
     tel = _wa(a)
@@ -1314,13 +1319,13 @@ def comprobante_matricula(request: Request, academia_id: str, alumno_id: str) ->
               f"<p class='sub' style='text-align:center'>{e(m.get('nombre'))} ya es alumno de <b>{e(a['nombre'])}</b>. El profe lo ve en su lista y tú en la app (Mis academias).</p>"
               f"<ul class='datos'>{filas}</ul>"
               + (f"<p class='sub' style='font-size:13px'>{'Descuentos (adelanto + familiar)' if (float(pw.get('dtoFamiliar') or 0) > 0 and ahorro > 0) else 'Descuento por pago adelantado'}: −{e(sim)} {ahorro:.2f}</p>" if ahorro > 0 else "")
-              + (f"<p class='sub' style='font-size:13px'>🎉 Descuento familiar aplicado: −{float(pw.get('dtoFamiliar') or 0):.0f} % ({'2.º' if int(m.get('ordenHermano') or 1) == 2 else '3.º o más'} de tu familia en esta academia).</p>" if float(pw.get('dtoFamiliar') or 0) > 0 else "")
+              + (f"<p class='sub' style='font-size:13px'>{iconos.svg('chispa', 16)} Descuento familiar aplicado: −{float(pw.get('dtoFamiliar') or 0):.0f} % ({'2.º' if int(m.get('ordenHermano') or 1) == 2 else '3.º o más'} de tu familia en esta academia).</p>" if float(pw.get('dtoFamiliar') or 0) > 0 else "")
               + cargo_html
               + f"<div class='total'><span>Pagado hoy</span><span>{e(sim)} {total_pagado:.2f}</span></div>"
               + (f"<p class='sub' style='font-size:12.5px'>N.º de operación: {e(op)}{_pasarela_txt(pw)}</p>" if op else "")
               + _nota_sin_debito(pw, cuotas)
               + "<div class='acciones' style='margin-top:14px'>"
-              + (f"<a class='btn' href='https://wa.me/{tel}?text={quote(msg_wa)}' target='_blank' rel='noopener'>💬 Escribir a la academia</a>" if tel else "")
+              + (f"<a class='btn' href='https://wa.me/{tel}?text={quote(msg_wa)}' target='_blank' rel='noopener'>{iconos.svg('whatsapp', 16)} Escribir a la academia</a>" if tel else "")
               + f"<a class='btn sec' href='/academia/{e(academia_id)}'>Ver la academia</a><a class='btn sec' href='{PLAY_URL}'>Abrir en la app</a></div></div>")
     return ui.shell("Matrícula registrada", cuerpo, sesion=ses)
 
@@ -1340,7 +1345,7 @@ def _nota_sin_debito(pw: dict, cuotas: list[dict]) -> str:
     cuotas siguientes se pagan cada mes desde Mis clases."""
     if not (pw or {}).get("pasarela") or not any(not c.get("pagada") for c in cuotas):
         return ""
-    return ("<p class='sub' style='font-size:13px'>📅 Tus próximas cuotas quedan pendientes: págalas cada mes desde "
+    return ("<p class='sub' style='font-size:13px'>" + iconos.svg('calendario', 16) + " Tus próximas cuotas quedan pendientes: págalas cada mes desde "
             "<a href='/mis-clases'>Mis clases y pagos</a> (aquí en la web o en la app). Con este medio de pago no hay débito automático.</p>")
 
 
@@ -1358,7 +1363,7 @@ def _cargo_comprobante(pw: dict, sim: str, *, individual: bool) -> tuple[str, fl
                 f"por las {personas} personas de la familia; lo ves en el comprobante familiar.</p>"), 0.0
     ahorro = float(pw.get("cargoAhorro") or 0)
     html = (f"<div class='linea'><span>Cargo por servicio {MARCA}</span><span>{e(sim)} {cargo:.2f}</span></div>"
-            + (f"<p class='sub' style='font-size:13px;color:#3056ED'>🎉 Ahorraste {e(sim)} {ahorro:.2f} en el cargo por pagar en familia (un solo cobro).</p>" if ahorro > 0 else "")
+            + (f"<p class='sub' style='font-size:13px;color:#3056ED'>{iconos.svg('chispa', 16)} Ahorraste {e(sim)} {ahorro:.2f} en el cargo por pagar en familia (un solo cobro).</p>" if ahorro > 0 else "")
             + "<details style='margin-top:6px'><summary class='sub' style='cursor:pointer;font-size:13px'>Qué incluye el cargo por servicio</summary>"
             + ui.desglose_cargo_html(pw.get("cargoDesglose") or [], sim, str(pw.get("cargoRegla") or "")) + "</details>")
     return html, cargo
@@ -1407,10 +1412,10 @@ def comprobante_matriculas(request: Request, academia_id: str, ids: str = "") ->
         quien = {"hijo": "Mi hijo(a)", "familiar": "Familiar"}.get(m.get("parentesco") or "", "Yo")
         dto = float(pw.get("dtoFamiliar") or 0)
         filas = "".join(
-            f"<li>{'✅' if c.get('pagada') else '⏳'} <span>{e(c.get('concepto'))} · {e(sim)} {float(c.get('monto') or 0):.2f}"
+            f"<li>{_EST_PAGADA if c.get('pagada') else _EST_PENDIENTE} <span>{e(c.get('concepto'))} · {e(sim)} {float(c.get('monto') or 0):.2f}"
             f"{' · pagada' if c.get('pagada') else ' · vence ' + e(str(c.get('vencimiento'))[:10])}</span></li>" for c in cuotas)
         bloques += (f"<div class='cart-it' style='margin-top:12px'><div class='ci-t'><div><b>{e(m.get('nombre'))}</b> <span class='sub'>{quien}</span>"
-                    + (f"<div class='sub' style='color:#3056ED'>🎉 Descuento familiar −{dto:.0f} % ({'2.º' if int(m.get('ordenHermano') or 1) == 2 else '3.º o más'} de tu familia)</div>" if dto > 0 else "")
+                    + (f"<div class='sub' style='color:#3056ED'>{iconos.svg('chispa', 16)} Descuento familiar −{dto:.0f} % ({'2.º' if int(m.get('ordenHermano') or 1) == 2 else '3.º o más'} de tu familia)</div>" if dto > 0 else "")
                     + f"</div><div class='ci-d'><b>{e(sim)} {t:.2f}</b></div></div><ul class='datos' style='margin-top:8px'>{filas}</ul></div>")
     pw0 = ms[0].get("pagoWeb") if isinstance(ms[0].get("pagoWeb"), dict) else {}
     cargo_html, cargo_fam = _cargo_comprobante(pw0, sim, individual=False)
@@ -1427,7 +1432,7 @@ def comprobante_matriculas(request: Request, academia_id: str, ids: str = "") ->
               + (f"<p class='sub' style='font-size:12.5px'>N.º de operación: {e(op)}{_pasarela_txt(pw0)}</p>" if op else "")
               + _nota_sin_debito(pw0, [c for m in ms for c in (m.get("cuotas") or []) if isinstance(c, dict)])
               + "<div class='acciones' style='margin-top:14px'>"
-              + (f"<a class='btn' href='{wa}' target='_blank' rel='noopener'>💬 Escribir a la academia</a>" if tel else "")
+              + (f"<a class='btn' href='{wa}' target='_blank' rel='noopener'>{iconos.svg('whatsapp', 16)} Escribir a la academia</a>" if tel else "")
               + f"<a class='btn sec' href='/academia/{e(academia_id)}'>Ver la academia</a><a class='btn sec' href='{PLAY_URL}'>Abrir en la app</a></div></div>"
               "<script>(function(){try{var a=sessionStorage.getItem('pcg_aviso_mat');if(a){var el=document.getElementById('avisoMat');el.textContent=a;el.style.display='block';sessionStorage.removeItem('pcg_aviso_mat');}}catch(e){}})();</script>")
     return ui.shell("Matrícula registrada", cuerpo, sesion=ses, extra_head=_CSS_CARRITO)
@@ -1452,7 +1457,7 @@ def _comprobante_directo(a: dict, ms: list[dict], ses: dict | None) -> HTMLRespo
             f"<li style='align-items:flex-start'><span style='min-width:0'>{e(c.get('concepto'))} · {e(sim)} {float(c.get('monto') or 0):.2f}"
             f"{'' if c.get('pagada') else ' · vence ' + e(str(c.get('vencimiento'))[:10])}<br>{apw.pill_cuota(c)}</span></li>" for c in cuotas)
         bloques += (f"<div class='cart-it' style='margin-top:12px'><div class='ci-t'><div><b>{e(m.get('nombre'))}</b> <span class='sub'>{quien}</span>"
-                    + (f"<div class='sub' style='color:#3056ED'>🎉 Descuento familiar −{dto:.0f} % ({'2.º' if int(m.get('ordenHermano') or 1) == 2 else '3.º o más'} de tu familia)</div>" if dto > 0 else "")
+                    + (f"<div class='sub' style='color:#3056ED'>{iconos.svg('chispa', 16)} Descuento familiar −{dto:.0f} % ({'2.º' if int(m.get('ordenHermano') or 1) == 2 else '3.º o más'} de tu familia)</div>" if dto > 0 else "")
                     + (f"<div class='sub' style='color:#3056ED'>Ahorras {e(sim)} {float(pd.get('ahorro') or 0):.2f} en descuentos</div>" if float(pd.get("ahorro") or 0) > 0 and dto <= 0 else "")
                     + f"</div></div><ul class='datos' style='margin-top:8px'>{filas}</ul></div>")
     nombres = ", ".join(str(m.get("nombre") or "") for m in ms)
@@ -1469,7 +1474,7 @@ def _comprobante_directo(a: dict, ms: list[dict], ses: dict | None) -> HTMLRespo
               + "</div>" + pago
               + "<div class='acciones' style='margin-top:14px'>"
               + "<a class='btn sec' href='/mis-clases'>Mis clases y pagos</a>"
-              + (f"<a class='btn sec' href='{wa}' target='_blank' rel='noopener'>💬 Escribir a la academia</a>" if wa else "")
+              + (f"<a class='btn sec' href='{wa}' target='_blank' rel='noopener'>{iconos.svg('whatsapp', 16)} Escribir a la academia</a>" if wa else "")
               + f"<a class='btn sec' href='/academia/{e(a['id'])}'>Ver la academia</a></div>"
               + f"<script>{apw.JS_PD}</script>")
     return ui.shell("Matrícula registrada", cuerpo, sesion=ses, extra_head=_CSS_CARRITO)

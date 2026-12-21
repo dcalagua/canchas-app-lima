@@ -111,7 +111,9 @@ def _vouchers(email: str, n: int, canchas: list[dict]) -> str:
 
 # ── reservas del día ─────────────────────────────────────────────────────────
 
-def _reservas_dia(lista: list[dict], canchas: list[dict]) -> str:
+def _reservas_dia(lista: list[dict], canchas: list[dict], cobrables: set | None = None) -> str:
+    """`cobrables` = canchas donde ESTA cuenta puede registrar cobros (`permisos.MARCAR_PAGO`);
+    sin permiso la tarjeta no ofrece "Registrar cobro" (el servidor igual lo rechazaría)."""
     from web import anfitrion as a
     from web.anfitrion_negocio import es_bono, total_con_extras
     por_id = {c["id"]: c for c in canchas}
@@ -138,10 +140,12 @@ def _reservas_dia(lista: list[dict], canchas: list[dict]) -> str:
             lugar = " · ".join(x for x in (c.get("nombre") or "Cancha", (c.get("club") or "").strip()) if x)
             agenda = f"/anfitrion/calendario?cancha={quote(str(r.get('cancha_id') or ''))}"
             tel = "".join(ch for ch in str(r.get("telefono") or "") if ch.isdigit())
-            if pagado:
+            monto_txt = f"{sim} {round(total_con_extras(r)):,}".replace(",", " ")
+            if pagado or (cobrables is not None and r.get("cancha_id") not in cobrables):
                 acc1 = f"<a class='btn sec' href='{agenda}'>Ver en agenda</a>"
-            else:
-                acc1 = f"<button type='button' class='btn' data-pagar='{_e(r.get('id'))}' data-v='1'>Registrar cobro</button>"
+            else:   # cobro en 1 clic: confirma con pcgConfirmar y actualiza la tarjeta y las cifras sin salir
+                acc1 = (f"<button type='button' class='btn' data-cobrar='{_e(r.get('id'))}' data-quien='{_e(jugador)}' "
+                        f"data-monto='{_e(monto_txt)}' data-agenda='{_e(agenda)}'>Registrar cobro</button>")
             acc2 = (f"<a class='ai-lnk' href='https://wa.me/{tel}' target='_blank' rel='noopener' aria-label='Chat por WhatsApp con {_e(jugador)}'>Chat</a>"
                     if tel else (f"<a class='ai-lnk' href='{agenda}'>Agenda</a>" if not pagado else ""))
             tarjetas += (f"<article class='anf-res-card' data-pagado='{1 if pagado else 0}'>"
@@ -154,12 +158,12 @@ def _reservas_dia(lista: list[dict], canchas: list[dict]) -> str:
                   "<p class='ai-res-nada' id='aiResNada' hidden>No hay reservas con ese filtro.</p>"
                   + (f"<a class='ai-link ai-res-mas' href='/anfitrion/calendario'>Ver {resto} más en la agenda ›</a>" if resto > 0 else ""))
         chips = ("<div class='ai-chips' role='group' aria-label='Filtrar reservas de hoy'>"
-                 "<button type='button' class='ai-chip sel' data-ai-f='' aria-pressed='true'>Todas</button>"
-                 "<button type='button' class='ai-chip' data-ai-f='1' aria-pressed='false'>Pagadas</button>"
-                 "<button type='button' class='ai-chip' data-ai-f='0' aria-pressed='false'>Por cobrar</button>"
+                 "<button type='button' class='ai-chip sel' data-ai-f='' aria-pressed='true'>Todas <small data-ai-n=''></small></button>"
+                 "<button type='button' class='ai-chip' data-ai-f='1' aria-pressed='false'>Pagadas <small data-ai-n='1'></small></button>"
+                 "<button type='button' class='ai-chip' data-ai-f='0' aria-pressed='false'>Por cobrar <small data-ai-n='0'></small></button>"
                  "<a class='ai-chip' href='#aiCalT'>Grilla semanal →</a></div>")
     return (f"<section class='ai-res' aria-labelledby='aiResT'><h2 id='aiResT'>Tus reservas del día</h2>{chips}{cuerpo}</section>"
-            + (f"<script>{a.JS_PAGAR}{JS_FILTRO}</script>" if lista else ""))
+            + (f"<script>{JS_FILTRO}</script>" if lista else ""))
 
 
 # ── calendario semanal compacto ─────────────────────────────────────────────
@@ -250,7 +254,7 @@ def _calendario(c: dict, canchas: list[dict], hoy: date, ahora_min: int) -> str:
         "<section class='ai-panel ai-cal' aria-labelledby='aiCalT'>"
         "<div class='ai-cal-cab'><h2 id='aiCalT'>Calendario</h2>"
         f"<form method='get' action='/anfitrion' class='ai-sel'><label class='vh' for='aiCancha'>Cancha</label>"
-        f"<select id='aiCancha' name='cancha' onchange='this.form.submit()'>{opciones}</select>"
+        f"<select id='aiCancha' name='cancha'>{opciones}</select>"
         "<noscript><button type='submit' class='btn sec'>Ver</button></noscript></form>"
         f"<span class='ai-rango'><span class='ai-r-esc'>{_e(rango_txt)}</span><span class='ai-r-mov'>{_e(rango_mov)}</span></span>"
         f"<a class='ai-link' href='/anfitrion/calendario?cancha={quote(c['id'])}'>Abrir calendario ›</a></div>"
@@ -394,7 +398,8 @@ def render(ses: dict, enc_html: str, n_vouchers: int, cancha_id: str = ""):
     n_loc = len({(c.get("club") or c.get("nombre") or "").strip().lower() for c in canchas})
     sub_txt = f"Resumen de hoy en {_plural(n_loc, 'local', 'locales')} y {_plural(len(canchas), 'cancha', 'canchas')}."
     cuerpo = (_saludo(nombre, sub_txt, solo) + enc + _vouchers(email, int(n_vouchers or 0), canchas)
-              + f"<div class='ai-cifras'>{kpis}</div>" + _reservas_dia(total_hoy["lista"], canchas)
+              + f"<div class='ai-cifras'>{kpis}</div>" + _reservas_dia(total_hoy["lista"], canchas,
+                                                                              {c["id"] for c in permisos.canchas_para(email, permisos.MARCAR_PAGO)})
               + f"<div class='ai-grid'><div class='ai-izq'>{cal}</div><div class='ai-der'>{lateral}</div></div>")
     return ui.shell("Modo anfitrión", f"<div class='ai'>{cuerpo}</div>", sesion=ses, ancho=True,
                     titulo_tab=f"Modo anfitrión · {MARCA}")
@@ -402,15 +407,53 @@ def render(ses: dict, enc_html: str, n_vouchers: int, cancha_id: str = ""):
 
 JS_FILTRO = r"""
 (function(){
+  var selC = document.getElementById('aiCancha'); if(selC) selC.addEventListener('change', function(){ selC.form.submit(); });
+})();
+(function(){
   var g = document.getElementById('aiRes'); if(!g) return;
-  var nada = document.getElementById('aiResNada');
+  var nada = document.getElementById('aiResNada'), filtro = '';
+  function tarjetas(){ return Array.prototype.slice.call(g.querySelectorAll('.anf-res-card')); }
+  // Contadores vivos de las pastillas (Todas · Pagadas · Por cobrar).
+  function contar(){ var t = tarjetas(), n = {'': t.length, '1': 0, '0': 0};
+    t.forEach(function(c){ n[c.getAttribute('data-pagado')]++; });
+    document.querySelectorAll('[data-ai-n]').forEach(function(x){ x.textContent = n[x.getAttribute('data-ai-n')]; }); }
+  function aplicar(){ var n = 0;
+    tarjetas().forEach(function(c){ var ver = filtro === '' || c.getAttribute('data-pagado') === filtro; c.hidden = !ver; if(ver) n++; });
+    if(nada) nada.hidden = n > 0; }
   document.addEventListener('click', function(ev){
     var b = ev.target.closest('button[data-ai-f]'); if(!b) return;
-    var f = b.getAttribute('data-ai-f'), n = 0;
+    filtro = b.getAttribute('data-ai-f');
     document.querySelectorAll('button[data-ai-f]').forEach(function(x){ var on = x === b; x.classList.toggle('sel', on); x.setAttribute('aria-pressed', on ? 'true' : 'false'); });
-    g.querySelectorAll('.anf-res-card').forEach(function(c){ var ver = f === '' || c.getAttribute('data-pagado') === f; c.hidden = !ver; if(ver) n++; });
-    if(nada) nada.hidden = n > 0;
+    aplicar();
   });
+  // Las cifras de arriba se vuelven a pedir al servidor: él decide qué puede ver esta cuenta.
+  function refrescarCifras(){
+    fetch(location.pathname + location.search, {headers: {'Accept': 'text/html'}}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
+      if(!t) return; var d = new DOMParser().parseFromString(t, 'text/html');
+      ['.ai-cifras', '.ai-der'].forEach(function(sel){ var n = d.querySelector(sel), v = document.querySelector(sel); if(n && v) v.innerHTML = n.innerHTML; });
+    }).catch(function(){});
+  }
+  // Registrar cobro en 1 clic, sin salir del tablero.
+  document.addEventListener('click', function(ev){
+    var b = ev.target.closest('button[data-cobrar]'); if(!b || b.disabled) return;
+    var d = b.dataset;
+    pcgConfirmar({titulo: '¿Registrar el cobro?', icono: 'billete', confirmar: 'Registrar cobro', cancelar: 'Todavía no',
+                  mensaje: 'Marcas como cobrada la reserva de ' + d.quien + ' por ' + d.monto + '.'}).then(function(ok){
+      if(!ok || !pcgOcupado(b, true)) return;
+      var txt = b.textContent; b.textContent = 'Guardando…';
+      fetch('/anfitrion/reserva/' + encodeURIComponent(d.cobrar) + '/pagado', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({pagado: true})})
+        .then(function(r){ return r.json().catch(function(){ return {}; }); }).then(function(j){
+          if(!j.ok){ pcgOcupado(b, false); b.textContent = txt;
+            pcgAvisar({titulo: 'No se pudo registrar', icono: 'alerta', mensaje: j.error === 'sin_permiso' ? 'Tu cuenta no puede registrar cobros de esta cancha.' : (j.error === 'sesion_requerida' ? 'Tu sesión venció. Vuelve a entrar.' : (j.error || 'Inténtalo de nuevo.'))}); return; }
+          var c = b.closest('.anf-res-card'); c.setAttribute('data-pagado', '1');
+          var p = c.querySelector('.ai-pill'); if(p){ p.className = 'ai-pill ok'; p.textContent = 'Cobrada'; }
+          var a = document.createElement('a'); a.className = 'btn sec'; a.href = d.agenda; a.textContent = 'Ver en agenda'; b.replaceWith(a);
+          contar(); aplicar(); refrescarCifras(); a.focus({preventScroll: true});
+          if(window.pcgToast) pcgToast('Cobro registrado');
+        }).catch(function(){ pcgOcupado(b, false); b.textContent = txt; pcgAvisar({titulo: 'Sin conexión', icono: 'alerta', mensaje: 'No se pudo registrar. Revisa tu conexión.'}); });
+    });
+  });
+  contar();
 })();
 """
 
@@ -426,6 +469,7 @@ CSS = r"""
 .ai-saludo-acc .btn{width:auto;min-height:46px}
 .ai-enc{margin-bottom:20px}
 .ai-pill{display:inline-flex;align-items:center;gap:4px;align-self:flex-start;border-radius:999px;padding:4px 10px;font-size:12.5px;font-weight:700;line-height:1.3;background:#F6F8FC;color:#5A6278}
+.ai-chip small{font-weight:700;color:#5A6278;margin-left:2px;font-variant-numeric:tabular-nums}.ai-chip small:empty{display:none}
 .ai-pill.ok{background:#EAF7EF;color:#16804A}.ai-pill.warn{background:#FFF4E5;color:#9A4F08}
 .ai-pill .tarde{color:#C13515}
 .ai-lnk{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 12px;border:0;background:transparent;font:inherit;font-size:14.5px;font-weight:700;color:#1B2140;text-decoration:none;cursor:pointer;border-radius:10px;white-space:nowrap}

@@ -285,6 +285,37 @@ rediseño azul y del anfitrión donde se contradigan (barra azul, banner, pie az
   catálogo de servicios extra, reacciones de canales, textos de push/WhatsApp).
 - Tests `tests/test_rediseno_v3.py`; barrido e2e en verde (206 pantallas).
 
+## MEJORAS WEB v3.5 (21-dic-2026, rama `feat/web-mejoras-v35`)
+
+Plan: `docs/plan/PLAN_MEJORAS_FASE2_V35.md`; resultado y capturas: `docs/rediseno-v35/`.
+Solo web + correos. Test `tests/test_mejoras_v35.py`.
+- **Íconos en JS:** `pcgIcono('nombre', tam)` / `pcgIconoDe(emojiONombre)` (mismos trazos de
+  `web/iconos.py`, inyectados en `ui.JS_NAV`). `pcgConfirmar/pcgAvisar({icono})` aceptan el
+  nombre del ícono (o un emoji viejo, que se traduce con `ui._ICONO_DE_EMOJI`). **No poner
+  emojis en la interfaz**; `ui.boton_whatsapp` ya trae el ícono por defecto.
+- **Comportamientos por atributo (en `JS_NAV`, sin manejadores en línea):** `data-compartir`
+  (compartir / copiar enlace), `data-fav='<id>'` (favorito optimista con reversión),
+  `.galeria[data-fotos]` (visor de fotos: `comun.galeria_visor(clase, partes, fotos)`; tras
+  pintar una galería por JS llamar `pcgGaleria()`), doble envío bloqueado en todo `<form>`
+  (`data-enviando` + `aria-busy`; `data-reenviable` lo excluye) y `pcgOcupado(btn, on)`.
+- **Explorador:** conteo `#resCuenta` (`aria-live`), orden `#selOrden` (cerca · precio ·
+  calificación) y páginas de 12 (`PAG`; con búsqueda o filtros se muestra todo).
+- **Ficha:** `#btnSiguiente` "Siguiente turno libre hoy" (si hoy no queda nada, salta a mañana).
+- **Mensajes:** `/mensajes` = dos columnas (340 px + chat) desde 900 px; el chat se abre sin
+  recargar con `GET /web/mensajes/panel?k=` (`_panel_chat(h1=False)`: título en `<h2>`) y
+  `window.mjChat(cfg)` (re-entrante: devuelve su cierre). En el celular, la lista y el chat a
+  pantalla completa como antes.
+- **Anfitrión · Hoy:** pastillas Todas / Pagadas / Por cobrar con contador y botón
+  `data-cobrar` (solo si `permisos.canchas_para(email, MARCAR_PAGO)` incluye la cancha) →
+  `pcgConfirmar` → `POST /anfitrion/reserva/{id}/pagado` y refresco de cifras en sitio.
+- **Anfitrión · Calendario:** tras reservar, bloquear o quitar se refresca la grilla en sitio
+  (`refrescar()` en `_JS_MC`; los datos van en `#mcCalJ` / `#mcResJ`), foco atrapado en el modal.
+- **Correos (`correos.py`):** paleta de la web (`_AZUL`, `_TINTA`, `_TENUE`, `_BORDE`, `_FONDO`),
+  filo superior azul, montos tabulares. Verde SOLO en la pastilla de pago confirmado
+  (`_pastilla(etiqueta)`); avisos y recordatorios van en azul.
+- **CSS:** se quitaron 257 reglas sin uso (307 → 288 KB). Antes de borrar una clase "sin uso",
+  ojo con las que se arman por partes (`mc-n{n}`, `n{nivel}`, `p{pct}`).
+
 ## REDISEÑO DEL MODO ANFITRIÓN (16-nov-2026, rama `feat/web-rediseno-anfitrion`)
 
 40 capturas del diseñador (`Downloads/Soluciones EBIM_2`). Inventario, errores

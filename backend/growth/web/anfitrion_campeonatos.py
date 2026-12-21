@@ -31,7 +31,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 import config
 import paises
 from db.store import stores
-from web import almacen, catalogos, datos, sesion, ui
+from web import almacen, catalogos, datos, iconos, sesion, ui
 from web import campeonatos_logica as L
 from web import estilos_v_comercio as vc
 from web import vista_anfitrion as va
@@ -47,6 +47,16 @@ _EMOJI = {"tenis": "🎾", "padel": "🏸", "futbol": "⚽", "pickleball": "🏓
 _NOMBRE = {"tenis": "Tenis", "padel": "Pádel", "futbol": "Fútbol", "pickleball": "Pickleball", "voley": "Vóley", "basquet": "Básquet", "natacion": "Natación"}
 _DOC = {"PE": "DNI", "EC": "Cédula", "BO": "CI"}
 BASE = "/anfitrion/campeonatos"
+
+
+def _ic(nombre: str, tam: int = 16) -> str:
+    """Ícono de línea alineado con el texto que lo acompaña."""
+    return iconos.svg(nombre, tam).replace("<svg ", "<svg style='vertical-align:-3px;flex:none' ", 1)
+
+
+def _ic_dep(dep: str, tam: int = 16) -> str:
+    """Ícono del deporte del torneo (trofeo si no lo conocemos). `_EMOJI` queda solo para WhatsApp."""
+    return _ic(dep if iconos.existe(dep) and dep in _EMOJI else "trofeo", tam)
 
 
 # ── helpers ───────────────────────────────────────────────────────────────────
@@ -142,13 +152,15 @@ def _hora(v) -> str:
 
 def _estado_pill(c: dict) -> str:
     _clave, txt, color = L.estado(c)
+    if txt and ord(txt[0]) > 0x2000 and " " in txt:  # `L.estado` trae el emoji del app delante: aquí va solo el texto
+        txt = txt.split(" ", 1)[1]
     return va.pill(txt, {"teal": "azul", "morado": "info", "naranja": "warn", "lima": "ok"}.get(color, "gris"))
 
 
 # ── Lista (`MisCampeonatosScreen`) ────────────────────────────────────────────
 def _fila_camp(c: dict, href: str, sub: str) -> str:
     dep = str(c.get("deporte") or "tenis")
-    logo = f"<img src='{e(c['logoUrl'])}' alt=''>" if c.get("logoUrl") else f"<span aria-hidden='true'>{_EMOJI.get(dep, '🏆')}</span>"
+    logo = f"<img src='{e(c['logoUrl'])}' alt=''>" if c.get("logoUrl") else f"<span aria-hidden='true' style='color:var(--azul,#3056ED);display:flex'>{_ic_dep(dep, 26)}</span>"
     return (f"<a class='vc-cmp-it' href='{href}'><span class='vc-cmp-logo'>{logo}</span><span class='tx'><b>{e(c.get('nombre') or 'Campeonato')}</b>"
             f"<small>{e(sub)}</small>{_estado_pill(c)}</span><span class='ir' aria-hidden='true'>›</span></a>")
 
@@ -222,7 +234,7 @@ def pagina_campeonatos(request: Request, guardado: str = "", eliminado: str = ""
              f"<button type='button' class='btn' data-abrir='modalPro'>{vc.ico('trofeo', 18)}Organizar campeonato</button>")
     # El aviso "Es Pro" se abre solo cuando /nuevo devolvió aquí a alguien sin Pro (`?pro=1`).
     modal_pro = (f"<div class='modal{' open' if (pro and not es_pro) else ''}' id='modalPro' role='dialog' aria-modal='true' aria-labelledby='modalProT'><div class='modal-caja' style='max-width:460px'>"
-                 f"<div class='modal-cab'><button type='button' class='cerrar' data-cerrar-modal aria-label='Cerrar'>✕</button><h3 id='modalProT'>Es {MARCA} Pro</h3></div>"
+                 f"<div class='modal-cab'><button type='button' class='cerrar' data-cerrar-modal aria-label='Cerrar'>{_ic('cerrar')}</button><h3 id='modalProT'>Es {MARCA} Pro</h3></div>"
                  f"<div class='modal-cuerpo'><section><p class='sub' style='margin:0 0 12px'>Crear y administrar tus propios campeonatos (fixture, inscripciones, resultados) es parte de <b>{MARCA} Pro</b>. Actívalo y vuelve aquí.</p>"
                  f"<a class='btn' href='/pro'>{vc.ico('corona', 18)}Ver {MARCA} Pro</a></section></div></div></div>")
     if lista:
@@ -270,7 +282,7 @@ def _editor(ses: dict, c: dict, *, nuevo: bool) -> HTMLResponse:
     fmt = L.formato_de(c)
     fix = L.fixture_generado(c)
     iso = _pais(c)
-    logo = f"<img src='{e(c['logoUrl'])}' alt=''>" if c.get("logoUrl") else f"<span>{_EMOJI.get(dep, '🏆')}</span>"
+    logo = f"<img src='{e(c['logoUrl'])}' alt=''>" if c.get("logoUrl") else f"<span aria-hidden='true' style='color:var(--azul,#3056ED);display:flex'>{_ic_dep(dep, 44)}</span>"
     dep_ops = [(d, f"{_EMOJI[d]} {_NOMBRE[d]}") for d in catalogos.DEPORTES_CAMPEONATO]
     cat_txt = str(c.get("categoria") or "")
     cats = [lab for lab, _a, _b in catalogos.CATEGORIAS_CAMPEONATO]
@@ -302,7 +314,7 @@ def _editor(ses: dict, c: dict, *, nuevo: bool) -> HTMLResponse:
 <div class='wz-pasos'><span class='on' data-p='1'></span><span data-p='2'></span><span data-p='3'></span></div>
 <div class='wz-p on panel' id='p1'><h2>{'Presenta tu campeonato' if nuevo else 'Edita tu campeonato'}</h2><p class='sub'>El logo y el nombre son la cara del torneo: salen en la app, en el afiche y en el enlace que compartes.</p>
  <div style='display:flex;gap:18px;align-items:center;margin-top:14px;flex-wrap:wrap'><div class='logo-pick' id='logoBox'>{logo}</div>
-  <div><label class='btn sec' for='inLogo' style='margin:0'>🖼️ {'Cambiar logo' if c.get('logoUrl') else 'Subir logo'}</label><input type='file' id='inLogo' accept='image/*' hidden{'' if almacen.disponible() else ' disabled'}>
+  <div><label class='btn sec' for='inLogo' style='margin:0'>{_ic('camara')} {'Cambiar logo' if c.get('logoUrl') else 'Subir logo'}</label><input type='file' id='inLogo' accept='image/*' hidden{'' if almacen.disponible() else ' disabled'}>
   <div class='sub' id='logoMsg' style='margin:6px 0 0;font-size:12.5px'>{'Opcional.' if almacen.disponible() else 'La subida de imágenes no está disponible en este ambiente.'}</div></div></div>
  <label for='nombre'>Nombre del campeonato</label><input id='nombre' type='text' maxlength='80' value='{e(c.get('nombre') or '')}' placeholder='Copa Verano CEANDE'>
  <label>Deporte</label>{_chips('deporte', dep_ops, dep, disabled=not nuevo)}{"<p class='sub' style='font-size:12.5px'>El deporte no se puede cambiar en un campeonato ya creado.</p>" if not nuevo else ''}
@@ -325,16 +337,16 @@ def _editor(ses: dict, c: dict, *, nuevo: bool) -> HTMLResponse:
  {"<p class='sub' style='font-size:12.5px'>Actual: " + e(c.get('fechas')) + "</p>" if c.get('fechas') else ''}
  <label for='cierre' id='lblCierre'>Cierre de inscripciones <span class='req' id='cierreAyuda'>{'día y hora · a esa hora se cierran y se sortea solo' if c.get('relampago') else 'opcional · día y hora (sin hora = ese día a las 00:00); se sortea solo'}</span></label>
  <div class='row' style='grid-template-columns:1fr 1fr;gap:10px'><input id='cierre' type='date' value='{e(hasta)}'><input id='cierreHora' type='time' aria-label='Hora de cierre de inscripciones' value='{e(hasta_hora)}' placeholder='Hora'></div>
- <label for='sede'>Sede{f" <span class='req'>🔎 elige una cancha de {MARCA} o búscala en Google Maps</span>" if config.PLACES_API_KEY else f" <span class='req'>elige una cancha de {MARCA}</span>"}</label>
+ <label for='sede'>Sede{f" <span class='req'>elige una cancha de {MARCA} o búscala en Google Maps</span>" if config.PLACES_API_KEY else f" <span class='req'>elige una cancha de {MARCA}</span>"}</label>
  <input id='sede' type='text' maxlength='80' value='{e(c.get('sede') or '')}' placeholder='Nombre de la cancha o club' autocomplete='off'><div id='resSede' class='res-busca' hidden></div>
  <div id='mapaSede' class='mapa-sede' style='margin-top:8px;height:220px'></div><div class='sub' id='ubicTxt' style='font-size:12.5px'>{'Sin ubicación: elige una sede para fijar el país y la moneda.' if c.get('sedeLat') is None else f"{float(c['sedeLat']):.5f}, {float(c['sedeLng']):.5f}"}</div>
  <label for='costo'>Costo de inscripción <span class='req'>opcional · se paga desde el saldo {MARCA} del jugador</span></label><div class='inp-moneda' style='max-width:220px'><span id='monSpan'>{e(_moneda(c))}</span><input id='costo' type='number' min='0' step='0.5' value='{float(c.get('costoInscripcion') or 0) or ''}' placeholder='0'></div>
  <div class='sw'><label>Exigir <span id='docTxt'>{_DOC.get(iso, 'DNI')}</span> para inscribirse</label><input type='checkbox' id='exigeDni'{' checked' if c.get('exigeDni') else ''}></div>
  <div id='edadBox' class='row' style='grid-template-columns:1fr 1fr;gap:10px'{'' if c.get('exigeDni') else ' hidden'}><div><label for='edadMin' style='margin-top:8px'>Edad mín</label><input id='edadMin' type='number' min='0' max='99' value='{c.get('edadMin') if c.get('edadMin') is not None else ''}'></div><div><label for='edadMax' style='margin-top:8px'>Edad máx</label><input id='edadMax' type='number' min='0' max='99' value='{c.get('edadMax') if c.get('edadMax') is not None else ''}'></div></div>
- <h3 style='margin:22px 0 0'>Publicidad del torneo 📣</h3>
+ <h3 style='margin:22px 0 0'>Publicidad del torneo</h3>
  <label for='orga'>Organiza <span class='req'>opcional · tu club, academia o tu nombre: tu marca sale primero en la página y el afiche</span></label><input id='orga' type='text' maxlength='60' value='{e(c.get('organizador') or '')}' placeholder='Ej. Club Lawn Tennis de la Exposición'>
  <label for='ausp'>Auspiciador oficial <span class='req'>opcional</span></label><input id='ausp' type='text' maxlength='60' value='{e(c.get('auspiciador') or '')}' placeholder='Ej. JORDI MEAT BOUTIQUE' style='text-transform:uppercase'>
- <label for='premios'>Premios <span class='req'>uno por línea, opcional</span></label><textarea id='premios' rows='4' maxlength='600' placeholder='🥇 Trofeo + S/ 500&#10;🥈 Medalla'>{e(c.get('premios') or '')}</textarea>
+ <label for='premios'>Premios <span class='req'>uno por línea, opcional</span></label><textarea id='premios' rows='4' maxlength='600' placeholder='Trofeo y premio para el campeón&#10;Medalla para el subcampeón'>{e(c.get('premios') or '')}</textarea>
  <div class='estado bad' id='errGuardar' style='display:none;margin-top:12px'></div>
  <div class='pie'><button type='button' class='btn sec' data-ir='2'>Atrás</button><button type='button' class='btn' id='btnGuardar'>{'Crear campeonato' if nuevo else 'Guardar cambios'}</button></div></div>
 </div>
@@ -630,21 +642,21 @@ def _participantes_html(c: dict) -> str:
     for p in ps:
         if L.es_equipo(p):
             n = len(p.get("roster") or [])
-            lab = (f"{p.get('nombre')} · {n}/{c.get('minJugadoresEquipo')}" + (" ✅" if L.equipo_completo(c, p) else "")) if L.usa_cupo_equipos(c) else f"{p.get('nombre')} · {n} jug."
+            lab = (f"{p.get('nombre')} · {n}/{c.get('minJugadoresEquipo')}" + (" · completo" if L.equipo_completo(c, p) else "")) if L.usa_cupo_equipos(c) else f"{p.get('nombre')} · {n} jug."
             if c.get("deporte") == "futbol" and L.cuota_equipo_centimos(c) > 0:
                 st = pozos.de_equipo(c["id"], p["id"], float(c.get("costoInscripcion") or 0), L.cupo_reparto(c))
                 mon = _moneda(c)
                 lab = f"{p.get('nombre')} · {n}{('/' + str(L.max_jugadores(c))) if L.max_jugadores(c) else ''} jug. · " + (
-                    f"{mon} {L.fmt_monto(st['cuota_equipo_centimos'])} ✅ inscrito" if st["completo"]
+                    f"{mon} {L.fmt_monto(st['cuota_equipo_centimos'])} · inscrito" if st["completo"]
                     else f"{mon} {L.fmt_monto(st['pozo_centimos'])} de {L.fmt_monto(st['cuota_equipo_centimos'])}")
-            icono = "👥"
+            icono = "usuarios"
         elif L.es_menor(p):
-            lab, icono = f"{p.get('nombre')} · apod. {p.get('apoderadoNombre')}", "🧒"
+            lab, icono = f"{p.get('nombre')} · apod. {p.get('apoderadoNombre')}", "usuario"
         else:
-            lab, icono = str(p.get("nombre") or ""), ("✅" if p.get("email") else "👤")
-        foto = f"<img src='{e(p['fotoUrl'])}' alt='' style='width:22px;height:22px;border-radius:50%;object-fit:cover'>" if p.get("fotoUrl") else f"<span>{icono}</span>"
+            lab, icono = str(p.get("nombre") or ""), ("check" if p.get("email") else "usuario")
+        foto = f"<img src='{e(p['fotoUrl'])}' alt='' style='width:22px;height:22px;border-radius:50%;object-fit:cover'>" if p.get("fotoUrl") else f"<span aria-hidden='true'>{_ic(icono)}</span>"
         inscrito = L.es_equipo(p) and (L.equipo_completo(c, p) or (c.get("deporte") == "futbol" and L.cuota_equipo_centimos(c) > 0 and pozos.de_equipo(c["id"], p["id"], float(c.get("costoInscripcion") or 0), L.cupo_reparto(c))["completo"]))
-        chips.append(f"<span class='chip part{' ok' if inscrito else ''}' data-pid='{e(p['id'])}' data-equipo='{1 if L.es_equipo(p) else 0}'>{foto} {e(lab)}<button type='button' class='x' data-quitar='{e(p['id'])}' title='Quitar'>✕</button></span>")
+        chips.append(f"<span class='chip part{' ok' if inscrito else ''}' data-pid='{e(p['id'])}' data-equipo='{1 if L.es_equipo(p) else 0}'>{foto} {e(lab)}<button type='button' class='x' data-quitar='{e(p['id'])}' title='Quitar' aria-label='Quitar'>{_ic('cerrar', 13)}</button></span>")
     return "".join(chips) or "<div class='anf-vacio'>Aún no hay inscritos. Agrega participantes o comparte el código para que se inscriban desde la app.</div>"
 
 
@@ -728,8 +740,8 @@ def _natacion_html(c: dict) -> str:
         for part in c.get("participantes") or []:
             if part["id"] not in con:
                 filas.append(f"<div class='marca clic sin' data-prueba='{e(p['id'])}' data-pid='{e(part['id'])}' data-t='' data-s='' data-c='' data-dsq='0'><span class='pos'>·</span><span class='nom'>{e(part.get('nombre', ''))}</span><i class='sub'>Sin tiempo</i></div>")
-        out.append(f"<div class='panel prueba'><div style='display:flex;justify-content:space-between;align-items:center'><h3 style='margin:0'>🏊 {e(p.get('nombre') or 'Prueba')}</h3>"
-                   f"<button type='button' class='chip' data-quitar-prueba='{e(p['id'])}'>🗑 Eliminar prueba</button></div>{''.join(filas) or '<p class=sub>Sin nadadores inscritos.</p>'}</div>")
+        out.append(f"<div class='panel prueba'><div style='display:flex;justify-content:space-between;align-items:center'><h3 style='margin:0'>{_ic('natacion', 18)} {e(p.get('nombre') or 'Prueba')}</h3>"
+                   f"<button type='button' class='chip' data-quitar-prueba='{e(p['id'])}'>{_ic('basura', 14)} Eliminar prueba</button></div>{''.join(filas) or '<p class=sub>Sin nadadores inscritos.</p>'}</div>")
     return "".join(out) or "<div class='anf-vacio'>Aún no hay pruebas. Agrega la primera (50m Libre, 100m Espalda…).</div>"
 
 
@@ -751,43 +763,43 @@ def pagina_detalle(request: Request, cid: str, creado: str = "", guardado: str =
     dep, fmt, mon = str(c.get("deporte") or ""), L.formato_de(c), _moneda(c)
     tiempos = fmt == "tiempos"
     iso = _pais(c)
-    aviso = ("<div class='aviso ok'>✅ Campeonato creado. Comparte el código para que se inscriban.</div>" if creado else
-             "<div class='aviso ok'>✅ Cambios guardados.</div>" if guardado else "")
-    chips_cab = [f"<span class='pill'>{_EMOJI.get(dep, '')} {e(_NOMBRE.get(dep, dep))}</span>", f"<span class='pill'>{e(L.FORMATOS[fmt])}</span>"]
+    aviso = ("<div class='aviso ok'>" + _ic('check') + " Campeonato creado. Comparte el código para que se inscriban.</div>" if creado else
+             "<div class='aviso ok'>" + _ic('check') + " Cambios guardados.</div>" if guardado else "")
+    chips_cab = [f"<span class='pill'>{_ic_dep(dep, 14)} {e(_NOMBRE.get(dep, dep))}</span>", f"<span class='pill'>{e(L.FORMATOS[fmt])}</span>"]
     if c.get("categoria"):
         chips_cab.append(f"<span class='pill'>{e(c['categoria'])}</span>")
     if c.get("fechas"):
-        chips_cab.append(f"<span class='pill'>📅 {e(c['fechas'])}</span>")
+        chips_cab.append(f"<span class='pill'>{_ic('calendario', 14)} {e(c['fechas'])}</span>")
     if c.get("sede"):
-        chips_cab.append(f"<span class='pill'>📍 {e(c['sede'])}</span>")
+        chips_cab.append(f"<span class='pill'>{_ic('pin', 14)} {e(c['sede'])}</span>")
     chips_cab.append(f"<span class='pill'>Inscripción {e(mon)} {float(c.get('costoInscripcion') or 0):.2f}</span>")
     info = []
     if fmt == "grupos":
         gm = L.grupos_manuales(c)
         tams = [len(g) for g in gm] if gm else L.armar_grupos(len(c.get("participantes") or []), L.min_partidos(c))
-        info.append(f"<span class='chip'>🧩 Grupos + llave · " + ("✋ armados a mano" if gm else f"cada equipo juega al menos {L.min_partidos(c)} partidos")
+        info.append(f"<span class='chip'>{_ic('lista', 14)} Grupos + llave · " + ("armados a mano" if gm else f"cada equipo juega al menos {L.min_partidos(c)} partidos")
                     + (f" · {len(tams)} grupo{'s' if len(tams) != 1 else ''} de {'/'.join(str(t) for t in tams)}" if tams else " · con menos de 3 equipos se juega solo la final") + "</span>")
     if c.get("inscripcionHasta"):
-        info.append(f"<span class='chip'>🗓️ Cierre inscrip.: {e(_fecha_hora_corta(c['inscripcionHasta']))}</span>")
+        info.append(f"<span class='chip'>{_ic('calendario', 14)} Cierre inscrip.: {e(_fecha_hora_corta(c['inscripcionHasta']))}</span>")
     if c.get("relampago"):
-        info.append("<span class='chip'>⚡ Relámpago</span>")
+        info.append(f"<span class='chip'>{_ic('v3_rayo', 14)} Relámpago</span>")
     if c.get("exigeDni"):
-        info.append(f"<span class='chip'>🪪 Exige {_DOC.get(iso, 'DNI')}</span>")
+        info.append(f"<span class='chip'>{_ic('identidad', 14)} Exige {_DOC.get(iso, 'DNI')}</span>")
     if c.get("edadMin") is not None or c.get("edadMax") is not None:
-        info.append(f"<span class='chip'>🎂 {('desde ' + str(c['edadMin']) + ' ') if c.get('edadMin') is not None else ''}{('hasta ' + str(c['edadMax']) + ' ') if c.get('edadMax') is not None else ''}años</span>")
+        info.append(f"<span class='chip'>{_ic('pastel', 14)} {('desde ' + str(c['edadMin']) + ' ') if c.get('edadMin') is not None else ''}{('hasta ' + str(c['edadMax']) + ' ') if c.get('edadMax') is not None else ''}años</span>")
     camp, sub = (None, None) if tiempos else L.campeon_y_subcampeon(c)
     podio = ""
     if not tiempos and L.terminado(c) and camp:
-        podio = (f"<div class='panel podio'><b>🏁 TORNEO FINALIZADO</b><div>🥇 {e((L.participante(c, camp) or {}).get('nombre', ''))}</div>"
-                 f"{('<div>🥈 ' + e((L.participante(c, sub) or {}).get('nombre', '')) + '</div>') if sub else ''}</div>")
+        podio = (f"<div class='panel podio'><b>{_ic('bandera')} TORNEO FINALIZADO</b><div>{_ic('trofeo', 18)} Campeón: {e((L.participante(c, camp) or {}).get('nombre', ''))}</div>"
+                 f"{('<div>' + _ic('medalla', 18) + ' Subcampeón: ' + e((L.participante(c, sub) or {}).get('nombre', '')) + '</div>') if sub else ''}</div>")
     enlace = _enlace(c)
     texto_wa = _publicidad(c) if (not c.get("cerrado") and not L.fixture_generado(c) and not tiempos) else _resumen(c)
-    boton_wa = ui.boton_whatsapp(texto_wa)  # PC sin emojis · móvil completo (ver ui.boton_whatsapp)
-    logo = f"<img src='{e(c['logoUrl'])}' alt=''>" if c.get("logoUrl") else f"<span>{_EMOJI.get(dep, '🏆')}</span>"
-    ausp = "".join(f"<div class='foto' data-url='{e(u)}'><img src='{e(u)}' alt=''><div class='acc'><button type='button' class='mini' data-quitar-img='ausp' title='Quitar'>✕</button></div></div>" for u in (c.get("auspiciadoresLogos") or []))
-    fotos = "".join(f"<div class='foto' data-url='{e(u)}'><img src='{e(u)}' alt=''><div class='acc'><a class='mini' href='{e(u)}' target='_blank' rel='noopener' title='Ver' style='text-decoration:none;display:flex;align-items:center;justify-content:center'>🔍</a><button type='button' class='mini' data-quitar-img='foto' title='Quitar'>✕</button></div></div>" for u in (c.get("fotos") or []))
+    boton_wa = ui.boton_whatsapp(texto_wa, _ic('whatsapp') + ' WhatsApp')  # PC sin emojis · móvil completo (ver ui.boton_whatsapp)
+    logo = f"<img src='{e(c['logoUrl'])}' alt=''>" if c.get("logoUrl") else f"<span aria-hidden='true' style='color:var(--azul,#3056ED);display:flex'>{_ic_dep(dep, 44)}</span>"
+    ausp = "".join(f"<div class='foto' data-url='{e(u)}'><img src='{e(u)}' alt=''><div class='acc'><button type='button' class='mini' data-quitar-img='ausp' title='Quitar' aria-label='Quitar'>{_ic('cerrar', 14)}</button></div></div>" for u in (c.get("auspiciadoresLogos") or []))
+    fotos = "".join(f"<div class='foto' data-url='{e(u)}'><img src='{e(u)}' alt=''><div class='acc'><a class='mini' href='{e(u)}' target='_blank' rel='noopener' title='Ver' style='text-decoration:none;display:flex;align-items:center;justify-content:center' aria-label='Ver'>{_ic('lupa', 14)}</a><button type='button' class='mini' data-quitar-img='foto' title='Quitar' aria-label='Quitar'>{_ic('cerrar', 14)}</button></div></div>" for u in (c.get("fotos") or []))
     circuito = dep in catalogos.DEPORTES_CIRCUITO
-    ubic = (f"<a class='btn sec' href='https://www.google.com/maps/search/?api=1&query={c['sedeLat']},{c['sedeLng']}' target='_blank' rel='noopener'>📍 Ubicación · cómo llegar</a>"
+    ubic = (f"<a class='btn sec' href='https://www.google.com/maps/search/?api=1&query={c['sedeLat']},{c['sedeLng']}' target='_blank' rel='noopener'>{_ic('pin')} Ubicación · cómo llegar</a>"
             if c.get("sedeLat") is not None else "")
     cfg = {"id": c["id"], "nombre": c.get("nombre") or "", "deporte": dep, "formato": fmt, "codigo": c.get("codigo") or "", "enlace": enlace, "temas": catalogos.AFICHE_TEMAS,
            "variantes": catalogos.AFICHE_VARIANTES, "variante": int(c.get("aficheVariante") or 0), "tema": c.get("aficheTema") or "",
@@ -798,7 +810,8 @@ def pagina_detalle(request: Request, cid: str, creado: str = "", guardado: str =
            "gruposManuales": L.grupos_manuales(c) or [], "letras": L.LETRAS,
            "cuotaEq": L.cuota_equipo_centimos(c) if dep == "futbol" else 0, "cuotaJug": L.cuota_jugador_centimos(c) if dep == "futbol" else 0,
            "cupo": L.cupo_reparto(c), "mon": _moneda(c),
-           "pozos": {st["equipo_id"]: st for st in pozos.de_campeonato(c["id"])} if dep == "futbol" and L.cuota_equipo_centimos(c) > 0 else {}}
+           "pozos": {st["equipo_id"]: st for st in pozos.de_campeonato(c["id"])} if dep == "futbol" and L.cuota_equipo_centimos(c) > 0 else {},
+           "ic": {n: _ic(n) for n in ("camara", "basura", "enlace", "whatsapp", "check", "usuario", "dado", "mano", "espera")}}
     cuerpo = f"""
 <style>
 .det{{max-width:920px;margin:0 auto}}.det .panel{{margin-top:14px;padding:18px 20px}}.det h3{{margin:0 0 8px;font-size:17px}}
@@ -819,20 +832,20 @@ def pagina_detalle(request: Request, cid: str, creado: str = "", guardado: str =
 {podio}
 {("<div class='acciones' style='margin-top:12px'>" + ubic + "</div>") if ubic else ''}
 <div class='panel'><h3>Invitar</h3>{("<div class='codigo' id='codigo' title='Copiar código'>" + e(c['codigo']) + "</div><p class='sub' style='text-align:center;font-size:12.5px'>Código para unirse desde la app · toca para copiar</p>") if c.get('codigo') else ''}
- <div class='acciones' style='flex-wrap:wrap'>{boton_wa}<button type='button' class='btn sec' id='btnEnlace'>🔗 Copiar enlace</button>
- <a class='btn sec' href='{enlace}/afiche.png' target='_blank' rel='noopener'>🖼️ Ver afiche</a><button type='button' class='btn sec' id='btnFondo'>🎨 Cambiar fondo del afiche</button><a class='btn sec' href='{e(enlace)}' target='_blank' rel='noopener'>🌐 Página pública</a></div></div>
+ <div class='acciones' style='flex-wrap:wrap'>{boton_wa}<button type='button' class='btn sec' id='btnEnlace'>{_ic('enlace')} Copiar enlace</button>
+ <a class='btn sec' href='{enlace}/afiche.png' target='_blank' rel='noopener'>{_ic('ojo')} Ver afiche</a><button type='button' class='btn sec' id='btnFondo'>{_ic('lapiz')} Cambiar fondo del afiche</button><a class='btn sec' href='{e(enlace)}' target='_blank' rel='noopener'>{_ic('globo')} Página pública</a></div></div>
 <div class='panel'><h3>Auspiciadores</h3><p class='sub' style='margin:0'>Logos de tus auspiciadores: salen en el afiche y en la página pública.</p>
  <div class='edit-fotos' id='ausp'>{ausp}</div><div class='acciones' style='margin-top:10px'><label class='btn sec' for='inAusp'>＋ Agregar logo</label><input type='file' id='inAusp' accept='image/*' hidden{'' if almacen.disponible() else ' disabled'}><span class='sub' id='auspMsg' style='margin:0'></span></div></div>
 {("<div class='chips' style='margin-top:12px'>" + ''.join(info) + "</div>") if info else ''}
 <div class='panel'><div style='display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap'><h3 style='margin:0'>Participantes ({len(c.get('participantes') or [])})</h3><button type='button' class='btn sec' id='btnAgregar'>＋ {'Nuevo equipo' if dep == 'futbol' else 'Agregar'}</button></div>
  <div class='chips' id='participantes' style='margin-top:12px'>{_participantes_html(c)}</div>
- {'' if tiempos else "<div class='acciones' style='margin-top:14px'><button type='button' class='btn' id='btnFixture'>" + ('🔁 Regenerar fixture' if L.fixture_generado(c) else '🎲 Generar fixture') + "</button></div>"}</div>
-{'' if tiempos or not L.fixture_generado(c) else "<div class='panel'><h3>" + ('Tabla y partidos' if fmt == 'liga' else 'Grupos y fase final' if fmt == 'grupos' else 'Llave') + "</h3><p class='sub' style='margin:0 0 6px'>Toca un partido para cargar el resultado.</p>" + _fixture_html(c) + ("<div class='acciones' style='margin-top:14px'><button type='button' class='btn sec' id='btnRanking'>📈 Sumar resultados al ranking</button></div>" if circuito and c.get('academiaId') else '') + "</div>"}
+ {'' if tiempos else "<div class='acciones' style='margin-top:14px'><button type='button' class='btn' id='btnFixture'>" + (_ic('deshacer') + ' Regenerar fixture' if L.fixture_generado(c) else _ic('dado') + ' Generar fixture') + "</button></div>"}</div>
+{'' if tiempos or not L.fixture_generado(c) else "<div class='panel'><h3>" + ('Tabla y partidos' if fmt == 'liga' else 'Grupos y fase final' if fmt == 'grupos' else 'Llave') + "</h3><p class='sub' style='margin:0 0 6px'>Toca un partido para cargar el resultado.</p>" + _fixture_html(c) + ("<div class='acciones' style='margin-top:14px'><button type='button' class='btn sec' id='btnRanking'>" + _ic('tendencia') + " Sumar resultados al ranking</button></div>" if circuito and c.get('academiaId') else '') + "</div>"}
 {("<div class='panel'><div style='display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap'><h3 style='margin:0'>Pruebas</h3><button type='button' class='btn sec' id='btnPrueba'>＋ Agregar prueba</button></div><p class='sub' style='margin:6px 0 0'>Toca un nadador para registrar su tiempo, serie y carril.</p><div id='pruebas' style='margin-top:10px'>" + _natacion_html(c) + "</div></div>") if tiempos else ''}
-<div class='panel'><h3>Galería del torneo</h3><div class='edit-fotos' id='fotos'>{fotos}</div><div class='acciones' style='margin-top:10px'><label class='btn sec' for='inFotos'>📷 Agregar fotos</label><input type='file' id='inFotos' accept='image/*' multiple hidden{'' if almacen.disponible() else ' disabled'}><span class='sub' id='fotosMsg' style='margin:0'></span></div></div>
-<div class='acciones' style='margin-top:18px;flex-wrap:wrap'><a class='btn' href='{BASE}/{e(c['id'])}/editar'>✏️ Editar campeonato</a><button type='button' class='btn sec' id='btnDuplicar'>📄 Duplicar campeonato (nueva edición)</button><button type='button' class='btn sec' id='btnEliminar' style='color:var(--rojo)'>🗑 Eliminar campeonato</button></div>
+<div class='panel'><h3>Galería del torneo</h3><div class='edit-fotos' id='fotos'>{fotos}</div><div class='acciones' style='margin-top:10px'><label class='btn sec' for='inFotos'>{_ic('camara')} Agregar fotos</label><input type='file' id='inFotos' accept='image/*' multiple hidden{'' if almacen.disponible() else ' disabled'}><span class='sub' id='fotosMsg' style='margin:0'></span></div></div>
+<div class='acciones' style='margin-top:18px;flex-wrap:wrap'><a class='btn' href='{BASE}/{e(c['id'])}/editar'>{_ic('lapiz')} Editar campeonato</a><button type='button' class='btn sec' id='btnDuplicar'>{_ic('documento')} Duplicar campeonato (nueva edición)</button><button type='button' class='btn sec' id='btnEliminar' style='color:var(--rojo)'>{_ic('basura')} Eliminar campeonato</button></div>
 </div>
-<div class='modal' id='modal' role='dialog' aria-modal='true'><div class='modal-caja' style='max-width:520px'><div class='modal-cab'><button type='button' class='cerrar' id='modalCerrar' aria-label='Cerrar'>✕</button><h3 id='modalTit'></h3></div><div class='modal-cuerpo mod-form' id='modalCuerpo'></div></div></div>
+<div class='modal' id='modal' role='dialog' aria-modal='true'><div class='modal-caja' style='max-width:520px'><div class='modal-cab'><button type='button' class='cerrar' id='modalCerrar' aria-label='Cerrar'>{_ic('cerrar')}</button><h3 id='modalTit'></h3></div><div class='modal-cuerpo mod-form' id='modalCuerpo'></div></div></div>
 <script>var CFG={ui.json_js(cfg, ensure_ascii=False)};</script><script>{JS_PAGAR}</script><script>{_JS_DETALLE}</script>"""
     return _shell(c.get("nombre") or "Campeonato", cuerpo, ses, f"{c.get('nombre') or 'Campeonato'} · Mis campeonatos")
 
@@ -861,10 +874,10 @@ $('inFotos').addEventListener('change',async function(){var files=Array.prototyp
 document.addEventListener('click',async function(ev){var b=ev.target.closest('[data-quitar-img]');if(!b)return;var url=b.closest('.foto').dataset.url;if(!await pcgConfirmar({titulo:'Quitar imagen',mensaje:'La imagen se borra del campeonato y del afiche.',confirmar:'Quitar',destructivo:true}))return;try{await post('/imagen/quitar',{tipo:b.dataset.quitarImg,url:url},'Quitando…');pcgRecargar()}catch(e){pcgToast(e.message)}});
 // afiche: fondo propio / arte IA por tema / quitar
 $('btnFondo').addEventListener('click',function(){var r=Math.floor(Math.random()*1e6);
-  var temas=CFG.temas.map(function(t){return "<button type='button' class='chip"+(t[0]===CFG.tema?' sel':'')+"' data-tema='"+esc(t[0])+"'>"+esc(t[1])+"</button>"}).join('')+"<button type='button' class='chip' data-tema='__mi'>Mi idea ✍️</button>";
-  modal('Fondo del afiche',"<section><label class='btn sec' for='inFondo' style='margin-top:12px'>📷 Usar una foto mía</label><input type='file' id='inFondo' accept='image/*' hidden"+(CFG.storage?'':' disabled')+"><div class='sub' id='fondoMsg' style='margin:6px 0 0'></div></section>"+
+  var temas=CFG.temas.map(function(t){return "<button type='button' class='chip"+(t[0]===CFG.tema?' sel':'')+"' data-tema='"+esc(t[0])+"'>"+esc(t[1])+"</button>"}).join('')+"<button type='button' class='chip' data-tema='__mi'>Mi idea</button>";
+  modal('Fondo del afiche',"<section><label class='btn sec' for='inFondo' style='margin-top:12px'>"+CFG.ic.camara+" Usar una foto mía</label><input type='file' id='inFondo' accept='image/*' hidden"+(CFG.storage?'':' disabled')+"><div class='sub' id='fondoMsg' style='margin:6px 0 0'></div></section>"+
     "<section><b>Elegir el arte IA (galería)</b><div class='chips' id='temas' style='margin-top:10px'>"+temas+"</div><input id='miIdea' type='text' maxlength='140' placeholder='Describe tu idea (máx. 140)' hidden style='margin-top:8px'><div class='galeria-arte' id='arte'></div></section>"+
-    (CFG.fondo?"<section><button type='button' class='btn sec' id='btnQuitarFondo'>🗑 Quitar mi foto</button></section>":''),null);
+    (CFG.fondo?"<section><button type='button' class='btn sec' id='btnQuitarFondo'>"+CFG.ic.basura+" Quitar mi foto</button></section>":''),null);
   var tema=CFG.tema;function pintar(){$('arte').innerHTML='';for(var v=0;v<CFG.variantes;v++){var img=document.createElement('img');img.src=CFG.arte+'/afiche/fondo/'+CFG.deporte+'/'+v+'?r='+r+'&tema='+encodeURIComponent(tema);img.dataset.v=v;if(!CFG.fondo&&tema===CFG.tema&&(CFG.variante%CFG.variantes)===v)img.className='sel';img.onerror=function(){this.style.display='none'};$('arte').appendChild(img)}}
   $('temas').addEventListener('click',function(ev){var b=ev.target.closest('[data-tema]');if(!b)return;$('temas').querySelectorAll('.chip').forEach(function(x){x.classList.remove('sel')});b.classList.add('sel');if(b.dataset.tema==='__mi'){$('miIdea').hidden=false;$('miIdea').focus()}else{$('miIdea').hidden=true;tema=b.dataset.tema;pintar()}});
   $('miIdea').addEventListener('change',function(){tema=this.value.trim();pintar()});
@@ -880,12 +893,12 @@ document.addEventListener('click',async function(ev){var q=ev.target.closest('[d
   var ch=ev.target.closest('.chip.part[data-equipo="1"]');if(ch){var p=CFG.participantes.filter(function(x){return x.id===ch.dataset.pid})[0];if(!p)return;
     var falta=CFG.minJug>0?(p.roster.length>=CFG.minJug?"<span class='pill'>Completo</span>":"<span class='pill' style='background:#FFF1E3;color:#B25E0A'>Faltan "+(CFG.minJug-p.roster.length)+"</span>"):'';
     var enlaceEq=p.codigo?CFG.enlace+'?equipo='+encodeURIComponent(p.codigo):'';
-    var invitar=enlaceEq?"<div style='display:flex;gap:8px;flex-wrap:wrap;margin-top:8px'><button type='button' class='btn sec' data-copiar-eq='"+esc(enlaceEq)+"'>🔗 Copiar enlace del equipo</button><a class='btn sec' target='_blank' rel='noopener' href='https://wa.me/?text="+encodeURIComponent('Únete a mi equipo «'+p.nombre+'» en "'+CFG.nombre+'" (⟦MARCA⟧). Toca y quedas inscrito: '+enlaceEq)+"'>💬 WhatsApp</a></div><p class='sub' style='margin:6px 0 0;font-size:12px'>Quien abra el enlace con la app entra directo al equipo, sin escribir el código"+(CFG.fixture?" (también con el fixture publicado, mientras la inscripción siga abierta)":"")+".</p>":'';
+    var invitar=enlaceEq?"<div style='display:flex;gap:8px;flex-wrap:wrap;margin-top:8px'><button type='button' class='btn sec' data-copiar-eq='"+esc(enlaceEq)+"'>"+CFG.ic.enlace+" Copiar enlace del equipo</button><a class='btn sec' target='_blank' rel='noopener' href='https://wa.me/?text="+encodeURIComponent('Únete a mi equipo «'+p.nombre+'» en "'+CFG.nombre+'" (⟦MARCA⟧). Toca y quedas inscrito: '+enlaceEq)+"'>"+CFG.ic.whatsapp+" WhatsApp</a></div><p class='sub' style='margin:6px 0 0;font-size:12px'>Quien abra el enlace con la app entra directo al equipo, sin escribir el código"+(CFG.fixture?" (también con el fixture publicado, mientras la inscripción siga abierta)":"")+".</p>":'';
     var st=CFG.pozos[p.id],pozoHtml='',pago={};
     if(CFG.cuotaEq>0){var pz=st?st.pozo_centimos:0,tot=CFG.cuotaEq,pct=Math.min(100,Math.round(pz*100/tot)),comp=st?st.completo:false;(st?st.aportes:[]).forEach(function(a){pago[(a.email||'').toLowerCase()]=a.centimos});
-      pozoHtml="<section><b>"+(comp?"✅ Equipo inscrito · pozo completo":"💰 Pozo del equipo")+"</b><div style='height:8px;border-radius:999px;background:#EEF1F4;margin:8px 0 6px;overflow:hidden'><div style='height:100%;width:"+pct+"%;background:"+(comp?'#3056ED':'#F28C28')+"'></div></div><p class='sub' style='margin:0'>"+esc(CFG.mon)+" "+fmtC(pz)+" de "+fmtC(tot)+" · cada jugador pone "+esc(CFG.mon)+" "+fmtC(CFG.cuotaJug)+(comp?"":" · faltan "+esc(CFG.mon)+" "+fmtC(tot-pz))+(st&&st.liquidado?" · neto "+esc(CFG.mon)+" "+fmtC(st.neto_centimos)+" por recibir: ⟦MARCA⟧ te lo transfiere (Ingresos)":"")+"</p></section>"}
+      pozoHtml="<section><b>"+(comp?"Equipo inscrito · pozo completo":"Pozo del equipo")+"</b><div style='height:8px;border-radius:999px;background:#EEF1F4;margin:8px 0 6px;overflow:hidden'><div style='height:100%;width:"+pct+"%;background:"+(comp?'#3056ED':'#F28C28')+"'></div></div><p class='sub' style='margin:0'>"+esc(CFG.mon)+" "+fmtC(pz)+" de "+fmtC(tot)+" · cada jugador pone "+esc(CFG.mon)+" "+fmtC(CFG.cuotaJug)+(comp?"":" · faltan "+esc(CFG.mon)+" "+fmtC(tot-pz))+(st&&st.liquidado?" · neto "+esc(CFG.mon)+" "+fmtC(st.neto_centimos)+" por recibir: ⟦MARCA⟧ te lo transfiere (Ingresos)":"")+"</p></section>"}
     modal(p.nombre,"<section><div style='display:flex;gap:8px;align-items:center;flex-wrap:wrap'><b>Código: "+esc(p.codigo||'—')+"</b>"+falta+"</div><p class='sub' style='margin:6px 0 0'>Capitán: "+esc(p.capitanEmail||'—')+"</p>"+invitar+"</section>"+pozoHtml+"<section><b>Plantel ("+p.roster.length+(CFG.maxJug?"/"+CFG.maxJug:"")+")</b>"+
-      (p.roster.map(function(i){var em=(i.email||'').toLowerCase();return "<div class='marca'><span class='pos'>"+(i.email?'✅':'👤')+"</span><span class='nom'>"+esc(i.nombre)+(i.email&&i.email===p.capitanEmail?" <span class='pill'>Capitán</span>":'')+(CFG.cuotaEq>0?(pago[em]?" <span class='pill'>pagó "+esc(CFG.mon)+" "+fmtC(pago[em])+"</span>":" <span class='pill' style='background:#FFF1E3;color:#B25E0A'>sin pagar</span>"):'')+"</span></div>"}).join('')||"<p class='sub'>Sin jugadores aún. Comparte el enlace del equipo: cada jugador entra"+(CFG.cuotaEq>0?" y pone su parte":"")+" desde la app.</p>")+"</section>",null)}});
+      (p.roster.map(function(i){var em=(i.email||'').toLowerCase();return "<div class='marca'><span class='pos'>"+(i.email?CFG.ic.check:CFG.ic.usuario)+"</span><span class='nom'>"+esc(i.nombre)+(i.email&&i.email===p.capitanEmail?" <span class='pill'>Capitán</span>":'')+(CFG.cuotaEq>0?(pago[em]?" <span class='pill'>pagó "+esc(CFG.mon)+" "+fmtC(pago[em])+"</span>":" <span class='pill' style='background:#FFF1E3;color:#B25E0A'>sin pagar</span>"):'')+"</span></div>"}).join('')||"<p class='sub'>Sin jugadores aún. Comparte el enlace del equipo: cada jugador entra"+(CFG.cuotaEq>0?" y pone su parte":"")+" desde la app.</p>")+"</section>",null)}});
 function fmtC(c){var v=(c||0)/100;return Math.abs(v-Math.round(v))<0.005?String(Math.round(v)):v.toFixed(2)}
 var bf=$('btnFixture');if(bf)bf.addEventListener('click',async function(){if(CFG.participantes.length<2){pcgToast('Agrega al menos 2 participantes.');return}
   if(CFG.fixture&&!await pcgConfirmar({titulo:'Regenerar fixture',mensaje:'Se sortea de nuevo y se BORRAN los resultados cargados.',confirmar:'Regenerar',destructivo:true,icono:'🔁'}))return;
@@ -894,7 +907,7 @@ var bf=$('btnFixture');if(bf)bf.addEventListener('click',async function(){if(CFG
 // GRUPOS A MANO (pedido del director, 26-sep-2026): el organizador elige cuántos
 // grupos y quién va en cada uno; dentro de cada grupo se juega todos contra todos.
 function elegirModoGrupos(){modal('¿Cómo armamos los grupos?',"<p class='sub'>Dentro de cada grupo se juega todos contra todos y los 2 primeros pasan a la llave.</p>"+
-  "<div class='acciones' style='flex-direction:column;align-items:stretch;gap:10px;margin-top:12px'><button type='button' class='btn' id='gmAuto'>🎲 Sortear automático</button><button type='button' class='btn sec' id='gmMano'>✋ Armar los grupos a mano</button></div>",null);
+  "<div class='acciones' style='flex-direction:column;align-items:stretch;gap:10px;margin-top:12px'><button type='button' class='btn' id='gmAuto'>"+CFG.ic.dado+" Sortear automático</button><button type='button' class='btn sec' id='gmMano'>"+CFG.ic.mano+" Armar los grupos a mano</button></div>",null);
   $('gmAuto').onclick=function(){cerrar();sortear({sortear:true})};$('gmMano').onclick=function(){cerrar();armarGrupos()}}
 function armarGrupos(){var ps=CFG.participantes,n=ps.length,maxG=Math.floor(n/2),prev=CFG.gruposManuales||[],asig={},k=prev.length||Math.max(1,Math.min(maxG,Math.round(n/4)));
   prev.forEach(function(g,i){g.forEach(function(id){asig[id]=i})});
@@ -906,14 +919,14 @@ function armarGrupos(){var ps=CFG.participantes,n=ps.length,maxG=Math.floor(n/2)
     var res=[];for(var i=0;i<k;i++){res.push(CFG.letras[i]+': '+ps.filter(function(p){return asig[p.id]===i}).length)}
     return "<label>Cantidad de grupos</label><div style='display:flex;gap:8px;align-items:center;flex-wrap:wrap'><select id='gmK' aria-label='Cantidad de grupos' style='width:auto'>"+ops+"</select><button type='button' class='btn sec' id='gmRep'>Repartir parejo</button></div>"+
       "<p class='sub' id='gmRes' style='margin:8px 0 4px'>Equipos por grupo · "+res.join(' · ')+"</p><div style='max-height:50vh;overflow:auto'>"+filas+"</div>"+pie('Generar fixture con estos grupos')}
-  function pintar(){modal('✋ Armar los grupos',cuerpo(),async function(){var grupos=[];for(var i=0;i<k;i++)grupos.push([]);ps.forEach(function(p){grupos[asig[p.id]||0].push(p.id)});
+  function pintar(){modal('Armar los grupos',cuerpo(),async function(){var grupos=[];for(var i=0;i<k;i++)grupos.push([]);ps.forEach(function(p){grupos[asig[p.id]||0].push(p.id)});
       var vacio=grupos.findIndex(function(g){return g.length<2});if(vacio>=0){err('El grupo '+CFG.letras[vacio]+' necesita al menos 2 equipos.');return}
       try{await post('/fixture',{grupos:grupos,con_todos:true},'Generando el fixture…');pcgRecargar('Fixture listo con tus grupos')}catch(e){err(e.message)}});
     $('gmK').onchange=function(){k=+this.value;repartir();pintar()};$('gmRep').onclick=function(){repartir();pintar()};
     $('modalCuerpo').querySelectorAll('select[data-gm]').forEach(function(s){s.onchange=function(){asig[this.dataset.gm]=+this.value;var res=[];for(var i=0;i<k;i++){res.push(CFG.letras[i]+': '+ps.filter(function(p){return asig[p.id]===i}).length)}$('gmRes').textContent='Equipos por grupo · '+res.join(' · ')}})}
   pintar()}
 async function sortear(body){try{var j=await post('/fixture',body,'Sorteando el fixture…');pcgRecargar(j.devueltos?'Fixture listo · '+j.devueltos+' jugador(es) recuperaron su parte':undefined)}catch(e){
-  if(e.equipos){var eq=e.equipos;modal('Equipos con el pozo incompleto',"<p class='sub'>Estos equipos aún no cubren la cuota de "+esc(CFG.mon)+" "+fmtC(CFG.cuotaEq)+":</p>"+eq.map(function(q){return "<div class='marca'><span class='pos'>⏳</span><span class='nom'>"+esc(q.nombre)+" · "+esc(CFG.mon)+" "+fmtC(q.pozo_centimos)+" de "+fmtC(CFG.cuotaEq)+"</span></div>"}).join('')+
+  if(e.equipos){var eq=e.equipos;modal('Equipos con el pozo incompleto',"<p class='sub'>Estos equipos aún no cubren la cuota de "+esc(CFG.mon)+" "+fmtC(CFG.cuotaEq)+":</p>"+eq.map(function(q){return "<div class='marca'><span class='pos'>"+CFG.ic.espera+"</span><span class='nom'>"+esc(q.nombre)+" · "+esc(CFG.mon)+" "+fmtC(q.pozo_centimos)+" de "+fmtC(CFG.cuotaEq)+"</span></div>"}).join('')+
     "<div class='acciones' style='margin-top:16px;flex-wrap:wrap'><button type='button' class='btn' id='fxTodos'>Generar con todos</button><button type='button' class='btn sec' id='fxExcluir'>Excluirlos y devolver sus aportes</button></div><p class='sub' style='font-size:12px;margin-top:8px'>Si los excluyes, cada jugador recupera lo que puso en su saldo ⟦MARCA⟧.</p>",null);
     $('fxTodos').onclick=function(){cerrar();sortear({con_todos:true})};$('fxExcluir').onclick=async function(){cerrar();if(!await pcgConfirmar({titulo:'Excluir '+eq.length+' equipo(s)',mensaje:'Quedan fuera del torneo y sus jugadores recuperan su parte. ¿Continuar?',confirmar:'Excluir y devolver',destructivo:true,icono:'↩️'}))return;sortear({excluir:eq.map(function(q){return q.id})})};return}
   pcgToast(e.message)}}

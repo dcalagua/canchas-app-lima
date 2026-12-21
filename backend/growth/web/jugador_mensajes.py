@@ -1162,6 +1162,18 @@ _CSS = """
 @media(min-width:900px){.mj.dos{grid-template-columns:minmax(300px,380px) minmax(0,1fr);border:1px solid var(--trazo);border-radius:var(--r-lg);overflow:hidden;background:#fff;height:calc(100dvh - var(--cab-h,81px) - 36px);min-height:460px;margin-top:16px}
   .mj.dos .mj-lista{border-right:1px solid var(--trazo);overflow:auto}.mj.dos .mj-chat{height:100%}}
 @media(max-width:899px){.mj.dos .mj-lista{display:none}}
+/* v3.5 · bandeja de dos columnas: 340 px de chats + conversación; en el celular, solo la lista */
+.mj-der{min-width:0;min-height:0;display:flex;flex-direction:column}
+.mj-der.cargando{opacity:.55;transition:opacity .15s}
+.mj.dos .mj-lista{padding:12px}
+.mj.dos .mj-lista .mj-top{margin:4px 2px 12px}.mj.dos .mj-lista .mj-top h1{font-size:22px}
+.mj.dos .mj-lista .mj-top .acc .btn{padding:8px 11px;font-size:13px}
+.mj-bienv{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;padding:32px;background:#F6F8FC}
+.mj-bienv h2{margin:6px 0 0;font-size:20px;color:var(--noche)}.mj-bienv .sub{margin:0 0 10px;max-width:340px}
+.mj-bienv-ic{width:72px;height:72px;border-radius:50%;background:var(--tinte);color:var(--azul);display:inline-flex;align-items:center;justify-content:center;font-size:30px}
+@media(min-width:900px){.mj.dos{grid-template-columns:340px minmax(0,1fr);align-items:stretch}.mj.dos .mj-der>.mj-chat{flex:1;height:auto}}
+@media(max-width:899px){.mj.dos.inbox .mj-lista{display:block;padding:0}.mj.dos.inbox .mj-der{display:none}
+  .mj.dos.inbox .mj-lista .mj-top h1{font-size:28px}}
 .mj-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:8px 0 14px;flex-wrap:wrap}
 .mj-top h1{font-size:28px;margin:0}
 .mj-top .acc{display:flex;gap:8px;flex-wrap:wrap}.mj-top .acc .btn{padding:10px 14px;font-size:14px}
@@ -1265,6 +1277,7 @@ window.mjAv = function(nombre, foto, cls){ cls = cls || 'mj-av'; if(foto) return
   return "<span class='" + cls + "'>" + mjEsc((String(nombre || '?').trim() || '?').charAt(0).toUpperCase()) + "</span>"; };
 window.mjLlamadas = function(){ pcgConfirmar({titulo: 'Llamadas en la app', icono: '📞', mensaje: 'Las llamadas de voz y las videollamadas se hacen desde la app ⟦MARCA⟧. Aquí puedes seguir escribiendo.', confirmar: 'Abrir la app', cancelar: 'Seguir aquí'})
   .then(function(ok){ if(ok) location.href = '""").replace('⟦MARCA⟧', MARCA) + PLAY_URL + r"""'; }); };
+document.addEventListener('click', function(ev){ if(!ev.target.closest) return; if(ev.target.closest('[data-mj-llamar]')){ ev.preventDefault(); mjLlamadas(); } else if(ev.target.closest('[data-mj-nada]')) ev.preventDefault(); });
 // Foto rota (URL vencida o borrada) → inicial de color, como el app.
 document.addEventListener('error', function(ev){ var im = ev.target; if(!im || im.tagName !== 'IMG' || !im.classList.contains('mj-av')) return;
   var c = im.closest('.mj-fila,.mj-per,.mj-cab,.mj-gfoto'), b = c && c.querySelector('b'), sp = document.createElement('span');
@@ -1323,7 +1336,7 @@ def _lista_html(b: dict, activa: set | None = None) -> str:
     return "".join(h)
 
 
-_JS_BANDEJA = r"""
+_JS_BANDEJA = (r"""
 <div class='mj-menu' id='mjMenu' role='menu'></div>
 <script>
 (function(){
@@ -1388,9 +1401,37 @@ function refrescar(){ if(document.visibilityState !== 'visible' || menu.classLis
     pintar(j.filas, j.archivadas); }).catch(function(){}); }
 setInterval(refrescar, C.cada || 12000);
 document.addEventListener('visibilitychange', function(){ if(document.visibilityState === 'visible') refrescar(); });
+// ── Bandeja de dos columnas (≥900 px): el chat elegido se carga a la derecha sin recargar la página ──
+var panel = $('mjPanel'), abriendo = '';
+function medirCab(){ var cab = document.querySelector('header.nav'), alto = (cab && cab.offsetHeight) || 0;
+  if(!alto && cab) Array.prototype.forEach.call(cab.children, function(h){ if(h.offsetParent !== null) alto += h.offsetHeight; });
+  if(alto) document.documentElement.style.setProperty('--cab-h', alto + 'px'); }
+if(C.split){ medirCab(); window.addEventListener('resize', medirCab); }
+function marcarFila(k){ document.querySelectorAll('.mj-fila').forEach(function(a){ var es = a.dataset.k === k; a.classList.toggle('act', es);
+  if(es){ a.classList.remove('nl'); a.dataset.n = '0'; var n = a.querySelector('.mj-n'); if(n) n.remove(); } }); }
+function abrirEnPanel(k, push){
+  if(!panel || abriendo === k) return; abriendo = k; marcarFila(k); panel.setAttribute('aria-busy', 'true'); panel.classList.add('cargando');
+  fetch('/web/mensajes/panel?k=' + encodeURIComponent(k), {headers: {'Accept': 'application/json'}}).then(function(r){ return r.json(); }).then(function(j){
+    abriendo = ''; panel.removeAttribute('aria-busy'); panel.classList.remove('cargando');
+    if(!j.ok){ location.href = '/mensajes/' + encodeURIComponent(k); return; }
+    if(window.mjChatCerrar){ try { window.mjChatCerrar(); } catch(e){} }
+    panel.innerHTML = j.html; window.MJC = j.cfg; window.MJ_ABIERTA = j.abierta || j.k; marcarFila(window.MJ_ABIERTA);
+    window.mjChatCerrar = window.mjChat(j.cfg);
+    document.title = j.titulo + ' · Mensajes · ⟦MARCA⟧';
+    if(push !== false){ try { history.pushState({mjk: j.k}, '', '/mensajes/' + encodeURIComponent(j.k)); } catch(e){} }
+    var ta = $('mjTexto'); if(ta) ta.focus({preventScroll: true});
+  }).catch(function(){ abriendo = ''; location.href = '/mensajes/' + encodeURIComponent(k); });
+}
+document.addEventListener('click', function(ev){
+  var a = ev.target.closest && ev.target.closest('.mj-fila');
+  if(!a || !C.split || !panel || !window.mjChat || ev.target.closest('.mj-mas') || window.innerWidth < 900) return;
+  if(ev.button || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
+  ev.preventDefault(); abrirEnPanel(a.dataset.k);
+});
+window.addEventListener('popstate', function(){ location.reload(); });
 })();
 </script>
-"""
+""").replace('⟦MARCA⟧', MARCA)
 
 
 def _clave_cache(email: str) -> str:
@@ -1413,17 +1454,26 @@ def pagina_mensajes(request: Request) -> HTMLResponse:
     yo = _low(ses["email"])
     b = bandeja(yo)
     inicial = {"ok": True, "filas": [fila_json(f) for f in b["filas"]], "archivadas": [fila_json(f) for f in b["archivadas"]]}
-    cfg = {"cache": _clave_cache(yo), "inicial": inicial, "fresca": True, "cada": 12000}
-    cuerpo = (_CSS + "<div class='mj-panel' style='max-width:760px'>" + _cabecera_bandeja() + _lista_html(b) + "</div>"
-              + f"<script>window.MJ = {ui.json_js(cfg, ensure_ascii=False)};</script>" + _JS_COMUN + _JS_BANDEJA)
+    cfg = {"cache": _clave_cache(yo), "inicial": inicial, "fresca": True, "cada": 12000, "split": True}
+    # v3.5: en escritorio, dos columnas (chats a la izquierda, conversación a la derecha, que se carga
+    # sin recargar la página); en el celular solo la lista y cada chat abre a pantalla completa.
+    bienvenida = ("<section class='mj-bienv' id='mjBienv'>" + f"<span class='mj-bienv-ic' aria-hidden='true'>{_ic('chat')}</span>"
+                  "<h2>Elige una conversación</h2><p class='sub'>Tus chats con canchas, academias y otros jugadores se abren aquí.</p>"
+                  f"<a class='btn' href='/mensajes/nuevo'>{_ic('lapiz')} Nuevo chat</a></section>")
+    cuerpo = (_CSS + "<div class='mj dos inbox'>" + _lista_lateral(b, titulo=True)
+              + f"<div class='mj-der' id='mjPanel'>{bienvenida}</div></div>"
+              + f"<script>window.MJ = {ui.json_js(cfg, ensure_ascii=False)};</script>" + _JS_COMUN + _JS_BANDEJA + _JS_CHAT)
     return ui.shell("Mensajes", cuerpo, sesion=ses, titulo_tab=f"Mensajes · {MARCA}", pantalla="mensajes")
 
 
 _JS_CHAT = r"""
 <div class='mj-foto-grande' id='mjFotoG'><img alt=''></div>
 <script>
-(function(){
-var C = window.MJC, $ = function(i){ return document.getElementById(i); }, caja = $('mjMsgs');
+// Chat re-entrante (v3.5): `mjChat(cfg)` arma la conversación del panel y devuelve la función que la
+// apaga (sondeo y escuchas globales), para cambiar de chat en la bandeja de dos columnas sin recargar.
+window.mjChat = function(C){
+var $ = function(i){ return document.getElementById(i); }, caja = $('mjMsgs');
+var offs = [], on = function(t, ev, fn, opt){ t.addEventListener(ev, fn, opt); offs.push(function(){ t.removeEventListener(ev, fn, opt); }); };
 var vistos = {}, msgs = [], lect = C.lecturas || {}, resp = null, enviando = false, ultimoLeer = 0;
 function linkify(t){ return mjEsc(t).replace(/(https?:\/\/[^\s<]+)/g, function(u){ return "<a href='" + u + "' target='_blank' rel='noopener nofollow'>" + u + "</a>"; }); }
 function checks(m){ if(!m.mio || C.grupo) return ''; if(m.pend) return "<span class='ck'><i class=jgi-reloj></i></span>"; var l = lect[m.h] || {};
@@ -1464,8 +1514,8 @@ function medir(){ var R = document.documentElement.style, cab = document.querySe
   if(vv && window.innerWidth < 900){ R.setProperty('--mj-vh', Math.round(vv.height) + 'px'); R.setProperty('--mj-top', Math.round(vv.offsetTop) + 'px'); }
   else { R.removeProperty('--mj-vh'); R.removeProperty('--mj-top'); }
   if(abajo) caja.scrollTop = caja.scrollHeight; }
-medir(); window.addEventListener('resize', medir);
-if(window.visualViewport){ visualViewport.addEventListener('resize', medir); visualViewport.addEventListener('scroll', medir); }
+medir(); on(window, 'resize', medir);
+if(window.visualViewport){ on(visualViewport, 'resize', medir); on(visualViewport, 'scroll', medir); }
 sumar(C.mensajes); pintar(true);
 // Las fotos cargan después: si el usuario estaba abajo, seguir abajo cuando crecen.
 caja.addEventListener('load', function(ev){ if(ev.target.tagName === 'IMG' && caja.scrollHeight - caja.scrollTop - caja.clientHeight < 400) caja.scrollTop = caja.scrollHeight; }, true);
@@ -1489,8 +1539,8 @@ function sondear(){ if(sondeando || document.visibilityState !== 'visible') retu
     var antes = JSON.stringify(lect); lect = j.lecturas || lect; var n = sumar(j.mensajes); if(n || JSON.stringify(lect) !== antes) pintar(false); })
     .catch(function(){ sondeando = false; }); }
 var tm = setInterval(sondear, 4500);
-document.addEventListener('visibilitychange', function(){ if(document.visibilityState === 'visible') sondear(); });
-window.addEventListener('focus', sondear);
+on(document, 'visibilitychange', function(){ if(document.visibilityState === 'visible') sondear(); });
+on(window, 'focus', sondear);
 // ── Enviar texto (Enter envía, Shift+Enter salta de línea) ──
 var ta = $('mjTexto');
 function ajustar(){ if(!ta) return; ta.style.height = 'auto'; ta.style.height = Math.min(140, ta.scrollHeight) + 'px'; $('mjEnv').disabled = !ta.value.trim(); }
@@ -1526,13 +1576,15 @@ if($('mjOpc')) $('mjOpc').addEventListener('click', function(ev){ ev.preventDefa
     + "<button data-a='" + (d.silenciado ? 'activar' : 'silenciar') + "'>" + (d.silenciado ? '<i class=jgi-campana></i> Activar avisos' : '<i class=jgi-silencio></i> Silenciar') + "</button>"
     + "<button class='mal' data-a='eliminar'><i class=jgi-basura></i> Eliminar chat</button>";
   var r = this.getBoundingClientRect(); menu.classList.add('open'); menu.style.left = Math.max(8, r.right - menu.offsetWidth) + 'px'; menu.style.top = (r.bottom + 4) + 'px'; });
-document.addEventListener('click', function(ev){ var menu = $('mjMenu'); if(!menu || !window.MJ_MENU_K) return; var b = ev.target.closest('#mjMenu [data-a], #mjMenu [data-x]');
+on(document, 'click', function(ev){ var menu = $('mjMenu'); if(!menu || !window.MJ_MENU_K) return; var b = ev.target.closest('#mjMenu [data-a], #mjMenu [data-x]');
   if(!b){ if(!ev.target.closest('#mjMenu')){ menu.classList.remove('open'); window.MJ_MENU_K = null; } return; }
   ev.stopImmediatePropagation(); menu.classList.remove('open'); window.MJ_MENU_K = null;
   if(b.dataset.x === 'info'){ pcgIr('/mensajes/grupo/' + encodeURIComponent(C.grupo)); return; }
   var acc = b.dataset.a, go = acc === 'eliminar' ? pcgConfirmar({titulo: '¿Eliminar este chat?', mensaje: 'Se quita de tu bandeja (no se borra para la otra persona). Si te vuelven a escribir, reaparece.', confirmar: 'Eliminar', destructivo: true}) : Promise.resolve(true);
   go.then(function(ok){ if(!ok) return; mjAccion(C.k, acc).then(function(j){ if(!j) return; if(acc === 'eliminar') pcgIr('/mensajes', 'Un momento…'); else pcgRecargar(); }); }); }, true);
-})();
+return function(){ clearInterval(tm); offs.forEach(function(f){ try { f(); } catch(e){} }); offs = []; };
+};
+if(window.MJC) window.mjChatCerrar = window.mjChat(window.MJC);
 </script>
 """
 
@@ -1542,9 +1594,9 @@ def _cabecera_chat(conv: dict, tit: dict) -> str:
             else f"<span class='mj-av sm'>{_ic('usuarios') if tit['grupo'] else e((tit['titulo'].strip() or '?')[:1].upper())}</span>")
     who_href = f"/mensajes/grupo/{quote(tit['grupo'], safe='')}" if tit["grupo"] else "#"
     return ("<div class='mj-cab'><a class='vol' href='/mensajes' aria-label='Volver a Mensajes'>‹</a>"
-            f"<a class='who' href='{who_href}'" + ("" if tit["grupo"] else " onclick='return false'") + f">{foto}"
+            f"<a class='who' href='{who_href}'" + ("" if tit["grupo"] else " data-mj-nada='1'") + f">{foto}"
             f"<span style='min-width:0'><h1 class='mj-h1'><b>{e(tit['titulo'])}</b></h1><small>{e(tit['sub'])}</small></span></a>"
-            f"<button type='button' class='ib' onclick='mjLlamadas()' title='Llamar' aria-label='Llamar'>{_ic('telefono')}</button>"
+            f"<button type='button' class='ib' data-mj-llamar='1' title='Llamar' aria-label='Llamar'>{_ic('telefono')}</button>"
             "<button type='button' class='ib' id='mjOpc' title='Opciones' aria-label='Opciones'>⋯</button></div>")
 
 
@@ -1750,7 +1802,7 @@ def pagina_info_grupo(request: Request, grupo_id: str):
               "<div class='mj-sec'>Añadir integrante</div>"
               "<div class='mj-busca'><input id='mjQ' type='search' placeholder='Busca por nombre o correo' autocomplete='off' aria-label='Buscar integrante'></div>"
               "<div class='mj-res' id='mjRes'></div>" + (f"<div class='mj-res'>{cand}</div>" if cand else "")
-              + f"<div class='acciones' style='margin-top:18px'><button type='button' class='btn sec' id='mjGLlamar' onclick='mjLlamadas()'>{_ic('video')} Llamada grupal (en la app)</button>"
+              + f"<div class='acciones' style='margin-top:18px'><button type='button' class='btn sec' id='mjGLlamar' data-mj-llamar='1'>{_ic('video')} Llamada grupal (en la app)</button>"
               f"<button type='button' class='btn sec' id='mjGSalir' style='color:var(--rojo)'>{_ic('salir')} Salir del grupo</button></div></div></div>"
               f"<script>window.MJG = {ui.json_js(cfg)};</script>" + _JS_COMUN + _JS_BUSCAR.replace("__MODO__", "grupo") + _JS_GRUPO_INFO)
     return ui.shell("Info del grupo", cuerpo, sesion=ses, titulo_tab=f"{g['nombre'] or 'Grupo'} · {MARCA}", pantalla="mensajes")
@@ -1785,19 +1837,16 @@ $('mjGArch').onchange = function(){ var f = this.files && this.files[0]; this.va
 """
 
 
-@router.get("/mensajes/{clave}", response_class=HTMLResponse)
-def pagina_chat(request: Request, clave: str):
-    """Chat = `chat_screen.dart` (en escritorio, con la bandeja a la izquierda)."""
-    ses = sesion.de_request(request)
-    if not ses or not ses.get("email"):
-        return sin_sesion(request, f"/mensajes/{quote(clave, safe='')}", "Mensajes", "Tus conversaciones")
-    yo = _low(ses["email"])
-    conv = conversacion(clave, yo)
-    if not conv:
-        cuerpo = ("<div class='panel' style='max-width:520px;margin:40px auto;text-align:center'><h1 style='font-size:22px'>Chat no disponible</h1>"
-                  "<p class='sub'>Este chat no existe o no eres parte de él.</p><div class='acciones' style='justify-content:center'>"
-                  "<a class='btn' href='/mensajes'>Ir a Mensajes</a></div></div>")
-        return ui.shell("Mensajes", cuerpo, sesion=ses, titulo_tab=f"Mensajes · {MARCA}", pantalla="mensajes")
+def _lista_lateral(b: dict, activa: set | None = None, titulo: bool = False) -> str:
+    """Columna izquierda de la bandeja de dos columnas: (título y accesos) + buscador, filtros y chats."""
+    cab = _cabecera_bandeja() if titulo else ""
+    return "<aside class='mj-lista'>" + cab + _lista_html(b, activa=activa) + "</aside>"
+
+
+def _panel_chat(conv: dict, yo: str, h1: bool = True) -> dict:
+    """Panel de UNA conversación (cabecera + mensajes + compositor) y su configuración
+    para `mjChat(cfg)`. Lo usan la página `/mensajes/{clave}` y la carga en sitio de la
+    bandeja de dos columnas (`GET /web/mensajes/panel`). Marca el chat como leído."""
     hilos = conv["hilos"]
     k = clave_de(hilos)
     mm = mensajes_de(hilos)
@@ -1823,19 +1872,57 @@ def pagina_chat(request: Request, clave: str):
             f"<textarea id='mjTexto' rows='1' maxlength='{TEXTO_MAX}' placeholder='Escribe un mensaje' aria-label='Mensaje'></textarea>"
             "<button type='button' class='ib env' id='mjEnv' aria-label='Enviar' disabled>➤</button></div></div>") if puede else (
             "<div class='mj-bloq'>Bloqueaste a este contacto. Para volver a escribirle, desbloquéalo desde la app.</div>")
-    chat = ("<section class='mj-chat'>" + _cabecera_chat(conv, tit) + "<div class='mj-msgs' id='mjMsgs'></div>" + comp + "</section>")
-    lista = ("<aside class='mj-lista' style='padding:12px'>" + _lista_html(b, activa=set(hilos)) + "</aside>")
+    cab = _cabecera_chat(conv, tit)
+    if not h1:   # dentro de la bandeja ya hay un <h1> ("Mensajes"): aquí el título baja a <h2>
+        cab = re.sub(r"<h1(\s[^>]*)?>", lambda m: "<h2" + (m.group(1) or "") + ">", cab).replace("</h1>", "</h2>")
+    chat = "<section class='mj-chat'>" + cab + "<div class='mj-msgs' id='mjMsgs'></div>" + comp + "</section>"
+    return {"html": chat, "cfg": cfg, "tit": tit, "bandeja": b, "abierta": fila_json(fila)["k"] if fila else "", "k": k}
+
+
+@router.get("/mensajes/{clave}", response_class=HTMLResponse)
+def pagina_chat(request: Request, clave: str):
+    """Chat = `chat_screen.dart` (en escritorio, con la bandeja a la izquierda)."""
+    ses = sesion.de_request(request)
+    if not ses or not ses.get("email"):
+        return sin_sesion(request, f"/mensajes/{quote(clave, safe='')}", "Mensajes", "Tus conversaciones")
+    yo = _low(ses["email"])
+    conv = conversacion(clave, yo)
+    if not conv:
+        cuerpo = ("<div class='panel' style='max-width:520px;margin:40px auto;text-align:center'><h1 style='font-size:22px'>Chat no disponible</h1>"
+                  "<p class='sub'>Este chat no existe o no eres parte de él.</p><div class='acciones' style='justify-content:center'>"
+                  "<a class='btn' href='/mensajes'>Ir a Mensajes</a></div></div>")
+        return ui.shell("Mensajes", cuerpo, sesion=ses, titulo_tab=f"Mensajes · {MARCA}", pantalla="mensajes")
+    p = _panel_chat(conv, yo)
+    b, tit = p["bandeja"], p["tit"]
+    lista = _lista_lateral(b, activa=set(conv["hilos"]))
     cfg_b = {"cache": _clave_cache(yo), "inicial": {"ok": True, "filas": [fila_json(f) for f in b["filas"]],
-                                                     "archivadas": [fila_json(f) for f in b["archivadas"]]}, "fresca": True, "cada": 15000}
-    cuerpo = (_CSS + "<div class='mj dos'>" + lista + chat + "</div>"
-              + f"<script>window.MJ = {ui.json_js(cfg_b, ensure_ascii=False)}; window.MJC = {ui.json_js(cfg, ensure_ascii=False)}; "
-              + f"window.MJ_ABIERTA = {ui.json_js(fila_json(fila)['k'] if fila else '')};</script>"
+                                                     "archivadas": [fila_json(f) for f in b["archivadas"]]},
+             "fresca": True, "cada": 15000, "split": True}
+    cuerpo = (_CSS + "<div class='mj dos'>" + lista + f"<div class='mj-der' id='mjPanel'>{p['html']}</div></div>"
+              + f"<script>window.MJ = {ui.json_js(cfg_b, ensure_ascii=False)}; window.MJC = {ui.json_js(p['cfg'], ensure_ascii=False)}; "
+              + f"window.MJ_ABIERTA = {ui.json_js(p['abierta'])};</script>"
               + _JS_COMUN + _JS_BANDEJA + _JS_CHAT)
     return ui.shell(tit["titulo"], cuerpo, sesion=ses, titulo_tab=f"{tit['titulo']} · Mensajes · {MARCA}",
                     pantalla="chat")
 
 
 # ═══════════════════════════ Endpoints JSON ══════════════════════════════════
+
+@router.get("/web/mensajes/panel")
+def api_panel(request: Request, k: str = "") -> JSONResponse:
+    """Conversación lista para pintarse en la columna derecha de la bandeja (sin recargar)."""
+    ses, err = _ses_o_401(request)
+    if err:
+        return err
+    yo = _low(ses["email"])
+    conv = conversacion(k, yo)
+    if not conv:
+        return JSONResponse({"ok": False, "error": "sin_acceso", "mensaje": "Este chat no existe o ya no eres parte de él."}, status_code=404)
+    p = _panel_chat(conv, yo, h1=False)
+    olvidar_badge(yo)
+    return JSONResponse({"ok": True, "k": p["k"], "abierta": p["abierta"], "html": p["html"], "cfg": p["cfg"],
+                         "titulo": p["tit"]["titulo"]}, headers={"Cache-Control": "no-store"})
+
 
 @router.get("/web/mensajes/bandeja")
 def api_bandeja(request: Request) -> JSONResponse:

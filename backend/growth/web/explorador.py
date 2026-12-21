@@ -109,6 +109,29 @@ _JS_EXPLORAR = (r"""
     var i = Math.round(box.scrollLeft / Math.max(1, box.clientWidth));
     var dots = box.parentNode.querySelectorAll('.dots i'); dots.forEach(function(d, j){ d.style.background = j === i ? '#fff' : 'rgba(255,255,255,.6)'; });
   }, true);
+  var PAG = 12, orden = 'cerca';
+  // ── orden de la lista (v3.5): más cercanas · menor precio · mejor calificadas ──
+  function reordenar(){
+    document.querySelectorAll('.grupo-pais, .grupo-aca').forEach(function(g){
+      var grid = g.querySelector('.lst-grid'); if(!grid) return;
+      var hijos = Array.prototype.slice.call(grid.children);
+      hijos.forEach(function(h, i){ if(h.dataset.i0 === undefined) h.dataset.i0 = i; });
+      var num = function(x, k, def){ var v = parseFloat(x.dataset[k]); return isNaN(v) ? def : v; };
+      var base = function(a, b){ return yo ? num(a, 'd', 1e9) - num(b, 'd', 1e9) : num(a, 'i0', 0) - num(b, 'i0', 0); };
+      var modo = g.classList.contains('grupo-aca') ? 'cerca' : orden;
+      hijos.sort(function(a, b){
+        if(modo === 'precio') return (num(a, 'pnum', 1e9) - num(b, 'pnum', 1e9)) || base(a, b);
+        if(modo === 'rate') return (num(b, 'rate', 0) - num(a, 'rate', 0)) || (num(b, 'nres', 0) - num(a, 'nres', 0)) || base(a, b);
+        return base(a, b); });
+      hijos.forEach(function(h){ grid.appendChild(h); });
+    });
+  }
+  var selO = $('selOrden');
+  if(selO) selO.addEventListener('change', function(){
+    orden = selO.value;
+    if(orden === 'cerca' && !yo){ ubicar(true); }   // sin ubicación aún: se pide y ordena al llegar
+    reordenar(); aplicar();
+  });
   // ── filtros (buscador, deporte, fecha, solo verificadas, precio máx) ──
   function pasaBase(c){
     if(filtro.q && c.dataset.q !== filtro.q && c.dataset.t.indexOf(filtro.q) < 0) return false;
@@ -144,6 +167,26 @@ _JS_EXPLORAR = (r"""
       var bm = $('descMas'), restoD = visD.length - DESC_MAX;
       if(bm){ bm.style.display = (!abiertoD && restoD > 0) ? '' : 'none';
         if(restoD > 0) $('btnDescMas').textContent = 'Ver ' + restoD + ' cancha' + (restoD === 1 ? '' : 's') + ' más'; } }
+    // Paginación progresiva: PAG tarjetas por bloque y "Mostrar más canchas"; con una búsqueda o un
+    // filtro activo se muestran todas las coincidencias.
+    var todo = !!(filtro.q || filtro.hora || filtro.cerca || nFiltros(fil));
+    document.querySelectorAll('.grupo-pais, .grupo-aca').forEach(function(g){
+      var grid = g.querySelector('.lst-grid'); if(!grid) return;
+      var vis = Array.prototype.filter.call(grid.children, function(c){ return c.style.display !== 'none'; });
+      var lim = todo ? vis.length : (g._lim || PAG), resto = vis.length - lim;
+      Array.prototype.forEach.call(grid.children, function(c){ c.classList.remove('pag-extra'); });
+      vis.forEach(function(c, i){ c.classList.toggle('pag-extra', i >= lim); });
+      var pm = g.querySelector('.pag-mas');
+      if(resto > 0){
+        if(!pm){ pm = document.createElement('div'); pm.className = 'pag-mas'; pm.innerHTML = '<button type="button" class="btn sec"></button>'; g.appendChild(pm);
+          pm.firstChild.addEventListener('click', function(){ g._lim = (g._lim || PAG) + PAG; aplicar(); }); }
+        pm.style.display = ''; pm.firstChild.textContent = 'Mostrar más ' + (g.classList.contains('grupo-aca') ? 'academias' : 'canchas') + ' (' + resto + ' restante' + (resto === 1 ? '' : 's') + ')';
+      } else if(pm){ pm.style.display = 'none'; }
+    });
+    var rc = $('resCuenta'); if(rc){ var que = C.dep === 'academias' ? ['academia', 'academias'] : ['local', 'locales'];
+      // Solo lo publicado en la plataforma (locales o academias); las canchas descubiertas van en su propia sección.
+      var nr = Array.prototype.filter.call(document.querySelectorAll(C.dep === 'academias' ? '.grupo-aca .lst' : '#grupos .lst'), function(c){ return c.style.display !== 'none'; }).length;
+      rc.textContent = nr ? (nr + ' ' + que[nr === 1 ? 0 : 1] + (yo && !filtro.q ? ' a ' + radio + ' km de ti' : '')) : ''; }
     var v = $('vacio'); if(v){ v.style.display = n ? 'none' : '';
       if(!n && v.dataset.base !== undefined){
         var why = (yo && !filtro.q && !filtro.hora) ? (C.dep === 'academias' ? 'No hay academias a ' + radio + ' km de ti.' : 'No hay canchas a ' + radio + ' km de ti.') + (radio < 30 ? ' Amplía la distancia o busca otra zona.' : ' Busca otra zona por nombre.')
@@ -245,8 +288,10 @@ _JS_EXPLORAR = (r"""
     // Con fecha + hora, el servidor dice qué canchas tienen un turno LIBRE que cubra esa hora.
     if(!filtro.fecha || !filtro.hora) return;
     var k = filtro.fecha + '|' + filtro.hora; if(libres[k]) return;
+    var gr = $('grupos'), fin = function(){ if(gr){ gr.classList.remove('cargando'); gr.removeAttribute('aria-busy'); } };
+    if(gr){ gr.classList.add('cargando'); gr.setAttribute('aria-busy', 'true'); }   // pulso suave mientras responde
     fetch('/web/libres?fecha=' + filtro.fecha + '&hora=' + filtro.hora).then(function(r){ return r.json(); })
-      .then(function(j){ if(j && j.ok){ libres[k] = j.libres || {}; aplicar(); } }).catch(function(){});
+      .then(function(j){ fin(); if(j && j.ok){ libres[k] = j.libres || {}; aplicar(); } }).catch(fin);
   }
   var paneles = ['sugDonde', 'panCuando', 'panHora'];
   function abrirPanel(id){ paneles.forEach(function(p){ var el = $(p); if(el) el.classList.toggle('open', p === id); }); if(id === 'panCuando') pintarCal(); if(id === 'panHora') pintarHoras(); }
@@ -427,11 +472,7 @@ _JS_EXPLORAR = (r"""
     }
     cards().forEach(function(c){ var d = km(yo.lat, yo.lng, parseFloat(c.dataset.lat), parseFloat(c.dataset.lng)); c.dataset.d = d;
       var el = c.querySelector('.dist'); if(el) el.textContent = 'a ' + fmtKm(d); });
-    document.querySelectorAll('.grupo-pais, .grupo-aca').forEach(function(g){
-      var grid = g.querySelector('.lst-grid'); if(!grid) return;
-      var hijos = Array.prototype.slice.call(grid.children).sort(function(a, b){ return parseFloat(a.dataset.d) - parseFloat(b.dataset.d); });
-      hijos.forEach(function(h){ grid.appendChild(h); });
-    });
+    reordenar();
     var ta = document.querySelector('.grupo-aca .cerca'); if(ta) ta.textContent = '· las más cercanas a ti primero';
     var propio = document.querySelector('.grupo-pais[data-pais="' + pais + '"]');
     if(propio && propio.parentNode){ propio.parentNode.insertBefore(propio, $('grupos').firstChild); var t = propio.querySelector('.cerca'); if(t) t.textContent = '· las más cercanas a ti primero'; }
@@ -445,7 +486,7 @@ _JS_EXPLORAR = (r"""
   function pintarRadio(){
     var u = $('ubicTxt'); if(!u || !yo) return;
     u.innerHTML = (C.dep === 'academias' ? 'Academias' : 'Canchas') + ' a <select id="selRadio" aria-label="Distancia máxima">' +
-      RADIOS.map(function(r){ return '<option value="' + r + '"' + (r === radio ? ' selected' : '') + '>' + r + ' km</option>'; }).join('') + '</select> de ti, las más cercanas primero.';
+      RADIOS.map(function(r){ return '<option value="' + r + '"' + (r === radio ? ' selected' : '') + '>' + r + ' km</option>'; }).join('') + '</select> de ti<span class="ubic-ext">, las más cercanas primero.</span>';
     $('selRadio').addEventListener('change', function(){ radio = parseInt(this.value, 10) || 10; try { localStorage.setItem('pcg_radio', String(radio)); } catch(e){} aplicar(); ajustarMapa(); });
   }
   function ajustarMapa(){
@@ -931,20 +972,21 @@ def _tarjeta(canchas: list[dict] | dict, ratings: dict | tuple | None = None, fe
     precio_html = f"<b>{e(sim)} {ptxt}</b> <span style='color:var(--tenue)'>{e(unidad)}</span>"
     if desde:
         precio_html = f"<span style='color:var(--tenue)'>desde</span> " + precio_html
-    l3 = (f"<div class='l3'>{precio_html}</div>" if ok else
-          f"<div class='l3'>{precio_html}<br><span class='app'>📲 Reservar en la app</span></div>")
+    fila = f"<span class='pr'>{precio_html}</span><span class='dist'></span>"
+    l3 = (f"<div class='l3 fila'>{fila}</div>" if ok else
+          f"<div class='l3 fila'>{fila}<span class='app'>Reservar en la app</span></div>")
     # Debajo del local, la(s) cancha(s): una sola → su nombre; varias → "N canchas".
     canchas_txt = cs[0]["nombre"] if n == 1 and cs[0]["nombre"].strip().lower() != local.strip().lower() else n_txt
     return (f"<a class='lst{'' if ok else ' pend'}' href='{e(href)}' data-base='{e(base)}' data-id='{e(c['id'])}' data-ids='{e(' '.join(x['id'] for x in cs))}' data-t='{e(texto)}' "
             f"data-ap='{e(ap_txt)}' data-ci='{e(ci_txt)}' data-paso='{int(c.get('duracion_slot_min') or 60)}' data-pasos='{e(' '.join(str(pv) for pv in pasos))}' "
             f"data-am='{e(' '.join(ams))}' data-sup='{e(' '.join(sups))}' data-mon='{e(sim)}' "
             f"data-deps='{e(' '.join(deps))}' data-lat='{c.get('lat')}' data-lng='{c.get('lng')}' data-nombre='{e(local)}' data-club='{e(c.get('club', ''))}' "
-            f"data-sub='{e(sub)}' data-precio='{e(desde)}{e(sim)} {ptxt}' data-pnum='{pmin:.2f}' data-ok='{1 if ok else 0}'>"
+            f"data-sub='{e(sub)}' data-precio='{e(desde)}{e(sim)} {ptxt}' data-pnum='{pmin:.2f}' data-rate='{(suma / n_res) if n_res else 0:.2f}' data-nres='{n_res}' data-ok='{1 if ok else 0}'>"
             f"<div class='foto'><div class='fotos'>{fotos}</div>{badge}"
             f"<button class='corazon' aria-label='Guardar'>{_CORAZON}</button>{extra}</div>"
             f"<div class='lb'><div class='l1'><b>{e(local)}</b>{rate}</div>"
             f"<div class='l2'>{e(sub)}</div>"
-            f"<div class='l2'>{e(canchas_txt)} · {e(deps_txt)} · {e(ap_txt)}–{e(ci_txt)} · {e(paso_txt)} min <span class='dist'></span></div>"
+            f"<div class='l2'>{e(canchas_txt)} · {e(deps_txt)} · {e(ap_txt)}–{e(ci_txt)} · {e(paso_txt)} min</div>"
             f"{l3}</div></a>")
 
 
@@ -1092,6 +1134,13 @@ def _explorar(deporte: str = "", fecha: str = "", request: Request | None = None
         encabezado = f"<div class='expl-cab'><h1>{e(h1)}</h1><p class='sub'>{bajada}</p></div>"
     cuerpo = (encabezado + "<div class='ubic-mini'><span>" + iconos.svg("pin", 20) + "</span><span id='ubicTxt'>Permite tu ubicación para ver primero las canchas más cercanas.</span>"
               "<button id='btnUbic'>Usar mi ubicación</button><span id='resBusq'></span></div>")
+    # v3.5: conteo de resultados (lo anuncia el lector de pantalla) y orden de la lista.
+    cuerpo += ("<div class='expl-barra'><span id='resCuenta' class='res-cuenta' role='status' aria-live='polite'></span>"
+               + ("" if (solo_aca or not lista) else
+                  "<label class='expl-orden' for='selOrden'><span>Ordenar por</span><select id='selOrden'>"
+                  "<option value='cerca'>Más cercanas</option><option value='precio'>Menor precio</option>"
+                  "<option value='rate'>Mejor calificadas</option></select></label>")
+               + "</div>")
     barra = ""
     if not solo_aca:  # amenidades / precio por hora no aplican a academias
         barra = _barra_filtros(lista)   # va en la franja celeste de la cabecera

@@ -57,11 +57,11 @@ body .cf-it .em,body .pts-it .em,body .nv-opc .em,body .jp-modo .em,body .jp-til
 /* Títulos de las páginas de cuenta en tinta. */
 body.pcg-cta main h1,body.pcg-cta main h2,body.pcg-cta main h3{color:#1B2140}
 /* Pastillas de estado semánticas. */
-.jg-pill{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:800;white-space:nowrap}
-.jg-pill.ok{background:#EAF7EF;color:#16804A}
-.jg-pill.av{background:#FFF4E5;color:#9A4F08}
-.jg-pill.no{background:#F6F8FC;color:#5A6278}
-.jg-pill.er{background:#FEF0ED;color:#C13515}
+
+
+
+
+
 
 /* Plan Pro: la cabecera del plan es clara (la pinta la ola del anfitrión); su texto va en tinta. */
 body .vc-plan-cab .pr-precio b{color:#1B2140}
@@ -99,4 +99,7 @@ body .viaje .pill.bad,body .viaje .pill.gris{background:#F6F8FC;color:#5A6278}
 /* Avatar editable de Configuración en azul suave. */
 body .cf-av .ini{background:#F3F5FF;color:#3056ED}
 body .cf-it .app{background:#E3E8FF;color:#2442C4}
+/* v3.5 · Marketplace: "Vender" en la cabecera en escritorio; el botón flotante queda solo en el celular */
+.mk-vender{display:none}
+@media(min-width:901px){body .mk-fab{display:none}.mk-h .acc .mk-vender{display:inline-flex}}
 """

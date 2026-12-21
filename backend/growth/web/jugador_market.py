@@ -464,7 +464,8 @@ def pagina_marketplace(request: Request) -> HTMLResponse:
     cuerpo = (_CSS
               + f"<div class='mk-h'><div><h1>Marketplace {MARCA}</h1>"
               "<p class='sub'>Raquetas, pelotas e indumentaria de los locales y jugadores verificados. Pagas seguro y coordinas la entrega con el vendedor.</p></div>"
-              f"<div class='acc'><a class='btn sec' href='/mis-ordenes'>{_ic('tienda')} Mis compras</a></div></div>"
+              f"<div class='acc'><a class='btn sec' href='/mis-ordenes'>{_ic('tienda')} Mis compras</a>"
+              f"<a class='btn mk-vender' href='/anfitrion/tienda'>{_ic('mas')} Vender</a></div></div>"
               f"<div class='mk-busca'><span>{_ic('lupa')}</span><input id='mkQ' type='search' aria-label='Buscar producto o vendedor' placeholder='Buscar producto o vendedor…' autocomplete='off' maxlength='60'></div>"
               + (f"<div class='mk-cats' id='mkCats'>{chips}</div>" if prods else "")
               + grid

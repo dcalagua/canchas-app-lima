@@ -25,7 +25,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 
 import config
 from pagos import division as dv
-from web import datos, horarios, sesion, ui
+from web import datos, horarios, iconos, sesion, ui
 from web.ui import e
 
 router = APIRouter(tags=["web-dividir-pago"])
@@ -193,12 +193,12 @@ _JS_PAG = r"""
         if(libreAmigo || mis.some(function(p){ return p.estado === 'cobrando'; })) acc += "<button type='button' class='btn lg' data-pagar='mia'>Pagar mi parte · " + fmt(C.parte) + "</button>";
         else acc += "<div class='aviso warn'>Ya se tomaron todas las partes. Si alguien no paga a tiempo, vuelve a quedar libre aquí.</div>";
       }
-      if(enRev) acc += "<div class='aviso warn'>🧾 Tu comprobante está en revisión del club. Tu parte cuenta como pagada cuando lo apruebe.</div>";
-      if(yaPague && !S.organizador) acc += "<div class='aviso ok'>✅ Pagaste tu parte. Te avisamos cuando todos paguen y la reserva quede confirmada.</div>";
+      if(enRev) acc += "<div class='aviso warn'>" + pcgIcono('recibo') + " Tu comprobante está en revisión del club. Tu parte cuenta como pagada cuando lo apruebe.</div>";
+      if(yaPague && !S.organizador) acc += "<div class='aviso ok'>" + pcgIcono('check') + " Pagaste tu parte. Te avisamos cuando todos paguen y la reserva quede confirmada.</div>";
       if(acc.indexOf('data-pagar') >= 0) acc = C.puede ? C.selector + acc : "<div class='aviso warn'>Este club no está recibiendo pagos ahora. Escríbele al local.</div>";
       if(S.organizador) acc += "<button type='button' class='btn sec' data-cancelar='1'>Cancelar y liberar el horario</button>";
     } else if(S.estado === 'confirmada' || S.estado === 'completa'){
-      acc = "<div class='aviso ok'>✅ ¡Todos pagaron! La reserva quedó confirmada en la agenda del club.</div>"
+      acc = "<div class='aviso ok'>" + pcgIcono('check') + " ¡Todos pagaron! La reserva quedó confirmada en la agenda del club.</div>"
           + (S.comprobante ? "<a class='btn lg' href='" + esc(S.comprobante) + "'>Ver mi comprobante</a>" : '');
     } else {
       var dev = mis.filter(function(p){ return ['reembolsada', 'devolver', 'devuelta'].indexOf(p.estado) >= 0; });
@@ -215,7 +215,7 @@ _JS_PAG = r"""
     var el = $('dvReloj'); if(!el) return;
     if(S.estado !== 'abierta'){ el.textContent = ''; return; }
     var r = Math.max(0, Math.round((fin - Date.now()) / 1000)), h = Math.floor(r / 3600), m = Math.floor((r % 3600) / 60), s = r % 60;
-    el.innerHTML = '⏳ El horario está apartado por <b>' + (h ? h + ' h ' : '') + m + ' min ' + ('0' + s).slice(-2) + ' s</b> más. Si no pagan todos, se libera y se devuelve lo pagado.';
+    el.innerHTML = '' + pcgIcono("espera") + ' El horario está apartado por <b>' + (h ? h + ' h ' : '') + m + ' min ' + ('0' + s).slice(-2) + ' s</b> más. Si no pagan todos, se libera y se devuelve lo pagado.';
   }
   setInterval(tic, 1000);
   function refrescar(forzar){
@@ -269,7 +269,7 @@ _JS_PAG = r"""
         Culqi.close(); pcgCargando('Confirmando tu pago…');
         post('pagar', {partes: t.partes, token: tok, medio: medio}).then(function(p){
           pcgCargando(false); ocupado = false;
-          if(p.ok){ pcgToast ? pcgToast('¡Listo! Pagaste tu parte ✅') : null; refrescar(true); }
+          if(p.ok){ pcgToast ? pcgToast('¡Listo! Pagaste tu parte') : null; refrescar(true); }
           else { aviso(p.mensaje || ERR[p.error] || 'El pago no se pudo procesar.'); refrescar(true); }
         }).catch(function(){ pcgCargando(false); ocupado = false; aviso('No pudimos confirmar el pago. Recarga la página para ver su estado.'); });
       } else if(Culqi.error){ aviso((Culqi.error && Culqi.error.user_message) || 'No se pudo procesar el pago.'); }
@@ -305,7 +305,7 @@ _JS_PAG = r"""
       + "<ol class='vch-pasos'><li><b>Paga " + monto + "</b> con uno de estos medios del club:" + medios.map(datoMedio).join('') + "</li>"
       + "<li><b>¿Con qué pagaste?</b><div class='chips' id='vchMedios'>" + medios.map(function(m){ return "<button type='button' class='chip" + (m.tipo === elegido ? ' sel' : '') + "' data-t='" + esc(m.tipo) + "' aria-pressed='" + (m.tipo === elegido) + "'>" + esc(m.etiqueta || m.tipo) + "</button>"; }).join('') + "</div></li>"
       + "<li><label for='vchOp'><b>Número de operación</b></label><input id='vchOp' inputmode='text' autocomplete='off' maxlength='30' placeholder='Figura en tu comprobante'></li>"
-      + "<li><b>Foto o captura del comprobante</b><label class='vch-foto'><input type='file' id='vchFoto' accept='image/*'><span id='vchFotoTxt'>📷 Elegir foto</span></label><img id='vchPrev' class='vch-prev' alt='Vista previa del comprobante' hidden></li></ol>"
+      + "<li><b>Foto o captura del comprobante</b><label class='vch-foto'><input type='file' id='vchFoto' accept='image/*'><span id='vchFotoTxt'>" + pcgIcono('camara') + " Elegir foto</span></label><img id='vchPrev' class='vch-prev' alt='Vista previa del comprobante' hidden></li></ol>"
       + "<div class='estado bad' id='vchErr' role='alert'></div><button type='button' class='btn lg' id='vchEnviar'>Enviar comprobante</button>"
       + "<div class='sub vch-pie'>El club revisa tu pago; tu parte cuenta cuando lo apruebe.</div></div>";
     document.body.appendChild(ov); document.body.style.overflow = 'hidden';
@@ -323,7 +323,7 @@ _JS_PAG = r"""
     document.getElementById('vchFoto').addEventListener('change', function(ev){
       var f = ev.target.files && ev.target.files[0]; if(!f) return;
       document.getElementById('vchFotoTxt').textContent = 'Procesando…';
-      comprimir(f, function(u){ foto = u; document.getElementById('vchFotoTxt').textContent = u ? '📷 Cambiar foto' : '📷 Elegir foto';
+      comprimir(f, function(u){ foto = u; document.getElementById('vchFotoTxt').textContent = u ? 'Cambiar foto' : 'Elegir foto';
         var pv = document.getElementById('vchPrev'); if(u){ pv.src = u; pv.hidden = false; } else { pv.hidden = true; err(ERR.imagen_invalida); } });
     });
     document.getElementById('vchEnviar').addEventListener('click', function(){
@@ -335,8 +335,8 @@ _JS_PAG = r"""
       post('voucher', {partes: t.partes, medio: elegido, operacion: op, imagen: foto}).then(function(p){
         pcgCargando(false);
         if(p.ok){ cerrar(false);
-          if(p.tardio) pcgAvisar({titulo: 'Recibimos tu comprobante 🧾', mensaje: p.mensaje, icono: '🧾'});
-          else if(window.pcgToast) pcgToast('Recibimos tu comprobante 🧾');
+          if(p.tardio) pcgAvisar({titulo: 'Recibimos tu comprobante', mensaje: p.mensaje, icono: '🧾'});
+          else if(window.pcgToast) pcgToast('Recibimos tu comprobante');
           refrescar(true); return; }
         b.disabled = false; b.textContent = 'Enviar comprobante'; err(p.mensaje || ERR[p.error] || 'No pudimos enviar tu comprobante.');
         if(p.error === 'cerrada' || p.error === 'no_tomada') cerrar(false);
@@ -513,6 +513,28 @@ _PILL_PARTE = {"pagada": "pagaste", "en_revision": "comprobante en revisión", "
                "devolver": "el club te la devuelve", "devuelta": "el club la devolvió", "cobrando": "pagando…"}
 
 
+def enlace_comprobante(filas: list[dict], email: str) -> str:
+    """Acceso "Dividir pago con amigos" del comprobante: sale cuando ESTA
+    reserva se pagó (o se está pagando) dividida y quien mira organiza o pagó
+    una parte. Lleva a `/dividir/{token}` (enlace para compartir + quién pagó).
+    Una reserva ya pagada completa no se puede dividir después: el dinero ya
+    fue directo al club."""
+    email = (email or "").strip().lower()
+    ids = {str(f.get("id")) for f in (filas or [])}
+    if not email or not ids:
+        return ""
+    try:
+        if not dv.disponible():
+            return ""
+        for d in dv.de_email(email):
+            if d["estado"] in ("abierta", "completa", "confirmada") and ids & {str(i) for i in d["reserva_ids"]}:
+                return (f"<a class='btn sec' href='/dividir/{quote(d['token'], safe='')}'>"
+                        f"{iconos.svg('usuarios', 18)} Dividir pago con amigos</a>")
+    except Exception as ex:  # noqa: BLE001 — el comprobante nunca se cae por esto
+        print(f"[dividir] enlace del comprobante: {ex}", flush=True)
+    return ""
+
+
 def seccion_mis_reservas(email: str) -> str:
     """Pagos divididos donde organizo o pagué una parte (Mis reservas). La
     reserva confirmada es del organizador (`usuario`): a los amigos les sale
@@ -541,14 +563,14 @@ def seccion_mis_reservas(email: str) -> str:
             monto = sum(p["monto_centimos"] for p in mias)
             mi = f" · tu parte {_plata(monto, d['moneda'])} ({_PILL_PARTE.get(mias[0]['estado'], 'sin pagar')})"
         cuando = (f"{horarios.fecha_larga(str(res[0]['fecha']))} · {res[0]['hora_inicio']}" if res else "")
-        filas += (f"<a class='dvm' href='/dividir/{quote(d['token'], safe='')}'><span class='em' aria-hidden='true'>👥</span>"
+        filas += (f"<a class='dvm' href='/dividir/{quote(d['token'], safe='')}'><span class='em' aria-hidden='true'>{iconos.svg('usuarios', 22)}</span>"
                   f"<div style='min-width:0'><b>{e(_wr()._titulo_local(c) if c else 'Cancha')}</b>"
                   f"<div class='sub' style='margin:0;font-size:13px'>{e(quien)}{(' · ' + e(cuando)) if cuando else ''}"
                   f" · {pagadas} de {d['partes']} pagaron{e(mi)}</div></div><span class='pill {cls}'>{e(pill)}</span></a>")
         n += 1
     if not n:
         return ""
-    return ("<details class='viajes-det' open><summary><span class='ico'>👥</span> Pagos divididos <small>· " + str(n) + "</small></summary>"
+    return ("<details class='viajes-det' open><summary><span class='ico'>" + iconos.svg('usuarios', 18) + "</span> Pagos divididos <small>· " + str(n) + "</small></summary>"
             + filas + "<style>.dvm{display:flex;align-items:center;gap:10px;padding:10px 4px;border-top:1px solid var(--trazo);"
             "color:inherit;text-decoration:none}.dvm>div{flex:1}.dvm .em{font-size:20px}.dvm .pill{flex:none}</style></details>")
 
@@ -560,7 +582,7 @@ def aviso_devoluciones(email: str) -> str:
     n = len(dv.devoluciones_pendientes(email))
     if not n:
         return ""
-    return (f"<div class='aviso warn' style='margin:10px 0'>💸 Tienes {n} pago(s) de reservas divididas por devolver. "
+    return (f"<div class='aviso warn' style='margin:10px 0'>{iconos.svg('billete', 16)} Tienes {n} pago(s) de reservas divididas por devolver. "
             "<a href='/anfitrion/cobros-club/devoluciones'><b>Ver devoluciones</b></a></div>")
 
 
@@ -590,8 +612,8 @@ def pagina_devoluciones(request: Request) -> HTMLResponse:
         if p.get("tardio"):
             nota = _NOTA_TARDIO.get(str(p.get("nota") or ""), _NOTA_TARDIO["aprobado_tarde"])
         ver = (f"<a class='btn sec' href='/anfitrion/pagos-por-confirmar/{e(p['pago_manual_id'])}/imagen' target='_blank' "
-               "rel='noopener'>🧾 Ver comprobante</a>") if p.get("pago_manual_id") else ""
-        botones = (f"<button type='button' class='btn' data-dev='{e(p['id'])}' data-acc='devuelta'>✅ Ya lo devolví</button>"
+               "rel='noopener'>" + iconos.svg('recibo', 16) + " Ver comprobante</a>") if p.get("pago_manual_id") else ""
+        botones = (f"<button type='button' class='btn' data-dev='{e(p['id'])}' data-acc='devuelta'>Ya lo devolví</button>"
                    + (f"<button type='button' class='btn sec' data-dev='{e(p['id'])}' data-acc='no_recibido'>No recibí ese pago</button>"
                       if p.get("nota") == "sin_revisar" else "") + ver)
         donde = "pago fuera de plazo" if p.get("tardio") else f"parte {p['n'] + 1} de {d['partes']}"

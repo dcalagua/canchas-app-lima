@@ -212,7 +212,8 @@ def _nav(ses: dict, ruta: str) -> str:
             cnt = (f"<span class='anf-cnt' aria-label='{n} {'pago' if n == 1 else 'pagos'} por confirmar'>"
                    f"{n if n < 100 else '99+'}</span>")
         out += (f"<a class='anf-tab{' sel' if sel else ''}' data-tab='{k}' href='{href}'"
-                + (" aria-current='page'" if sel else "") + f">{e(txt)}{cnt}</a>")
+                + (" aria-current='page'" if sel else "")
+                + (">" + (f"<span class='l'>{e(txt)}</span><span class='c' aria-hidden='true'>Publicar</span>" if k == "publicar" else e(txt)) + f"{cnt}</a>"))
     mods = menu_html(ses, ruta)
     if mods:
         en_modulo = not any(p[3] for p in planos) and "anf-dd-it sel" in mods
@@ -314,6 +315,9 @@ body.pcg-anf .anf-hola{color:var(--anf-texto);letter-spacing:-.01em}
   .anf-dd-it .tx small{white-space:normal}
 }
 @media(max-width:360px){.anf-modo .l{display:none}.anf-modo .c{display:inline}}
+/* v3.5: "Publicar cancha" → "Publicar" en pantallas chicas y aviso de que hay más pestañas a los lados */
+.anf-tab .c{display:none}
+@media(max-width:430px){.anf-tab .l{display:none}.anf-tab .c{display:inline}}
 """
 
 JS = r"""

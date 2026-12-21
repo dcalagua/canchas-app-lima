@@ -71,7 +71,7 @@ def test_tablero_con_cifras_reales_y_cobrado_por_moneda(cli):
     tarjetas = re.findall(r"<article class='anf-res-card' data-pagado='(\d)'>(.*?)</article>", h, re.S)
     assert [p for p, _ in tarjetas].count("0") == 1 and len(tarjetas) == 3
     impaga = next(t for p, t in tarjetas if p == "0")
-    assert "Lucía Ramírez" in impaga and "data-pagar='r_c_lima_" in impaga and "data-v='1'" in impaga
+    assert "Lucía Ramírez" in impaga and "data-cobrar='r_c_lima_" in impaga and "data-monto='S/ 90'" in impaga
     assert not any("data-pagar" in t for p, t in tarjetas if p == "1")
     # Pendientes: comprobantes, próximas reservas (de verdad) y la cancha en verificación.
     assert "2 comprobantes por revisar" in h and "Tenis 1 · Club Quito" not in h.split("Solicitudes nuevas")[1][:10]

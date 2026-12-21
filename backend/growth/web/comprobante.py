@@ -21,6 +21,7 @@ from pagos import devoluciones as _dev
 from urllib.parse import quote
 
 from web import beneficios, datos, horarios, iconos, pago_hospedado, sesion, ui
+from web import dividir_pago as _dividir_web  # noqa: E402 — acceso al pago dividido
 from pagos import cobro_directo as _cd
 from web.ui import e
 from config import MARCA  # noqa: E402 — nombre y dominio de marca (un solo lugar)
@@ -50,7 +51,7 @@ def _cabecera_revision(ref: str, v: dict | None) -> str:
         except (TypeError, ValueError):
             vence = ""
     op = f" (operación {e(v.get('operacion'))})" if v and v.get("operacion") else ""
-    return ("<div style='font-size:44px' aria-hidden='true'>⏳</div><h1>Pago en revisión del club</h1>"
+    return ("<div class='cp-burb' aria-hidden='true'>" + iconos.svg('espera', 30) + "</div><h1>Pago en revisión del club</h1>"
             f"<p class='sub'>Subiste tu comprobante{op}. El club lo confirmará{vence} y te avisaremos. "
             f"Tu horario sigue apartado.</p><p class='sub'>Reserva <b>{e(ref)}</b></p>")
 
@@ -62,7 +63,7 @@ def _pagina_pago_caido(ref: str, v: dict, ses: dict | None) -> HTMLResponse:
     rech = v.get("estado") == "rechazado"
     motivo = MOTIVO_RECHAZO.get(v.get("motivo_rechazo") or "", v.get("motivo_rechazo") or "") if rech else "El club no lo revisó a tiempo."
     cuerpo = ("<div style='max-width:560px;margin:26px auto 0'><div class='panel' style='text-align:center'>"
-              "<div style='font-size:44px' aria-hidden='true'>🧾</div>"
+              "<div class='cp-burb' aria-hidden='true'>" + iconos.svg('recibo', 30) + "</div>"
               f"<h1>{'El club no confirmó tu pago' if rech else 'Tu pago no se revisó a tiempo'}</h1>"
               f"<p class='sub'>{e(c.get('nombre') or 'Cancha')}{(' · ' + e(c.get('club'))) if c.get('club') else ''}</p>"
               f"<div class='cl-aviso bad' style='text-align:left;margin-top:14px'><b>{e(motivo)}</b>"
@@ -295,6 +296,7 @@ def pagina_comprobante(ref: str, request: Request = None, enviado: str = "", cam
         + "<div class='acciones cp-acc'>"
         f"<a class='btn' href='/mis-reservas'>{iconos.svg('calendario', 18)} Mis reservas</a>"
         + _chat_club(c, ses)
+        + (_dividir_web.enlace_comprobante(filas, (ses or {}).get("email") or "") if ses else "")
         + "</div>"
         "<div class='acciones'>"
         f"<a class='btn sec' href='/reserva/{e(ref)}.ics'>{iconos.svg('calendario', 18)} Agregar al calendario</a>"
