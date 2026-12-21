@@ -366,7 +366,8 @@ def canjes_de_puntos(email: str) -> list[dict]:
 # ── Piezas comunes de página ──────────────────────────────────────────────────
 
 _CSS = """
-.bil{max-width:760px;margin:18px auto 80px}
+.bil{max-width:1120px;margin:18px auto 80px}
+.bil-pais{max-width:640px}
 .bil h1{font-size:28px;margin:0 0 6px;letter-spacing:-.3px}
 .bil-nav{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 12px;margin:0 0 6px;scrollbar-width:none}
 .bil-nav::-webkit-scrollbar{display:none}
@@ -388,12 +389,12 @@ _CSS = """
 .bil-card.bajo{background:#FEF0ED;border-color:#F3C6BA;color:#C13515}
 .bil-card.recibir{background:#EAF7EF;border-color:#BFE3CD}
 .bil-card.recibir .val{color:#16804A}
-.bil-card.warn{background:#FFF4E5;border-color:#F3D9B0;color:#B25E09}
-.bil-card.promo{background:#FFF4E5;border-color:#F3D9B0;color:#B25E09;font-weight:800}
+.bil-card.warn{background:#FFF4E5;border-color:#F3D9B0;color:#9A4F08}
+.bil-card.promo{background:#FFF4E5;border-color:#F3D9B0;color:#9A4F08;font-weight:800}
 .bil-acc{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:16px 0 6px}
 .bil-acc a,.bil-acc button{display:flex;flex-direction:column;align-items:center;gap:8px;background:#fff;border:1px solid #E5E9F5;font:inherit;color:#1B2140;text-decoration:none;cursor:pointer;padding:14px 4px;border-radius:14px;position:relative;min-width:0}
 .bil-acc a:hover,.bil-acc button:hover{border-color:#CFD7EC;box-shadow:0 1px 3px rgba(27,33,64,.06),0 4px 12px rgba(48,86,237,.05)}
-.bil-acc .bur{width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:20px;background:#F3F5FF !important;color:#3056ED}
+.bil-acc .bur{width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:20px;background:#F3F5FF;color:#3056ED}
 .bil-acc small{font-size:12px;font-weight:700;text-align:center;line-height:1.15}
 .bil-acc .ins{position:absolute;top:6px;left:calc(50% + 10px);background:#3056ED;color:#fff;border:1.5px solid #fff;border-radius:99px;font-size:12px;font-weight:800;padding:1px 6px}
 .bil-cupon{margin:6px 0 4px;text-align:center}
@@ -408,7 +409,7 @@ _CSS = """
 .bil-rec .otro{display:none;margin-top:12px;gap:8px;align-items:center}
 .bil-rec .otro.on{display:flex}
 .bil-rec .otro input{max-width:180px}
-.bil-rec .bono{margin-top:10px;font-size:13.5px;font-weight:700;color:#B25E09;display:none}
+.bil-rec .bono{margin-top:10px;font-size:13.5px;font-weight:700;color:#9A4F08;display:none}
 .bil-rec .err{color:var(--bad-fg);font-size:13.5px;margin-top:10px;display:none}
 .bil-rec .btn.lg{margin-top:14px}
 .bmov{border:1px solid var(--trazo);border-radius:16px;margin-bottom:10px;background:#fff}
@@ -444,7 +445,7 @@ _CSS = """
 .pts-top .n{font-size:48px;font-weight:800;letter-spacing:-1px;line-height:1.1;margin:6px 0;color:#1B2140}
 .pts-top .v{font-size:14px}
 .pts-top .c{color:#5A6278;font-size:12.5px;margin-top:4px}
-.pts-pend{background:#FFF4E5;color:#B25E09;border-radius:12px;padding:10px 12px;font-weight:700;font-size:13px;margin-top:10px;line-height:1.35}
+.pts-pend{background:#FFF4E5;color:#9A4F08;border-radius:12px;padding:10px 12px;font-weight:700;font-size:13px;margin-top:10px;line-height:1.35}
 .pts-como{background:#F3F5FF;border-radius:14px;padding:14px;margin-top:14px;font-size:13px;line-height:1.55}
 .pts-como b{font-size:14px}
 .pts-como summary{cursor:pointer;list-style:none;min-height:32px;display:flex;align-items:center}.pts-como summary::after{content:'⌄';margin-left:auto;font-size:18px}
@@ -469,6 +470,9 @@ _CSS = """
 .est-tabla th,.est-tabla td{padding:8px 6px;border-bottom:1px solid #E5E9F5;text-align:left;vertical-align:top}
 .est-tabla td.m{text-align:right;white-space:nowrap;font-weight:700}
 .est-wrap{overflow-x:auto}
+/* Celular: saldo → avisos → accesos y recarga → movimientos, en una columna. */
+@media(max-width:959px){.bil-dos,.bil-dos>.jg-col{display:contents}.bil:has(.bil-dos){display:flex;flex-direction:column}.bil:has(.bil-dos)>*{min-width:0}
+  .bil-dos .bil-avisos{order:1}.bil-dos .bil-acc{order:2}.bil-dos .bil-cupon{order:3}.bil-dos .bil-rec{order:4}.bil-dos .bil-movs{order:5}}
 @media(max-width:560px){.bil h1{font-size:24px}.bil-saldo .monto{font-size:32px}.bmov .rec{margin-left:12px}.pag-res{grid-template-columns:minmax(0,1fr)}.bil-rec{padding:16px 14px}}
 @media print{.cab,header,footer,.bil-nav,.no-print{display:none!important}.bil{margin:0;max-width:none}body{background:#fff}}
 """
@@ -703,7 +707,7 @@ def pagina_billetera(request: Request) -> HTMLResponse:
         f"<div class='monto'>{e(_dinero(sim, saldo))}</div>"
         "<div class='txt'>Es tu saldo único: el mismo de la app, para tus reservas, tus canchas y academias. "
         "Las comisiones de cada reserva se descuentan de aquí.</div>"
-        "<a class='btn' href='#recargar'>＋ Recargar saldo</a></div>")
+        f"<a class='btn' href='#recargar'>{_ic('mas')} Recargar saldo</a></div>")
     avisos = ""
     if regalo > 0:
         avisos += (f"<div class='bil-card regalo'><span class='em'>{_ic('regalo')}</span><span class='tx'>Tienes {e(_dinero(sim, regalo))} de saldo "
@@ -734,11 +738,11 @@ def pagina_billetera(request: Request) -> HTMLResponse:
     ins = f"<span class='ins'>{'999+' if puntos > 999 else puntos}</span>" if puntos > 0 else ""
     acciones = (
         "<div class='bil-acc'>"
-        f"<a href='#recargar'><span class='bur' style='background:#7E98FF24'>{_ic('mas')}</span><small>Recargar</small></a>"
+        f"<a href='#recargar'><span class='bur'>{_ic('mas')}</span><small>Recargar</small></a>"
         "<a href='/cuenta/tarjetas'>"
-        f"<span class='bur' style='background:#2442C41F'>{_ic('tarjeta')}</span><small>Tarjetas</small></a>"
-        f"<a href='/mis-puntos'><span class='bur' style='background:#B089081F'>{_ic('estrella')}</span>{ins}<small>Puntos</small></a>"
-        f"<a href='/mi-billetera/estado-de-cuenta'><span class='bur' style='background:#2442C41F'>{_ic('recibo')}</span><small>Estado<br>de cuenta</small></a>"
+        f"<span class='bur'>{_ic('tarjeta')}</span><small>Tarjetas</small></a>"
+        f"<a href='/mis-puntos'><span class='bur'>{_ic('estrella')}</span>{ins}<small>Puntos</small></a>"
+        f"<a href='/mi-billetera/estado-de-cuenta'><span class='bur'>{_ic('recibo')}</span><small>Estado<br>de cuenta</small></a>"
         "</div>")
     cupon = (f"<details class='bil-cupon'><summary>{_ic('bono')} ¿Tienes un cupón? Canjéalo aquí</summary>"
              "<form id='formCupon' autocomplete='off'><input id='codCupon' maxlength='24' placeholder='CÓDIGO' aria-label='Código del cupón'>"
@@ -806,14 +810,15 @@ def pagina_billetera(request: Request) -> HTMLResponse:
            "pasarela": pas_h, "pasarelaNombre": pago_hospedado.nombre_pasarela(pas_h) if pas_h else "",
            "recargaOk": _recarga_ok(request, email)}
     cuerpo = (f"<style>{_CSS}</style><div class='bil'>{_nav('billetera')}<h1>Mi billetera</h1>"
-              + tarjeta + avisos + acciones + cupon + recargar
-              + f"<h2 style='margin-top:30px'>Movimientos</h2>{lista}"
+              + f"<div class='jg-dos bil-dos'><div class='jg-col'>{tarjeta}{acciones}{cupon}{recargar}</div><div class='jg-col'>"
+              + (f"<div class='bil-avisos'>{avisos}</div>" if avisos else "")
+              + f"<section class='bil-movs'><h2>Movimientos</h2>{lista}"
               + "<p class='sub' style='font-size:13px;margin-top:18px'>¿Buscas lo que pagaste en reservas y academias? "
-                "Está en <a href='/mis-pagos'>Mis pagos</a>.</p></div>"
+                "Está en <a href='/mis-pagos'>Mis pagos</a>.</p></section></div></div></div>"
               + f"<script>window.__billetera={ui.json_js(cfg)};</script><script>{_JS_BILLETERA}</script>")
     # Culqi ya no va en <head> (bloqueaba la página ~0,3-0,8 s): lo carga el JS tras el `load`.
     head = "<link rel='preconnect' href='https://checkout.culqi.com'>" if con_culqi else ""
-    return ui.shell("Mi billetera", cuerpo, sesion=ses, titulo_tab=f"Mi billetera · {MARCA}", extra_head=head)
+    return ui.shell("Mi billetera", cuerpo, sesion=ses, titulo_tab=f"Mi billetera · {MARCA}", extra_head=head, ancho=True)
 
 
 def _recarga_ok(request: Request, email: str) -> dict | None:
@@ -856,7 +861,7 @@ def pagina_estado_cuenta(request: Request) -> HTMLResponse:
               f"<div class='no-print' style='display:flex;gap:10px;flex-wrap:wrap'><button class='btn' onclick='window.print()'>{_ic('imprimir')} Imprimir / guardar PDF</button>"
               "<a class='btn sec' href='/mi-billetera'>‹ Volver a Mi billetera</a></div>"
               f"{tabla}<p class='sub' style='font-size:12px;margin-top:14px'>Documento generado por {MARCA}. No es un comprobante tributario.</p></div>")
-    return ui.shell("Estado de cuenta", cuerpo, sesion=ses, titulo_tab=f"Estado de cuenta · {MARCA}")
+    return ui.shell("Estado de cuenta", cuerpo, sesion=ses, titulo_tab=f"Estado de cuenta · {MARCA}", ancho=True)
 
 
 @router.post("/web/billetera/recargar")
@@ -1021,11 +1026,11 @@ def _tarjeta_pago(p: dict) -> str:
     if p["estado"] == "bono":
         color, ic, mt, sub = "#2442C4", f"{_ic('bono')}", "Con bono", f"{p['sub']} · descontado de tu bono"
     elif p["estado"] == "pendiente":
-        color, ic, mt, sub = "#C13515", f"{_ic('espera')}", _dinero(sim, p["monto"]), f"{p['sub']} · por pagar en la cancha"
+        color, ic, mt, sub = "#9A4F08", f"{_ic('espera')}", _dinero(sim, p["monto"]), f"{p['sub']} · por pagar en la cancha"
     elif p["estado"] == "pendiente_aca":
-        color, ic, mt, sub = "#C13515", f"{_ic('espera')}", _dinero(sim, p["monto"]), f"{p['sub']} · por pagar" if p["sub"] else "Por pagar"
+        color, ic, mt, sub = "#9A4F08", f"{_ic('espera')}", _dinero(sim, p["monto"]), f"{p['sub']} · por pagar" if p["sub"] else "Por pagar"
     else:
-        color, ic, mt, sub = "#3056ED", p.get("em") or f"{_ic('check')}", f"− {_dinero(sim, p['monto'])}", p["sub"]
+        color, ic, mt, sub = "#C13515", p.get("em") or f"{_ic('check')}", f"− {_dinero(sim, p['monto'])}", p["sub"]
     inner = (f"<span class='ic' style='background:{color}1F'>{ic}</span><span class='tx'><b>{e(p['titulo'])}</b>"
              f"<small>{e(sub)}</small></span><span class='mt' style='color:{color}'>{e(mt)}"
              + ("<small>Comprobante ›</small>" if p["href"] and p["href"] != "/mi-billetera" else "") + "</span>")
@@ -1054,7 +1059,7 @@ def pagina_mis_pagos(request: Request) -> HTMLResponse:
             dst[p["moneda"]] = dst.get(p["moneda"], 0.0) + p["monto"]
         fmt = lambda d: " · ".join(_dinero(k, v) for k, v in d.items()) or "—"  # noqa: E731
         resumen = (f"<div class='pag-res'><div><small>Total pagado</small><b>{e(fmt(pag))}</b></div>"
-                   f"<div><small>Por pagar</small><b style='color:#C13515'>{e(fmt(pen))}</b></div>"
+                   f"<div><small>Por pagar</small><b style='color:#9A4F08'>{e(fmt(pen))}</b></div>"
                    f"<div><small>Movimientos</small><b>{len(pagos)}</b></div></div>")
         lista, dia = "", None
         for p in pagos:
@@ -1069,7 +1074,7 @@ def pagina_mis_pagos(request: Request) -> HTMLResponse:
               + resumen
               + (f"<div class='no-print' style='margin:4px 0 6px'><button class='btn sec chico' onclick='window.print()'>{_ic('imprimir')} Imprimir / guardar PDF</button></div>" if pagos else "")
               + lista + f"<p class='sub' style='font-size:12px;margin-top:16px'>Documento generado por {MARCA}. No es un comprobante tributario.</p></div>")
-    return ui.shell("Mis pagos", cuerpo, sesion=ses, titulo_tab=f"Mis pagos · {MARCA}")
+    return ui.shell("Mis pagos", cuerpo, sesion=ses, titulo_tab=f"Mis pagos · {MARCA}", ancho=True)
 
 
 # ── /mis-puntos ───────────────────────────────────────────────────────────────
@@ -1128,7 +1133,7 @@ def pagina_mis_puntos(request: Request) -> HTMLResponse:
             f"<br>• Tus reservas en {e(PAISES[iso]['moneda'])} también suman (1 punto por cada {e(PAISES[iso]['moneda'])} 1); "
             "el canje hoy aplica al pagar en línea reservas en soles (Perú).")
     cuerpo = (
-        f"<style>{_CSS}</style><div class='bil'>{_nav('puntos')}<h1>Mis puntos</h1>"
+        f"<style>{_CSS}</style><div class='bil'>{_nav('puntos')}<h1>Mis puntos</h1><div class='jg-dos'><div class='jg-col'>"
         f"<div class='pts-top'><div class='t'>{_ic('estrella')} Puntos {MARCA}</div><div class='n'>{disponibles}</div>"
         + (f"<div class='v'>Valen S/ {valor:.2f} en descuentos al reservar en línea</div>" if iso == "PE"
            else "<div class='v'>Se canjean como descuento en reservas pagadas en línea en soles (Perú)</div>")
@@ -1143,10 +1148,10 @@ def pagina_mis_puntos(request: Request) -> HTMLResponse:
           f"(un canje por reserva; no aplica con seña, bono ni premio de fidelidad). El descuento lo pone {MARCA}, no el local.<br>"
           "• Si cancelas a tiempo una reserva en la que usaste puntos, los recuperas."
         + otra + "</details>"
-        "<h2>Historial (últimos 12 meses)</h2>" + lista
+        "</div><div class='jg-col'><h2>Historial (últimos 12 meses)</h2>" + lista
         + "<p class='sub' style='font-size:13px;margin-top:18px'><a href='/mis-reservas'>Mis reservas</a> · "
-          "<a href='/mi-billetera'>Mi billetera</a></p></div>")
-    return ui.shell("Mis puntos", cuerpo, sesion=ses, titulo_tab=f"Mis puntos · {MARCA}")
+          "<a href='/mi-billetera'>Mi billetera</a></p></div></div></div>")
+    return ui.shell("Mis puntos", cuerpo, sesion=ses, titulo_tab=f"Mis puntos · {MARCA}", ancho=True)
 
 
 # ── /mi-pais ──────────────────────────────────────────────────────────────────
@@ -1177,10 +1182,10 @@ def pagina_mi_pais(request: Request) -> HTMLResponse:
     extra = ("<p class='sub' style='font-size:12.5px;text-align:center'>Tienes canchas registradas: mientras no recargues, "
              "tu billetera sigue la moneda del país de tu cancha.</p>" if canchas else "")
     cuerpo = (
-        f"<style>{_CSS}</style><div class='bil'>{_nav('pais')}<h1>Mi país</h1>"
+        f"<style>{_CSS}</style><div class='bil'>{_nav('pais')}<h1>Mi país</h1><div class='bil-pais'>"
         f"<div class='pais-actual'>{ui.bandera(iso)}<div><b>{e(P['nombre'])} · {e(P['moneda'])}</b>"
         f"<small>{e(nota)} Recargas con {e(P['pasarela_nombre'])}.</small></div></div>"
-        f"<div style='margin-top:14px'>{aviso}</div><div class='pais-chips'>{chips}</div>{extra}</div>"
+        f"<div style='margin-top:14px'>{aviso}</div><div class='pais-chips'>{chips}</div>{extra}</div></div>"
         "<script>(function(){ document.querySelectorAll('.pais-chips [data-iso]').forEach(function(b){ b.addEventListener('click', function(){\n"
         "  if(b.classList.contains('sel') || b.disabled) return;\n"
         "  var nom = b.textContent.replace('✓','').trim();\n"
@@ -1193,7 +1198,7 @@ def pagina_mi_pais(request: Request) -> HTMLResponse:
         "        else { pcgAvisar({titulo: 'No se pudo cambiar', icono: '👛', confirmar: 'Entendido', mensaje: p.mensaje || 'Intenta de nuevo.'}); }\n"
         "      }).catch(function(){ pcgCargando(false); pcgToast('Sin conexión. Intenta de nuevo.'); });\n"
         "  }); }); }); })();</script>")
-    return ui.shell("Mi país", cuerpo, sesion=ses, titulo_tab=f"Mi país · {MARCA}")
+    return ui.shell("Mi país", cuerpo, sesion=ses, titulo_tab=f"Mi país · {MARCA}", ancho=True)
 
 
 @router.post("/web/mi-pais")

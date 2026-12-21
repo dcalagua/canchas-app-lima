@@ -588,7 +588,7 @@ _CSS = """
 .tn .ros li{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px solid #F6F8FC}
 .tn .ros li span:first-child{min-width:0;overflow-wrap:anywhere}
 .tn .pg{color:var(--ok-fg);font-weight:700;font-size:12px;white-space:nowrap}
-.tn .np{color:#B25E09;font-weight:700;font-size:12px;white-space:nowrap}
+.tn .np{color:#9A4F08;font-weight:700;font-size:12px;white-space:nowrap}
 .tn .motivo{background:#F6F8FC;border-radius:12px;padding:10px;color:var(--tenue);font-size:13px;margin-top:10px}
 .tn .doc{background:#F6F8FC;border-radius:14px;padding:12px 14px;margin-top:12px}
 .tn .doc.ok{background:var(--ok-bg);color:var(--ok-fg);font-weight:700}
@@ -770,7 +770,7 @@ def pagina_torneo(request: Request, cid: str, equipo: str = "") -> HTMLResponse:
     invitado = L.equipo_por_codigo(c, equipo) if (futbol and equipo) else None
     if futbol:
         if equipo and invitado is None:
-            partes.append("<div class='card'><p class='sub' style='color:#B25E09;margin:0'>El código de equipo del enlace ya no es válido: pídele a tu capitán el enlace actualizado.</p></div>")
+            partes.append("<div class='card'><p class='sub' style='color:#9A4F08;margin:0'>El código de equipo del enlace ya no es válido: pídele a tu capitán el enlace actualizado.</p></div>")
         if invitado is not None:
             partes.append("<div class='card invita'><h2>Te invitaron al equipo «" + e(invitado.get("nombre") or "") + "»</h2>"
                           f"<div class='eqs' style='grid-template-columns:1fr'>{_equipo_html(c, invitado, email, es_dueno, invitado=True)}</div></div>")
@@ -844,7 +844,7 @@ function documento(para){ if(tok[para]) return Promise.resolve(tok[para]);
     pcgCargando(false);
     if(!j.ok){ err.textContent = j.mensaje || 'No se pudo verificar.'; return null; }
     var conf = j.nombre ? pcgConfirmar({titulo: para === 'hijo' ? '¿Es tu hijo(a)?' : '¿Eres tú?', icono: '🪪',
-        html: "<p class='sub' style='margin:0 0 8px'>El registro dice:</p><div style='background:#EAF7EF;border-radius:14px;padding:12px;text-align:left'><b>" + esc(j.nombre) + "</b>" +
+        html: "<p class='sub' style='margin:0 0 8px'>El registro dice:</p><div style='background:#F3F5FF;border-radius:14px;padding:12px;text-align:left'><b>" + esc(j.nombre) + "</b>" +
               (j.edad != null ? "<div style='font-size:13px;color:#5A6278'>" + j.edad + " años</div>" : '') + "</div>",
         confirmar: para === 'hijo' ? 'Sí, es él/ella' : 'Sí, soy yo', cancelar: 'No, corregir'}) : Promise.resolve(true);
     return conf.then(function(ok){ if(!ok){ num.value = ''; num.focus(); return null; }

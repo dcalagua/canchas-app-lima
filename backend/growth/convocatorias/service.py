@@ -124,8 +124,10 @@ def _ordenar(conv: Convocatoria, inscripciones: list[Inscripcion],
     return sorted(inscripciones, key=lambda i: i.creado_en)
 
 
-def _resolver(conv: Convocatoria) -> tuple[list[Inscripcion], list[Inscripcion]]:
-    """Devuelve (confirmados, lista_espera) ordenados para mostrar.
+def _resolver(conv: Convocatoria,
+              activas: list[Inscripcion] | None = None) -> tuple[list[Inscripcion], list[Inscripcion]]:
+    """Devuelve (confirmados, lista_espera) ordenados para mostrar. `activas` =
+    inscripciones ya leídas (listados); sin ella se buscan aquí.
 
     - Cerrada: refleja la asignación congelada (por `posicion`), auto-promoviendo
       si alguien canceló después.
@@ -133,7 +135,7 @@ def _resolver(conv: Convocatoria) -> tuple[list[Inscripcion], list[Inscripcion]]
     - Abierta + sorteo/equidad: nadie confirmado aún (todos "en la bolsa"); se
       resuelve al cerrar. Se listan como espera provisional por orden de llegada.
     """
-    activas = _inscripciones(conv.id)
+    activas = _inscripciones(conv.id) if activas is None else activas
     if conv.estado == "cerrada":
         ordenadas = sorted(
             activas, key=lambda i: (i.posicion if i.posicion is not None else 10**9,
@@ -149,16 +151,18 @@ def _resolver(conv: Convocatoria) -> tuple[list[Inscripcion], list[Inscripcion]]
     return [], sorted(activas, key=lambda i: i.creado_en)
 
 
-def _estado_socio(conv: Convocatoria, socio_id: str) -> dict:
+def _estado_socio(conv: Convocatoria, socio_id: str,
+                  activas: list[Inscripcion] | None = None) -> dict:
     """Estado efectivo de un socio en una convocatoria, para la ficha del jugador."""
-    ins = next((i for i in _inscripciones(conv.id) if i.socio_id == socio_id), None)
+    activas = _inscripciones(conv.id) if activas is None else activas
+    ins = next((i for i in activas if i.socio_id == socio_id), None)
     if not ins:
         return {"estado_efectivo": "sin_inscripcion", "posicion": None,
                 "cupos": conv.cupos}
     if conv.estado == "abierta" and modo_efectivo(conv) in ("sorteo", "equidad"):
         return {"estado_efectivo": "en_bolsa", "posicion": None,
-                "cupos": conv.cupos, "inscritos": len(_inscripciones(conv.id))}
-    conf, espera = _resolver(conv)
+                "cupos": conv.cupos, "inscritos": len(activas)}
+    conf, espera = _resolver(conv, activas)
     for pos, i in enumerate(conf, start=1):
         if i.socio_id == socio_id:
             return {"estado_efectivo": "confirmado", "posicion": pos,
@@ -333,14 +337,22 @@ def detalle(conv_id: int) -> dict:
     }
 
 
-def listar(club_id: str | None = None, estado: str | None = None) -> list[dict]:
+def listar(club_id: str | None = None, estado: str | None = None,
+           socio_id: str | None = None) -> list[dict]:
+    """Convocatorias, las más nuevas primero. Con `socio_id`, cada fila trae su
+    `mi_estado` (así un listado no consulta convocatoria por convocatoria)."""
+    por_conv: dict[int, list[Inscripcion]] = {}
+    for i in stores.inscripciones:
+        if i.estado != "cancelado":
+            por_conv.setdefault(i.convocatoria_id, []).append(i)
     filas = []
     for c in stores.convocatorias:
         if club_id and c.club_id != club_id:
             continue
         if estado and c.estado != estado:
             continue
-        conf, espera = _resolver(c)
+        activas = por_conv.get(c.id, [])
+        conf, espera = _resolver(c, activas)
         d = como_dict(c)
         d.update({
             "modo_efectivo": modo_efectivo(c),
@@ -348,8 +360,10 @@ def listar(club_id: str | None = None, estado: str | None = None) -> list[dict]:
             "confirmados_n": len(conf),
             "espera_n": len(espera),
             "cupos_libres": max(0, c.cupos - len(conf)),
-            "total_inscritos": len(_inscripciones(c.id)),
+            "total_inscritos": len(activas),
         })
+        if socio_id:
+            d["mi_estado"] = _estado_socio(c, socio_id, activas)["estado_efectivo"]
         filas.append(d)
     filas.sort(key=lambda d: d.get("creado_en") or "", reverse=True)
     return filas

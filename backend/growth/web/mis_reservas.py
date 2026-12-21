@@ -22,7 +22,7 @@ from config import MARCA  # noqa: E402 — nombre y dominio de marca (un solo lu
 from web.comun import dep_attr, PLAY_URL, _deporte, _fotos, _moneda_de, _pais_de
 from web.ficha import _titulo_local
 from web.cancelacion import JS_CANCELAR, _MODAL_CANCELAR, _boton_cancelar
-from web.jugador_ui import ic as _ic  # íconos de línea (rediseño v3)
+from web.jugador_ui import burbuja as _burbuja, ic as _ic  # íconos de línea (rediseño v3)
 
 router = APIRouter()
 
@@ -76,8 +76,8 @@ def _jr_js() -> str:
 def _tarjeta_viaje(r: dict, c: dict | None, hoy: str, ses: dict | None, pago_club: dict | None = None,
                    mis_est: dict | None = None) -> str:
     """Tarjeta tipo "Viajes" de Airbnb: foto cuadrada · cancha · fecha y hora ·
-    avatar del jugador · estado; clic = detalle/comprobante. Las próximas llevan
-    "Cancelar"."""
+    avatar del jugador · estado. "Ver comprobante" se estira sobre toda la tarjeta
+    (`.vlk::after`) y las acciones (Cancelar, Calificar) quedan por encima."""
     sim = r.get("moneda") or (c and _moneda_de(c)[0]) or "S/"
     estado = str(r.get("estado") or "")
     en_revision = estado == "nueva" and not r.get("pagado") and str(r.get("medio_pago") or "") == datos.MEDIO_HOLD_VOUCHER
@@ -95,7 +95,8 @@ def _tarjeta_viaje(r: dict, c: dict | None, hoy: str, ses: dict | None, pago_clu
     pasada = str(r.get("fecha") or "") < hoy
     nombre = (c or {}).get("nombre") or "Cancha"
     con_comprobante = bool(r.get("pagado") or estado == "confirmada" or en_revision)
-    href = f"/reserva/{e(ref)}" if con_comprobante else (f"/reservar/{e(c['id'])}" if c else "#")
+    href = f"/reserva/{e(ref)}" if con_comprobante else (f"/reservar/{e(c['id'])}" if c else "")
+    ver = "Ver comprobante" if con_comprobante else "Ver cancha"
     fs = _fotos(c) if c else []
     if fs:
         foto = miniaturas.img(fs[0], sizes=miniaturas.SIZES_MINI, dims=False)
@@ -104,7 +105,7 @@ def _tarjeta_viaje(r: dict, c: dict | None, hoy: str, ses: dict | None, pago_clu
                 f"data-lat='{c.get('lat')}' data-lng='{c.get('lng')}'{dep_attr(c.get('deporte'))}>{_deporte(c.get('deporte'))[1]}</div>")
     else:
         foto = f"<div class='sinfoto'>{_ic('cancha')}</div>"
-    avatar = (f"<img class='av' src='{e(ses.get('foto'))}' alt=''>" if ses and ses.get("foto")
+    avatar = (f"<img class='av' src='{e(ses.get('foto'))}' alt='' referrerpolicy='no-referrer'>" if ses and ses.get("foto")
               else f"<span class='av ini'>{e(((ses or {}).get('nombre') or (ses or {}).get('email') or '?')[:1].upper())}</span>")
     cuando = f"{horarios.fecha_larga(str(r.get('fecha') or ''))} · {e(r.get('hora_inicio'))}–{e(r.get('hora_fin'))}"
     if int(r.get("turnos") or 1) > 1:
@@ -114,15 +115,16 @@ def _tarjeta_viaje(r: dict, c: dict | None, hoy: str, ses: dict | None, pago_clu
     if pasada and c and mis_est is not None and estado not in ("noShow", "cancelada", "nueva"):
         from web import jugador_resenas as _jr
         cancelar = _jr.boton(c["id"], _titulo_local(c), int(mis_est.get(c["id"]) or 0))
-    return (f"<a class='viaje{' pasada' if pasada else ''}' href='{href}' data-lat='{(c or {}).get('lat') or ''}' data-lng='{(c or {}).get('lng') or ''}' "
+    acciones = (f"<a class='lnk vlk' href='{href}' aria-label='{ver}: {e(nombre)}, {cuando}'>{ver}</a>" if href else "") + cancelar
+    return (f"<article class='viaje{' pasada' if pasada else ''}' data-lat='{(c or {}).get('lat') or ''}' data-lng='{(c or {}).get('lng') or ''}' "
             f"data-nombre='{e(nombre)}' data-cuando='{e(cuando)}'>"
             f"<div class='vfoto'>{foto}</div>"
             f"<div class='vtxt'><b>{e(nombre)}</b><div class='sub' style='margin:2px 0 0;font-size:13.5px'>{e((c or {}).get('club') or '')}</div>"
             f"<div class='vcuando'>{cuando}</div>"
             f"<div class='vpie'>{avatar}{pill}<span class='vprecio'>"
             + (f"{_ic('bono')} {int(r.get('turnos') or 1)} h de bono" if str(r.get("medio_pago") or "") == "bono" else f"{e(sim)} {int(r.get('precio') or 0):.2f}")
-            + "</span>"
-            + (f"<span class='vacc'>{cancelar}</span>" if cancelar else "") + "</div></div></a>")
+            + "</span></div>"
+            + (f"<div class='vacc'>{acciones}</div>" if acciones else "") + "</div></article>")
 
 
 def _agrupar_reservas(filas: list[dict]) -> list[dict]:
@@ -190,9 +192,10 @@ def pagina_mis_reservas(request: Request) -> HTMLResponse:
     # Solo reservas: un pago devuelto de una matrícula o compra (pasarela $ / Bs) no es una cancha cancelada.
     canceladas = sorted([x for x in _st.cancelaciones_web if x.get("usuario") == email and (x.get("tipo") or "reserva") == "reserva"], key=lambda x: x.get("creado_en", ""), reverse=True)
     lista = "".join(_tarjeta_viaje(r, canchas.get(r.get("cancha_id")), _hoy(r), ses) for r in proximas) if proximas else (
-        "<div class='viaje-vacio'><b>Todavía no tienes reservas próximas</b>"
+        f"<div class='viaje-vacio'>{_burbuja('calendario')}<b>Todavía no tienes reservas próximas</b>"
         "<p class='sub'>Cuando reserves una cancha, aparecerá aquí con su mapa y su comprobante.</p>"
-        "<a class='btn' href='/canchas'>Explorar canchas</a></div>")
+        "<div class='acciones'><a class='btn' href='/canchas'>Explorar canchas</a>"
+        f"<a class='btn sec' href='/mis-favoritos'>{_ic('corazon')} Mis favoritos</a></div></div>")
     mis_est = datos.mis_resenas(email, list({str(r.get("cancha_id")) for r in pasadas})) if pasadas else {}
     pasadas_html = "".join(_tarjeta_viaje(r, canchas.get(r.get("cancha_id")), _hoy(r), ses, mis_est=mis_est) for r in pasadas)
     def _fila_voucher(v: dict) -> str:
@@ -214,15 +217,17 @@ def pagina_mis_reservas(request: Request) -> HTMLResponse:
                 f"<div style='text-align:right'><span class='pill {est[1]}'>{est[0]}</span>"
                 + (f"<div class='sub' style='font-size:12.5px;margin:4px 0 0'>{e(x.get('moneda') or 'S/')} {float(x.get('monto') or 0):.2f}</div>" if x.get("pagado") else "")
                 + "</div></div>")
+    # El mapa solo aporta si hay una próxima con ubicación: sin él, la lista usa el ancho.
+    con_mapa = any((canchas.get(r.get("cancha_id")) or {}).get("lat") for r in proximas)
     cuerpo = (
-        "<div class='viajes'><div class='viajes-lista'>"
+        f"<div class='viajes{'' if con_mapa else ' sola'}'><div class='viajes-lista'>"
         "<div class='aviso ok' id='avisoCancel' style='display:none'></div>"
         "<h1>Reservas</h1>"
         f"<p class='sub' style='margin-top:2px'>{e(ses.get('nombre') or email)} · {e(email)} · las mismas que ves en la app.</p>"
         f"<div class='viajes-cards' id='proximas'>{lista}</div>"
         + _seccion_espera(email)
         + _dividir_web.seccion_mis_reservas(email)
-        + (f"<details class='viajes-det'><summary>Dónde has jugado <small>· {len(pasadas)}</small></summary><div class='viajes-cards'>{pasadas_html}</div></details>" if pasadas else "")
+        + (f"<details class='viajes-det'{'' if proximas else ' open'}><summary>Dónde has jugado <small>· {len(pasadas)}</small></summary><div class='viajes-cards'>{pasadas_html}</div></details>" if pasadas else "")
         + f"<details class='viajes-det'{' open' if canceladas else ''}><summary><span class='ico'>{_ic('calendario')}</span> Reservaciones canceladas <small>· {len(canceladas)}</small></summary>"
         + ("".join(_fila_cancel(x) for x in canceladas) if canceladas else "<p class='sub' style='padding:8px 4px 2px'>No has cancelado ninguna reserva.</p>")
         + "</details>"
@@ -231,7 +236,7 @@ def pagina_mis_reservas(request: Request) -> HTMLResponse:
            "Si ya pagaste, escribe al local con tu comprobante: el dinero lo recibió el club.</p></details>" if caidos else "")
         + "<p class='sub' style='font-size:12.5px;margin-top:18px'>Cada club define su política de cancelación: la ves en la ficha de la cancha y en tu comprobante. "
         f"Dudas: <a href='mailto:{empresa.datos()['correo']}'>{empresa.datos()['correo']}</a>.</p>"
-        "</div><aside class='viajes-mapa'><div class='mapa' id='mapaViajes' aria-label='Mapa de tus reservas'></div></aside></div>"
+        "</div>" + ("<aside class='viajes-mapa'><div class='mapa' id='mapaViajes' role='region' aria-label='Mapa de tus reservas'></div></aside>" if con_mapa else "") + "</div>"
         + _MODAL_CANCELAR
         + (f"<style>{_jr_css()}</style><script>{_jr_js()}</script>" if pasadas else "")
         + "<script>" + JS_CANCELAR + r"""
@@ -244,22 +249,22 @@ def pagina_mis_reservas(request: Request) -> HTMLResponse:
   });
   // Mapa con un pin por reserva próxima (Leaflet + OpenStreetMap, como el explorador).
   var caja = document.getElementById('mapaViajes'); if(!caja || !window.L) return;
-  var pts = Array.prototype.slice.call(document.querySelectorAll('#proximas .viaje[data-lat]')).filter(function(a){ return a.dataset.lat && a.dataset.lng; });
+  var pts = Array.prototype.slice.call(document.querySelectorAll('#proximas .viaje[data-lat]')).filter(function(a){ return a.dataset.lat && a.dataset.lng && a.querySelector('.vlk'); });
+  if(!pts.length) return;
   var mapa = L.map('mapaViajes', {scrollWheelZoom: false});
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19, attribution: '© OpenStreetMap'}).addTo(mapa);
-  if(!pts.length){ mapa.setView([-12.05, -77.04], 11); return; }
   var b = [];
   pts.forEach(function(a){
     var lat = parseFloat(a.dataset.lat), lng = parseFloat(a.dataset.lng); b.push([lat, lng]);
     var mk = L.marker([lat, lng], {icon: L.divIcon({className: '', html: '<span class="pin-precio">' + a.dataset.nombre.replace(/</g, '&lt;') + '</span>', iconSize: null})}).addTo(mapa);
-    mk.bindPopup('<b>' + a.dataset.nombre.replace(/</g, '&lt;') + '</b><br>' + a.dataset.cuando.replace(/</g, '&lt;') + '<br><a class="btn" href="' + a.getAttribute('href') + '">Ver reserva</a>');
+    mk.bindPopup('<b>' + a.dataset.nombre.replace(/</g, '&lt;') + '</b><br>' + a.dataset.cuando.replace(/</g, '&lt;') + '<br><a class="btn" href="' + a.querySelector('.vlk').getAttribute('href') + '">Ver reserva</a>');
     a.addEventListener('mouseenter', function(){ mk.openPopup(); });
   });
   if(b.length === 1) mapa.setView(b[0], 15); else mapa.fitBounds(L.latLngBounds(b).pad(0.3));
 })();
 </script>""")
     head = ("<link rel='stylesheet' href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css' crossorigin=''>"
-            "<script src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js' crossorigin=''></script>")
+            "<script src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js' crossorigin=''></script>") if con_mapa else ""
     return ui.shell("Mis reservas", cuerpo, sesion=ses, titulo_tab=f"Mis reservas · {MARCA}", extra_head=head, ancho=True)
 
 

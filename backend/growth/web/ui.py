@@ -1887,8 +1887,9 @@ def shell(titulo: str, cuerpo: str, *, desc: str = "", extra_head: str = "",
         (≤899 px) tampoco cabecera del sitio: la conversación ocupa 100dvh con
         su propia cabecera (‹ + contacto) y el teclado redimensiona la página
         (`interactive-widget=resizes-content`).
-      - "mensajes": bandeja / nuevo chat / grupos: en móvil la cabecera queda
-        en UNA fila (logo + avatar + ☰), sin la pastilla de búsqueda."""
+      - "mensajes": bandeja / nuevo chat / grupos: tampoco lleva pie (la bandeja
+        ocupa el alto de la pantalla) y en móvil la cabecera queda en UNA fila
+        (logo + avatar + ☰), sin la pastilla de búsqueda."""
     # Modo anfitrión: TODA página /anfitrion/* con sesión lleva la barra con los
     # desplegables (antes academia, tienda, bodega… salían con la del jugador).
     anf = bool(sesion) and (RUTA_REQUEST.get() or "").startswith("/anfitrion")
@@ -1930,7 +1931,7 @@ def shell(titulo: str, cuerpo: str, *, desc: str = "", extra_head: str = "",
         + "</head><body" + (f" class='{clases}'" if clases else "") + ">"
         f"{nav or nav_simple(sesion)}"
         f"<main class='{'wrap-xl' if ancho else 'wrap'}'>{cuerpo}</main>"
-        + ("" if pantalla == "chat" else footer())
+        + ("" if pantalla in ("chat", "mensajes") else footer())
         + ("<div class='tabbar-esp' aria-hidden='true'></div>" + barra_movil(sesion) if con_tabbar else "") +
         "</body></html>")
     if "data-badge-avisos" in page:

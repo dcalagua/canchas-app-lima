@@ -38,7 +38,7 @@ from web import datos, sesion, ui
 from web import bodega_datos as bd
 from web.anfitrion_bodega import imagen, _push, _m
 from web.ui import PLAY_URL, e
-from web.jugador_ui import ic as _ic  # íconos de línea (rediseño v3)
+from web.jugador_ui import burbuja, ic as _ic  # íconos de línea (rediseño v3)
 from config import MARCA  # noqa: E402 — nombre y dominio de marca (un solo lugar)
 
 router = APIRouter(tags=["web-jugador-bodega"])
@@ -149,7 +149,7 @@ def ui_fecha(d) -> str:
 
 
 CSS = r"""
-.bj{max-width:720px;margin:0 auto;padding-bottom:120px}
+.bj{max-width:720px;margin:0 auto;padding-bottom:120px}.bj.ancha{max-width:960px;padding-bottom:40px}
 .bj h1{font-size:26px;margin:8px 0 4px}
 .bj-cta{background:var(--tinte);border:1px solid var(--esmeralda);border-radius:16px;padding:14px 16px;margin:14px 0 10px}
 .bj-cta .t{display:flex;justify-content:space-between;gap:10px}.bj-cta .t b:last-child{color:var(--teal);font-size:16px}
@@ -166,7 +166,7 @@ CSS = r"""
 .rc-n small{font-size:12px;font-weight:800;color:var(--tenue)}.rc-n.on small{color:var(--teal)}
 .rc-tr{flex:1;height:3px;border-radius:2px;background:var(--trazo);margin-top:16px}.rc-tr.on{background:var(--esmeralda)}
 .bj-est{font-size:12.5px;font-weight:800;margin-top:6px}.bj-est.ok{color:var(--esmeralda)}.bj-est.bad{color:var(--rojo,#C13515)}
-.bj-est.warn{color:#B25E09}.bj-est.gris{color:var(--tenue)}
+.bj-est.warn{color:#9A4F08}.bj-est.gris{color:var(--tenue)}
 .bj-aviso{background:#F6F8FC;border-radius:12px;padding:12px 14px;font-size:14px;margin:10px 0}
 .bj-prod{display:flex;align-items:center;gap:12px;background:#fff;border:1px solid var(--trazo);border-radius:16px;padding:10px 12px;margin-bottom:8px;min-width:0}
 .bj-prod.en{background:var(--tinte);border-color:var(--esmeralda)}.bj-prod.tap{cursor:pointer}
@@ -413,7 +413,7 @@ def pagina_mis_pedidos(request: Request) -> HTMLResponse:
     nombres = {d: v["club"] for d, v in locs.items()}
     activos = [p for p in mios if p["estado"] in ("pendiente", "confirmado")]
     hist = [p for p in mios if p["estado"] not in ("pendiente", "confirmado")]
-    partes = ["<div class='bj'><a class='anf-back' href='/perfil'>‹ Perfil</a><h1>Mis pedidos a la cancha</h1>"
+    partes = ["<div class='bj ancha'><a class='anf-back' href='/perfil'>‹ Perfil</a><h1>Mis pedidos a la cancha</h1>"
               "<p class='sub' style='margin:0'>Lo que pediste a la bodega de cada local en los últimos 30 días.</p>"]
     for ccta in cuentas:
         loc = locs.get(ccta["dueno"]) or {}
@@ -424,8 +424,9 @@ def pagina_mis_pedidos(request: Request) -> HTMLResponse:
         partes.append("<h2 style='font-size:17px;margin:20px 0 8px'>En curso</h2>")
         partes += [_tarjeta_activo(p, nombres.get(p["dueno"], "")) for p in activos]
     if not mios and not cuentas:
-        partes.append(f"<div class='anf-vacio' style='margin-top:18px'><div style='font-size:40px'>{_ic('bodega')}</div>Aún no pides a la cancha. "
-                      "Entra a la ficha de un local verificado y toca «Bodega del local» para pedir sin moverte.</div>")
+        partes.append(f"<div class='anf-vacio' style='margin-top:18px'>{burbuja('bodega')}<b style='display:block;color:#1B2140;font-size:18px'>Aún no pides a la cancha</b>"
+                      "Entra a la ficha de un local verificado y toca «Bodega del local» para pedir sin moverte."
+                      "<div class='acciones' style='justify-content:center'><a class='btn' style='flex:none' href='/canchas'>Explorar canchas</a></div></div>")
     partes.append(_historial(hist, nombres))
     enlaces = "".join(f"<a class='chip' href='/bodega/{quote(v['cancha_id'])}/pedir'>{_ic('bodega')} {e(v['club'])}</a>" for v in locs.values() if v.get("cancha_id"))
     if enlaces:
