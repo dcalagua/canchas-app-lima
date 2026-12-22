@@ -346,3 +346,122 @@ def test_tiras_del_jugador_se_desvanecen_y_el_flotante_no_tapa():
     from web import jugador_partidos as jp, ui
     assert ".bil-nav,.lg-tabs,.lg-fil,.jp-chips" in ui.JS_NAV and ".jp-chips,.mk-cats,.doc-nav).mas-der" in ui.CSS
     assert ".jp-wrap.con-fab{padding-bottom:84px}" in jp._CSS_JY and "function libre()" in jp._JS_PARTIDOS
+
+
+# ── v4.3 · fotos de ejemplo, mapa, marketplace y ficha ────────────────────────
+
+_FOTOS_DIR = os.path.join(os.path.dirname(main.__file__), "static", "brand", "fotos")
+_FOTOS = ("futbol", "futbol_2", "futbol_noche", "tenis", "tenis_2", "pickleball", "padel", "padel_2", "basquet", "voley",
+          "clubhouse", "recepcion", "terraza", "academia_tenis")
+
+
+
+
+def test_fotos_de_ejemplo_son_webp_ligeras_y_se_sirven():
+    from PIL import Image
+    assert {f[:-5] for f in os.listdir(_FOTOS_DIR) if f.endswith(".webp")} == set(_FOTOS)
+    for n in _FOTOS:
+        ruta = os.path.join(_FOTOS_DIR, n + ".webp")
+        assert os.path.getsize(ruta) < 100 * 1024, n
+        with Image.open(ruta) as im:
+            assert im.format == "WEBP" and 700 <= im.width <= 960, n
+    r = anon.get("/static/brand/fotos/futbol.webp")
+    assert r.status_code == 200 and r.headers["content-type"] == "image/webp"
+    # Toda foto que pide el CSS existe.
+    assert set(re.findall(r"/static/brand/fotos/(\w+)\.webp", ui.CSS)) <= set(_FOTOS)
+
+
+def _cancha(**kw):
+    return {"id": "c1", "nombre": "Fútbol 1", "club": "Club Uno", "deporte": "futbol", "deportes": ["futbol"], "precio_hora": 100,
+            "lat": -12.1, "lng": -77.0, "dueno": "d@x.com", "verificada": True, "registrada": True, "fotos": [], **kw}
+
+
+def test_etiqueta_foto_referencial_solo_sin_fotos_reales(monkeypatch):
+    from web import comun
+    monkeypatch.setattr(explorador, "_sin_google", lambda c: False)
+    ref, real = "<span class='ref'>Foto referencial</span>", "https://x.test/real.jpg"
+    demo = "https://pg.ebim.pe/static/brand/fotos/futbol.webp"
+    for pinta in (lambda c: explorador._tarjeta([c], {}, ""), comun._galeria):
+        h = pinta(_cancha())
+        assert "data-dep='futbol' data-ref" in h and ref in h
+        assert ref not in pinta(_cancha(fotos=[real]))
+        assert ref in pinta(_cancha(fotos=[demo]))                 # galería de ejemplo de una demo
+        mezcla = pinta(_cancha(fotos=[demo, real]))                # apenas hay una real, las de ejemplo se van
+        assert ref not in mezcla and "brand/fotos" not in mezcla and real in mezcla
+        # Sin foto de ese deporte queda la ilustración, que no necesita etiqueta.
+        h = pinta(_cancha(deporte="natacion", deportes=["natacion"]))
+        assert "data-dep='natacion'" in h and "data-ref" not in h and ref not in h
+    # Lo NO registrado o sin verificar nunca lleva foto de ejemplo.
+    assert "data-ref" not in comun._galeria(_cancha(id="osm_w1")) and "data-ref" not in comun._galeria(_cancha(id="gp_x"))
+    assert "data-ref" not in explorador._tarjeta([_cancha(verificada=False)], {}, "")
+    assert "data-ref" not in explorador._JS_EXPLORAR
+    # Dos canchas de fútbol vecinas no muestran la misma foto.
+    assert ".lst:nth-child(3n+2) :is(.sinfoto,.tn-sinfoto)[data-ref][data-dep=futbol]{background-image:url(/static/brand/fotos/futbol_2.webp)}" in ui.CSS
+    assert ".lst:nth-child(3n) :is(.sinfoto,.tn-sinfoto)[data-ref][data-dep=futbol]{background-image:url(/static/brand/fotos/futbol_noche.webp)}" in ui.CSS
+
+
+def test_plazo_de_fotos_vencido_quita_las_de_google_pero_no_las_de_ejemplo(monkeypatch):
+    """En QAS las canchas demo tienen el plazo vencido: sin esto el SQL no se vería."""
+    from propiedad import fotos_locales
+    from web import comun
+    google, demo = "https://lh3.googleusercontent.com/x", "https://pg.ebim.pe/static/brand/fotos/tenis.webp"
+    monkeypatch.setattr(fotos_locales, "fotos_para", lambda c: [])
+    assert comun._fotos(_cancha(fotos=[google])) == []
+    assert comun._fotos(_cancha(fotos=[demo])) == [demo]
+    assert comun._fotos(_cancha(fotos=[demo, google])) == []
+    monkeypatch.setattr(fotos_locales, "fotos_para", lambda c: ["https://x.test/propia.jpg"])
+    assert comun._fotos(_cancha(fotos=[demo])) == ["https://x.test/propia.jpg"]
+
+
+def test_mapa_tu_ubicacion_es_un_punto_que_no_tapa_precios():
+    js = explorador._JS_EXPLORAR
+    assert ">Tú</span>" not in js and js.count("pinYo()") == 3
+    assert 'title="Tu ubicación" aria-label="Tu ubicación"' in js and "zIndexOffset: -10000" in js
+    yo = re.search(r"\.pin-precio\.yo,[^{]*\{([^}]*)\}", estilos_v3.CSS)[1]
+    for x in ("width:16px", "height:16px", "border:3px solid #fff", "0 0 0 6px rgba(48,86,237,.22)"):
+        assert x in yo, x
+    assert ".leaflet-marker-icon.sel{z-index:10000!important}" in estilos_v3.CSS
+
+
+def test_sql_de_fotos_para_qas_solo_toca_demos_sin_fotos_propias():
+    raiz = os.path.join(os.path.dirname(main.__file__), "..", "..", "docs", "piloto", "qas_fotos_ejemplo_canchas.sql")
+    if not os.path.exists(raiz):
+        pytest.skip("sin docs/ (imagen del backend)")
+    sql = open(raiz, encoding="utf-8").read()
+    codigo = "\n".join(x.split("--")[0] for x in sql.splitlines()).lower()
+    assert codigo.count("update ") == 1 and not re.search(r"\b(delete|drop|truncate|insert|alter)\b", codigo)
+    assert r"c.id like 'demo\_%'" in codigo and "not like '%/static/brand/%'" in codigo
+    assert codigo.count("begin;") == codigo.count("commit;") == 1
+    usadas = {x for g in re.findall(r"array\[([^\]]+)\]", codigo) for x in re.findall(r"'(\w+)'", g)}
+    assert usadas and usadas <= set(_FOTOS)
+
+
+def test_ficha_sin_turno_el_boton_lleva_a_los_horarios(db):
+    h = anon.get("/reservar/c_lima").text
+    assert "id='btnPagar'>Elige un horario</button>" in h and "id='reservar'" in h
+    assert "function irAPagar(){ if(Object.keys(sel).length) pagar(); else verHorarios(); }" in h
+    assert h.count("addEventListener('click', irAPagar)") == 2 and "$('btnPagar').disabled = !n" not in h
+
+
+def test_producto_sin_sesion_pide_entrar_antes_de_comprar(monkeypatch):
+    from web import datos, jugador_market as jm
+    monkeypatch.setattr(config, "GOOGLE_WEB_CLIENT_ID", "cid.apps.googleusercontent.com")
+    monkeypatch.setattr(config, "CULQI_PUBLIC_KEY", "pk_test_x")
+    monkeypatch.setattr(datos, "esta_verificado", lambda e: True)
+    monkeypatch.setattr(jm, "perfiles", lambda es: {})
+    monkeypatch.setattr(jm, "producto", lambda pid: {"id": pid, "nombre": "Pelota", "descripcion": "", "precio": 89.0, "moneda": "S/",
+                        "categoria": "pelotas", "foto_url": "", "stock": 3, "activo": True, "vendedor_email": "v@x.com", "vendedor_nombre": "V"})
+    anon.cookies.clear()
+    h = anon.get("/marketplace/p1").text
+    assert "Inicia sesión con Google para comprar" in h and "href='#loginBox'>Inicia sesión</a>" in h and "onGoogleCred" in h
+    assert "data-pagar" not in h and "Comprar · S/" not in h and "checkout.culqi.com" not in h and "id='medioPago'" not in h
+    assert ".mk-foto{aspect-ratio:4/3;max-height:440px" in jm._CSS
+
+
+def test_enlace_de_revision_discreto(monkeypatch):
+    from web import sesion
+    monkeypatch.setattr(config, "GOOGLE_WEB_CLIENT_ID", "cid")
+    monkeypatch.setattr(config, "WEB_USUARIOS_PRUEBA", "rev@x.com:Clave-1234")
+    h = sesion.enlace_revision("/reservar/c1")
+    assert "Acceso de revisión con usuario y contraseña" in h and "volver=%2Freservar%2Fc1#revision" in h
+    assert "¿Eres revisor" not in h and "style=" not in h

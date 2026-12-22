@@ -33,7 +33,7 @@ def test_ficha_barra_activa_mapa_bajo_demanda_y_medio_en_espera(db):
     h = client.get("/reservar/c_lima").text
     assert re.search(r"id='btnPagarBarra'>Ver horarios libres<", h)
     assert "id='medioBox' class='en-espera'" in h and "Elige tu horario" in h
-    assert "id='btnPagar' disabled" in h                       # el botón que paga sigue pidiendo un turno
+    assert "id='btnPagar'>Elige un horario" in h and "else verHorarios()" in h   # sin turno, el botón lleva a los horarios (v4.3)
     # Leaflet solo se pide al abrir el mapa, con SRI.
     assert "<script defer src='https://unpkg.com" not in h and "s.integrity" in h and "data-lat='" in h
     assert "var(--tinta)" not in h and "#EEF8F1" not in h

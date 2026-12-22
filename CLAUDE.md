@@ -373,6 +373,17 @@ Solo web y torre. Tests al final de `tests/test_mejoras_v4.py` y `test_mejoras_v
 - **`/partidos`:** el botón flotante sube solo cuando va a tapar otro botón o enlace del pie.
 - **Correr pytest sin las variables del servidor local** (`DATABASE_URL`…): si están exportadas, falla.
 
+## FOTOS DE EJEMPLO v4.3 (21-dic-2026)
+
+Solo web. Tests al final de `tests/test_mejoras_v4.py`.
+- **Foto referencial:** un local REGISTRADO sin fotos muestra `static/brand/fotos/<deporte>.webp` (< 100 KB) con la
+  etiqueta "Foto referencial". Siempre vía `comun.ref_attr(dep)` (`data-ref` + etiqueta), nunca una sin la otra. Lo no
+  registrado (`.lst.pend`, `/lugar`) NO lleva foto. Los `cancha_*.svg` siguen como respaldo.
+- Las URLs de esa carpeta guardadas en una cancha (demos de QAS, `docs/piloto/qas_fotos_ejemplo_canchas.sql`) no cuentan
+  como fotos propias, llevan la etiqueta y desaparecen con la primera foto real (`comun.sin_referenciales`).
+- **Mapa:** `pinYo()` = punto azul debajo de los precios. **Ficha:** sin turno, el botón lleva a `#reservar`.
+  **Marketplace:** sin sesión no hay "Comprar", se pide iniciar sesión.
+
 ## REDISEÑO DEL MODO ANFITRIÓN (16-nov-2026, rama `feat/web-rediseno-anfitrion`)
 
 40 capturas del diseñador (`Downloads/Soluciones EBIM_2`). Inventario, errores

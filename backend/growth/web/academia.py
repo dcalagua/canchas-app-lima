@@ -46,7 +46,6 @@ from paises import moneda_de_pais, pais_de_coordenadas, simbolo_de_moneda
 from web import catalogos, datos, miniaturas, sesion, ui
 from web import iconos  # noqa: E402 — íconos de línea del rediseño v3
 from web import comun, mapa_ficha  # noqa: E402 — galería con visor y mapa de "Cómo llegar"
-from web.comun import dep_attr
 from web.router import (PLAY_URL, _RED_SVG, _deporte, _maps, _no_encontrada, _pago_web_disponible,
                         _pasarela_web, _url_red, e)
 from config import MARCA  # noqa: E402 — nombre y dominio de marca (un solo lugar)
@@ -195,7 +194,8 @@ _EST_PENDIENTE = f"<span class='cuota-est' role='img' aria-label='Pendiente' tit
 def _galeria(a: dict) -> str:
     fs = _fotos_academia(a)
     if not fs:
-        return f"<div class='galeria una'><div class='sinfoto principal'{dep_attr(a.get('deporte'))}></div></div>"
+        attr, etiqueta = comun.ref_attr(a.get("deporte"))
+        return f"<div class='galeria una aca'><div class='sinfoto principal'{attr}>{etiqueta}</div></div>"
     principal = miniaturas.img(fs[0], a.get("nombre", "") or "", w=960, sizes=miniaturas.SIZES_PRINCIPAL,
                                clase="principal", prioridad=True)
     # Solo con el logo como única imagen se muestra entero sobre gris; una foto real siempre llena el cuadro.

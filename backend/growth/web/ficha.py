@@ -279,8 +279,8 @@ _JS_RESERVA = (r"""
     var corto = n ? (sn > 0 ? 'Pagar seña' : tt > 0 ? 'Reservar' : (bonoActivo() ? 'Usar mi bono' : 'Reservar gratis')) : '';
     // PAGO DIVIDIDO (bloque de `web/dividir_pago.py`): cuánto paga cada uno y el texto del botón.
     if(window.pcgDividirPinta && pcgDividirPinta(tt, n, {sena: sn > 0, bono: bonoActivo(), puntos: pd > 0, fid: fidDescuento() > 0, bol: !!bl})){ txt = 'Apartar y dividir el pago'; corto = 'Dividir'; }
-    $('btnPagar').disabled = !n; $('btnPagar').textContent = txt;
-    // En el celular la barra fija nunca queda muerta: sin turno, lleva a los horarios.
+    // Ningún botón queda muerto: sin turno elegido, los dos llevan a los horarios (`irAPagar`).
+    $('btnPagar').disabled = false; $('btnPagar').textContent = txt;
     $('btnPagarBarra').disabled = false; $('btnPagarBarra').textContent = n ? corto : 'Ver horarios libres';
     // El medio de pago se elige con un turno ya marcado; antes solo se explica qué falta.
     var mb = $('medioBox'); mb.classList.toggle('en-espera', !n); $('medioGuia').hidden = !!n;
@@ -555,8 +555,9 @@ _JS_RESERVA = (r"""
           .then(function(ok){ if(ok){ abrirPago(); } else { liberar(); pintarResumen(); } });
       }).catch(function(){ pintarResumen(); mostrarError('No pudimos reservar el horario. Inténtalo de nuevo.'); });
   }
-  $('btnPagar').addEventListener('click', pagar);
-  $('btnPagarBarra').addEventListener('click', function(){ if(Object.keys(sel).length) pagar(); else verHorarios(); });
+  function irAPagar(){ if(Object.keys(sel).length) pagar(); else verHorarios(); }
+  $('btnPagar').addEventListener('click', irAPagar);
+  $('btnPagarBarra').addEventListener('click', irAPagar);
   document.querySelectorAll('input[name=extra]').forEach(function(x){ x.addEventListener('change', pintarResumen); });
   window.addEventListener('beforeunload', liberar);
   // ¿Volvió de la pasarela con el botón "atrás" sin terminar? Su horario sigue apartado por la
@@ -1160,7 +1161,7 @@ def pagina_reservar(request: Request, cancha_id: str, fecha: str = "", hora: str
         f"<p class='medio-guia' id='medioGuia'>{iconos.svg('reloj', 16)} <span>Elige tu horario en «Reserva tu turno» y luego cómo pagar.</span></p>"
         f"{ui.selector_medio_directo(directo) if directo else (ui.selector_medio_pago() if pasarela == 'culqi' else pago_hospedado.selector(pasarela))}</div>"
         + _dividir_web.bloque_ficha(c, directo, sim, ses) +
-        "<div style='margin-top:14px'><button class='btn lg' id='btnPagar' disabled>Elige un horario</button></div>"
+        "<div style='margin-top:14px'><button type='button' class='btn lg' id='btnPagar'>Elige un horario</button></div>"
         "<div class='sub' style='font-size:12.5px;margin-top:12px'>"
         + ("El club confirma tu pago y la reserva aparece en su agenda." if directo else "Reserva confirmada al instante; el local la ve en su agenda.")
         + f" Cancelación con más de {_num_txt(_dev.horas_minimas(c))} h de anticipación: devolución del 100 %. <a href='#politica'>Ver política del club</a>.</div>"

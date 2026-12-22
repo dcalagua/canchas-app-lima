@@ -245,7 +245,9 @@ footer.pie::before{display:none}
 }
 .pin-precio{font-size:13.5px;padding:6px 12px;border:1px solid rgba(27,33,64,.12);box-shadow:0 3px 10px rgba(27,33,64,.2);transition:background var(--dur),color var(--dur)}
 .pin-precio:hover,.leaflet-marker-icon:focus .pin-precio,.leaflet-marker-icon.sel .pin-precio{background:var(--azul);color:#fff;border-color:var(--azul)}
-.pin-precio.yo{background:var(--noche);border-color:var(--noche);color:#fff}
+.pin-precio.yo,.pin-precio.yo:hover{display:block;box-sizing:content-box;width:16px;height:16px;padding:0;border:3px solid #fff;border-radius:50%;background:var(--azul);box-shadow:0 0 0 6px rgba(48,86,237,.22)}
+/* el pin enfocado siempre encima (Leaflet escribe el z-index en línea) */
+.leaflet-marker-icon:hover,.leaflet-marker-icon:focus,.leaflet-marker-icon.sel{z-index:10000!important}
 .leaflet-popup-content-wrapper{border-radius:18px;box-shadow:var(--sombra-lg)}
 /* ═════════ móvil ═════════ */
 @media(max-width:900px){
@@ -358,6 +360,7 @@ footer.pie::before{display:none}
 .mapa-ficha.open .mapa{background:var(--gris)}.mapa-err{padding:20px;margin:0}
 .osm-atrib{font-size:12px;color:var(--tenue);margin:10px 0 0}
 #reservar{scroll-margin-top:84px}
+.rev-link{margin-top:10px;font-size:12px}.rev-link a{color:var(--tenue);font-weight:500;text-decoration:underline;text-underline-offset:3px}.rev-link a:hover{color:var(--azul)}
 .fx-reclamo{border:1px solid var(--azul-tinte);background:var(--azul-suave);box-shadow:none}
 .fid-box{border:1px solid var(--azul-tinte);background:var(--azul-suave)}
 .bol-card{border-color:var(--borde-fuerte);box-shadow:none}.bol-card.sel{border-color:var(--azul);box-shadow:0 0 0 1px var(--azul) inset}

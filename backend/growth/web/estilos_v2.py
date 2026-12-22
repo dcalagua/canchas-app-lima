@@ -21,10 +21,33 @@ _CANCHAS = "".join(
     f".sinfoto[data-dep={d}],.tn-sinfoto[data-dep={d}]{{background-image:url(/static/brand/cancha_{d}.svg)}}"
     for d in DEPORTES_ILUSTRADOS)
 
-CSS = _CANCHAS + r"""
+# FOTO REFERENCIAL (v4.3): un local REGISTRADO sin fotos propias muestra una foto de
+# ejemplo de su deporte, siempre con la etiqueta "Foto referencial" (`comun.ref_attr`).
+# Los lugares sin registrar no llevan `data-ref`: conservan su placeholder.
+FOTOS_REF = {"futbol": "futbol", "futsal": "futbol_2", "tenis": "tenis", "padel": "padel",
+             "pickleball": "pickleball", "voley": "voley", "basquet": "basquet"}
+
+
+def _ref(sel: str, dep: str, foto: str) -> str:
+    return f"{sel}[data-ref][data-dep={dep}]{{background-image:url(/static/brand/fotos/{foto}.webp)}}"
+
+
+_FOTOS = "".join(_ref(f"{pre}:is(.sinfoto,.tn-sinfoto)", dep, foto) for pre, dep, foto in (
+    [("", d, f) for d, f in FOTOS_REF.items()]
+    # Tarjetas vecinas del mismo deporte no repiten foto.
+    + [(":is(.lst,.tn-local):nth-child(2n) ", "tenis", "tenis_2"), (":is(.lst,.tn-local):nth-child(2n) ", "padel", "padel_2"),
+       (".lst:nth-child(3n+2) ", "futbol", "futbol_2"), (".lst:nth-child(3n) ", "futbol", "futbol_noche"),
+       (".aca ", "tenis", "academia_tenis")]))
+
+CSS = _CANCHAS + _FOTOS + r"""
 /* ═════════ V2 · 1. imagen por deporte (el emoji queda solo para lectores) ═════════ */
 .sinfoto[data-dep],.lst .fotos .sinfoto[data-dep],#gridDesc .lst .sinfoto[data-dep],.viaje .vfoto .sinfoto[data-dep],.tn-sinfoto[data-dep]{font-size:0;background-size:cover;background-position:center;background-color:#2442C4}
 .lst.pend .foto .sinfoto[data-dep]{filter:none}
+:is(.sinfoto,.tn-sinfoto)[data-ref]{position:relative}:is(.sinfoto,.tn-sinfoto)[data-ref]>svg{display:none}
+.ref{position:absolute;left:12px;bottom:12px;z-index:2;background:rgba(27,33,64,.72);color:#fff;font-size:12px;font-weight:600;line-height:1.3;padding:4px 10px;border-radius:999px;pointer-events:none}
+.lst .foto:has(.dots)>.ref{bottom:28px}
+.galeria{position:relative}.galeria>.ref{height:auto!important;width:auto}
+.tn-local{position:relative}.tn-local>.ref{top:12px;bottom:auto}
 #gridDesc .lst .foto:has(.sinfoto){aspect-ratio:16/10}
 /* ═════════ 3. tarjetas ═════════ */
 .tit h2{color:#1B2140;font-size:28px;letter-spacing:-.02em}

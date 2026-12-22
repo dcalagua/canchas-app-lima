@@ -14,7 +14,7 @@ import hashlib
 import html
 import json
 import hmac
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 
 from fastapi.responses import HTMLResponse
 
@@ -22,7 +22,7 @@ import config
 from paises import pais_de_coordenadas, moneda_de_pais, simbolo_de_moneda
 from web import catalogos, miniaturas, pago_hospedado, sesion, ui
 from web.ui import e
-from web.estilos_v2 import DEPORTES_ILUSTRADOS
+from web.estilos_v2 import DEPORTES_ILUSTRADOS, FOTOS_REF
 from config import MARCA  # noqa: E402 — nombre y dominio de marca (un solo lugar)
 
 
@@ -122,9 +122,51 @@ def _fotos(c: dict) -> list[str]:
     # sus fotos propias, nunca las de Google guardadas en la fila.
     from propiedad import fotos_locales as _fl
     solo_propias = _fl.fotos_para(c)
-    if solo_propias is not None:
+    if solo_propias:
         return solo_propias
-    return _fotos_crudas(c)
+    crudas = sin_referenciales(_fotos_crudas(c))
+    if solo_propias is None:
+        return crudas
+    # Plazo vencido y sin fotos propias: fuera las de Google. Las de EJEMPLO de la
+    # marca (locales demo) sí valen: no cuestan nada y van con su etiqueta.
+    return crudas if solo_referenciales(crudas) else []
+
+
+def es_referencial(u: str) -> bool:
+    """¿Es una foto de EJEMPLO de la marca (`static/brand/fotos/`), no del local?"""
+    try:
+        return urlsplit(str(u or "")).path.startswith("/static/brand/fotos/")
+    except ValueError:
+        return False
+
+
+def solo_referenciales(fs: list[str]) -> bool:
+    return bool(fs) and all(es_referencial(u) for u in fs)
+
+
+def sin_referenciales(fs: list[str]) -> list[str]:
+    """Con al menos una foto real, las de ejemplo desaparecen."""
+    return [u for u in fs if not es_referencial(u)] or fs
+
+
+ETIQUETA_REF = "<span class='ref'>Foto referencial</span>"
+
+
+def ref_attr(dep: str | None) -> tuple[str, str]:
+    """(atributos, etiqueta) del `.sinfoto` de un local REGISTRADO: foto de ejemplo
+    de su deporte + "Foto referencial". Sin foto para ese deporte → solo la
+    ilustración (`dep_attr`) y sin etiqueta: una ilustración no engaña a nadie."""
+    attr = dep_attr(dep)
+    return (attr + " data-ref", ETIQUETA_REF) if str(dep or "").strip().lower() in FOTOS_REF else (attr, "")
+
+
+def _sinfoto_ficha(c: dict) -> str:
+    """Portada de la ficha sin fotos. Un lugar SIN REGISTRAR (Google/OSM) conserva la
+    ilustración: ahí una foto de ejemplo haría creer que el local se ve así."""
+    dep = c.get("deporte")
+    sin_registrar = str(c.get("id") or "").startswith(("gp_", "osm_"))
+    attr, etiqueta = (dep_attr(dep), "") if sin_registrar else ref_attr(dep)
+    return f"<div class='galeria una' id='galeria'><div class='sinfoto principal'{attr}>{_deporte(dep)[1]}{etiqueta}</div></div>"
 
 
 def _fotos_crudas(c: dict) -> list[str]:
@@ -173,24 +215,24 @@ def galeria_visor(clase: str, partes: str, fotos: list[str]) -> str:
     boton = (f"<button type='button' class='gal-todas'>{iconos.svg('v3_fotos', 16)} Mostrar todas las fotos ({n})</button>"
              if n >= 2 else "")
     return (f"<div class='{clase}' data-fotos='{html.escape(json.dumps(fotos), quote=True)}'>"
-            f"{partes}{boton}</div>")
+            f"{partes}{boton}{ETIQUETA_REF if solo_referenciales(fotos) else ''}</div>")
 
 
 def _galeria(c: dict) -> str:
     fs = _fotos(c)
     if not fs and _es_osm(c.get("id")):
         # Lugar de OpenStreetMap: nunca se le pide foto a Google.
-        return f"<div class='galeria una' id='galeria'><div class='sinfoto principal'{dep_attr(c.get('deporte'))}>{_deporte(c.get('deporte'))[1]}</div></div>"
+        return _sinfoto_ficha(c)
     if not fs and _sin_google(c):
         # Local cuyo plazo para subir fotos propias venció: placeholder, sin
         # pedirle nada a Google (`propiedad/fotos_locales.py`).
-        return f"<div class='galeria una' id='galeria'><div class='sinfoto principal'{dep_attr(c.get('deporte'))}>{_deporte(c.get('deporte'))[1]}</div></div>"
+        return _sinfoto_ficha(c)
     if not fs:
         # Sin fotos propias: la galería arranca con el placeholder y un script
         # pide a /web/foto la PRIMERA FOTO de Google del lugar (como el app).
         q = (f"id={quote(str(c.get('id') or ''))}&nombre={quote(str(c.get('nombre') or ''))}"
              f"&club={quote(str(c.get('club') or ''))}&lat={c.get('lat') or 0}&lng={c.get('lng') or 0}")
-        return (f"<div class='galeria una' id='galeria'><div class='sinfoto principal'{dep_attr(c.get('deporte'))}>{_deporte(c.get('deporte'))[1]}</div></div>"
+        return (_sinfoto_ficha(c) +
                 "<script>(function(){fetch('/web/foto?" + q + "').then(function(r){return r.json();}).then(function(j){"
                 "var f=(j&&j.fotos)||[];if(!f.length)return;var g=document.getElementById('galeria');if(!g)return;"
                 "g.dataset.fotos=JSON.stringify(f);var T=f.length>1?'<button type=button class=gal-todas>Mostrar todas las fotos ('+f.length+')</button>':'';"

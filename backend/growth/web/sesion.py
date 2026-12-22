@@ -224,8 +224,7 @@ def enlace_revision(volver: str = "") -> str:
     if not revision_activa():
         return ""
     q = f"?volver={urllib.parse.quote(volver, safe='')}" if volver else ""
-    return (f"<div style='margin-top:10px;font-size:12.5px;color:#6b7280'>¿Eres revisor (Culqi, INDECOPI)? "
-            f"<a href='/entrar{q}#revision' style='color:#3056ED;font-weight:700'>Acceso de revisión con usuario y contraseña</a></div>")
+    return (f"<div class='rev-link'><a href='/entrar{q}#revision'>Acceso de revisión con usuario y contraseña</a></div>")
 
 
 def boton_google(callback: str = "onGoogleCred", volver: str = "", con_revision: bool = True) -> str:

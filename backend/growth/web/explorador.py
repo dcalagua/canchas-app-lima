@@ -20,7 +20,8 @@ from web import catalogos, datos, descubrir, horarios, iconos, marca, miniaturas
 from web.ui import e
 import academia_plan as _ap
 from config import MARCA  # noqa: E402 — nombre y dominio de marca (un solo lugar)
-from web.comun import (dep_attr, AMENIDAD_NOMBRE, CIUDAD_DEFECTO, DEPORTES, DIAS_ADELANTE, NOMBRE_PAIS, PLAY_URL, _deporte,
+from web.comun import (ETIQUETA_REF, dep_attr, es_referencial, ref_attr, sin_referenciales, solo_referenciales,
+                       AMENIDAD_NOMBRE, CIUDAD_DEFECTO, DEPORTES, DIAS_ADELANTE, NOMBRE_PAIS, PLAY_URL, _deporte,
                        _deportes_de, _fotos, _moneda_de, _no_encontrada, _pais_de, _sin_google, _zona)
 from web.disponibilidad import _es_iso
 from web.ficha import _titulo_local
@@ -528,7 +529,7 @@ _JS_EXPLORAR = (r"""
     aplicar();
     var bu = $('btnUbic'); if(bu) bu.style.display = 'none';
     descubrir(yo.lat, yo.lng);
-    if(mapa){ if(miPin) miPin.remove(); miPin = L.marker([yo.lat, yo.lng], {icon: L.divIcon({className: '', html: '<span class="pin-precio yo">Tú</span>', iconSize: null})}).addTo(mapa);
+    if(mapa){ if(miPin) miPin.remove(); miPin = pinYo();
       ajustarMapa(); }
   }
   function pintarRadio(){
@@ -660,6 +661,11 @@ _JS_EXPLORAR = (r"""
     });
     return leafletP;
   }
+  // "Tu ubicación": punto compacto y SIEMPRE por debajo de los pines de precio (la pastilla "Tú" los tapaba).
+  function pinYo(){
+    return L.marker([yo.lat, yo.lng], {keyboard: false, zIndexOffset: -10000, icon: L.divIcon({className: '', iconSize: [22, 22], iconAnchor: [11, 11],
+      html: '<span class="pin-precio yo" role="img" title="Tu ubicación" aria-label="Tu ubicación"></span>'})}).addTo(mapa);
+  }
   function pintarMapa(){
     if(mapa || !$('mapa')) return;
     if(!window.L){
@@ -692,7 +698,7 @@ _JS_EXPLORAR = (r"""
       m.on('mouseout', function(){ c.style.outline = ''; });
       marcadores.push(m); m.addTo(mapa);
     });
-    if(yo){ miPin = L.marker([yo.lat, yo.lng], {icon: L.divIcon({className: '', html: '<span class="pin-precio yo">Tú</span>', iconSize: null})}).addTo(mapa); pts.push([yo.lat, yo.lng]); }
+    if(yo){ miPin = pinYo(); pts.push([yo.lat, yo.lng]); }
     if(yo) ajustarMapa(); else if(pts.length) mapa.fitBounds(L.latLngBounds(pts).pad(0.25), {maxZoom: 13});
     // Las descubiertas ya pintadas también van al mapa.
     var desc = Array.prototype.slice.call(document.querySelectorAll('#gridDesc .lst'));
@@ -961,16 +967,21 @@ def _tarjeta(canchas: list[dict] | dict, ratings: dict | tuple | None = None, fe
         for u in _fotos(x):
             if u not in fs:
                 fs.append(u)
+    fs = sin_referenciales(fs)
+    # Un local verificado sin fotos lleva la foto de ejemplo de su deporte, con etiqueta.
+    attr, etiqueta = ref_attr(c.get("deporte")) if ok else (dep_attr(c.get("deporte")), "")
     if fs:
         fotos = "".join(miniaturas.img(u, prioridad=prioridad and i == 0) for i, u in enumerate(fs[:5]))
     elif _sin_google(c):  # plazo de fotos propias vencido: sin Google
-        fotos = f"<div class='sinfoto'{dep_attr(c.get('deporte'))}>{_deporte(c.get('deporte'))[1]}</div>"
+        fotos = f"<div class='sinfoto'{attr}>{_deporte(c.get('deporte'))[1]}{etiqueta}</div>"
     else:
-        fotos = f"<div class='sinfoto' data-buscar='1'{dep_attr(c.get('deporte'))}>{_deporte(c.get('deporte'))[1]}</div>"
+        fotos = f"<div class='sinfoto' data-buscar='1'{attr}>{_deporte(c.get('deporte'))[1]}{etiqueta}</div>"
     extra = ""
     if len(fs) > 1:
         extra = ("<button class='flecha izq' aria-label='Anterior'>‹</button><button class='flecha der' aria-label='Siguiente'>›</button>"
                  f"<div class='dots'>{''.join('<i></i>' for _ in fs[:5])}</div>")
+    if solo_referenciales(fs):
+        extra += ETIQUETA_REF
     badge = "<span class='badge'>✓ Verificada</span>" if ok else "<span class='badge pend'>Aún sin verificar</span>"
     # ★ del local = promedio ponderado de las reseñas de todas sus canchas.
     suma = 0.0
@@ -1105,11 +1116,13 @@ def _tarjeta_academia(a: dict) -> str:
     programas = {str(p.get("programa") or p.get("nombre") or "") for p in (a.get("planes") or []) if isinstance(p, dict)}
     desde = f"<b>{e(sim)} {min(precios):.0f}</b> <span style='color:var(--tenue)'>al mes desde</span>" if precios else "<span style='color:var(--tenue)'>Consulta precios</span>"
     fs = [u for u in ([a.get("logoUrl")] + list(a.get("fotos") or [])) if isinstance(u, str) and u.startswith("http")]
-    foto = "".join(miniaturas.img(u) for u in fs[:3]) if fs else f"<div class='sinfoto'{dep_attr(a.get('deporte'))}>{emoji}</div>"
+    foto = "".join(miniaturas.img(u) for u in fs[:3]) if fs else "<div class='sinfoto'{}>{}{}</div>".format(ref_attr(dep)[0], emoji, ref_attr(dep)[1])
     extra = ""
     if len(fs) > 1:
         extra = ("<button class='flecha izq' aria-label='Anterior'>‹</button><button class='flecha der' aria-label='Siguiente'>›</button>"
                  f"<div class='dots'>{''.join('<i></i>' for _ in fs[:3])}</div>")
+    if any(es_referencial(u) for u in fs):
+        extra += ETIQUETA_REF
     tel = re.sub(r"\D", "", str(a.get("whatsapp") or ""))
     pref = catalogos.TEL_PREFIJO.get(iso or "PE", "51")
     if tel and not tel.startswith(pref) and len(tel) <= 10:

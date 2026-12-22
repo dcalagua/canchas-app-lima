@@ -332,6 +332,8 @@ _CSS = """<style>
 .mk-fab{position:fixed;right:20px;bottom:22px;z-index:25;box-shadow:var(--sombra2);border-radius:999px!important;padding:13px 20px!important}
 .mk-foto{aspect-ratio:1;border-radius:var(--r-lg);overflow:hidden;background:var(--gris);display:flex;align-items:center;justify-content:center;max-width:560px}
 .mk-foto img{width:100%;height:100%;object-fit:cover}.mk-foto .ph{font-size:80px}
+/* escritorio: foto, nombre, precio y vendedor se ven sin bajar */
+@media(min-width:901px){.mk-foto{aspect-ratio:4/3;max-height:440px;max-width:none;width:100%;border-radius:18px}}
 .mk-vend{display:flex;gap:12px;align-items:center;padding:14px 0;border-top:1px solid var(--trazo);border-bottom:1px solid var(--trazo);margin-top:18px}
 .mk-av{flex:none;width:46px;height:46px;border-radius:50%;background:var(--teal);color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center;overflow:hidden;font-size:18px}
 .mk-av img{width:100%;height:100%;object-fit:cover}
@@ -546,26 +548,28 @@ def pagina_producto(request: Request, producto_id: str) -> HTMLResponse:
             panel = ("<div class='panel'><div class='sub' style='margin:0'>Total a pagar</div>"
                      f"<div style='font-size:26px;font-weight:800;margin-top:2px'>{e(precio)}</div>"
                      f"<div class='sub' style='margin-top:2px;font-size:13.5px'>{e(p.get('nombre'))} · 1 unidad</div>"
-                     + login
-                     + f"<div style='margin-top:14px'>{ph.selector(pas) if hosp else ui.selector_medio_pago()}</div>"
-                     f"<div style='margin-top:14px'><button class='btn lg' data-pagar>Comprar · {e(precio)}</button></div>"
-                     "<div class='estado bad' id='mkErr'></div>"
+                     # Sin sesión no hay "Comprar" ni medio de pago: primero, iniciar sesión.
+                     + (login or f"<div style='margin-top:14px'>{ph.selector(pas) if hosp else ui.selector_medio_pago()}</div>"
+                        f"<div style='margin-top:14px'><button class='btn lg' data-pagar>Comprar · {e(precio)}</button></div>"
+                        "<div class='estado bad' id='mkErr'></div>") +
                      f"<div class='sub' style='font-size:12.5px;margin-top:12px'>Al pagar, la compra queda en Mis compras (web y app). Dudas: "
                      f"<a href='mailto:{e(empresa.valores()['empresa_correo'])}'>{e(empresa.valores()['empresa_correo'])}</a>.</div></div>")
             barra = (f"<div class='barra-fija'><div><div class='sub' style='font-size:12px;margin:0'>Total</div><div class='t'>{e(precio)}</div></div>"
-                     f"{ui.medio_pago_mini(pas)}<button class='btn' data-pagar>Comprar</button></div>")
+                     + ("<a class='btn' href='#loginBox'>Inicia sesión</a></div>" if login else
+                        f"{ui.medio_pago_mini(pas)}<button class='btn' data-pagar>Comprar</button></div>"))
     cuerpo = (_CSS + "<div style='padding-top:18px'><a class='sub' href='/marketplace' style='text-decoration:none'>‹ Marketplace</a></div>"
               f"<div class='dos' style='margin-top:10px'><div>{ficha}</div><aside class='resumen'>{panel}</aside></div>{barra}")
     head = ""
-    if barra:
+    if barra and login:
+        head = sesion.GIS_SCRIPT
+        cuerpo += f"<script>{sesion.JS_SESION}</script>"
+    elif barra:
         cfg = {"url": "/web/marketplace/comprar", "cuerpo": {"producto_id": p["id"]}, "moneda": sim, "monto": round(p["precio"], 2),
                "linea": e(p.get("nombre")), "pk": "" if hosp else config.CULQI_PUBLIC_KEY, "login": sesion.activo(), "sesion": bool(ses),
                "pasarela": pas, "pasarelaNombre": ph.nombre_pasarela(pas) if hosp else "", "urlPasarela": "/web/marketplace/comprar-pasarela",
                "boton": f"Comprar · {precio}", "cargando": "Confirmando tu compra…",
                "nota": "El vendedor recibe el pago cuando confirmes que te llegó."}
         cuerpo += _js_culqi(cfg)
-        if sesion.activo() and not ses:
-            head = sesion.GIS_SCRIPT
     return ui.shell(p.get("nombre") or "Producto", cuerpo, sesion=ses, con_barra=bool(barra), extra_head=head,
                     desc=f"{p.get('nombre')} · {precio} · Marketplace {MARCA}",
                     og_image=p.get("foto_url") or "/marca/logo-og.png")
