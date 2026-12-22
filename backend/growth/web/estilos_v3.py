@@ -164,7 +164,19 @@ footer.pie::before{display:none}
 /* sin locales con lo elegido: una línea con su salida */
 .expl-aviso{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;margin:8px 0 14px;padding:12px 16px;background:var(--azul-suave);border:1px solid var(--azul-tinte);border-radius:14px;font-size:14px;color:var(--noche)}
 .expl-aviso .tx{flex:0 1 auto;min-width:0;font-weight:600}
-.expl-aviso button{border:0;background:transparent;padding:4px 0;min-height:32px;font:inherit;font-weight:700;color:var(--azul-osc);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.expl-aviso:not(.vacio-total) button{border:0;background:transparent;padding:4px 0;min-height:32px;font:inherit;font-weight:700;color:var(--azul-osc);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+/* ningún resultado (ni publicados ni descubiertos): tarjeta centrada con radar */
+.expl-aviso.vacio-total{display:block;max-width:560px;margin:12px auto 20px;padding:28px 24px;background:#FFFFFF;border:1px solid var(--trazo);border-radius:20px;text-align:center}
+.vacio-radar{position:relative;display:flex;align-items:center;justify-content:center;width:64px;height:64px;margin:10px auto 22px;border-radius:50%;background:var(--azul-suave);color:var(--azul)}
+.vacio-radar svg{position:relative}
+.vacio-radar::before,.vacio-radar::after{content:'';position:absolute;inset:0;border-radius:50%;border:2px solid rgba(48,86,237,.24);animation:vacioPulso 2.8s ease-out infinite}
+.vacio-radar::after{animation-delay:1.4s}
+@keyframes vacioPulso{from{transform:scale(1);opacity:1}to{transform:scale(1.6);opacity:0}}
+@media(prefers-reduced-motion:reduce){.vacio-radar::before,.vacio-radar::after{animation:none}.vacio-radar::after{display:none}}
+.vacio-total h3{margin:0 0 6px;font-size:19px;font-weight:800;letter-spacing:-.02em;line-height:1.25;color:var(--noche);overflow-wrap:anywhere}
+.vacio-total p{margin:0;font-size:14.5px;color:var(--tenue)}
+.vacio-acc{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:18px}
+.vacio-acc .btn{width:auto;padding:11px 20px;font-size:14.5px;border-radius:999px}
 /* nada publicado: una sola tarjeta compacta */
 .expl-nada{max-width:560px;margin:14px auto 28px;padding:20px 24px;border:1px solid var(--trazo);border-radius:18px;background:#fff;text-align:center}
 .expl-nada h2{font-size:18px;margin:0 0 4px;color:var(--noche)}
@@ -223,6 +235,7 @@ footer.pie::before{display:none}
 .btn-mapa:hover{background:var(--azul)}
 .btn-mapa.fuera,.expl.sin-nada:not(.con-mapa)~.btn-mapa{opacity:0;visibility:hidden}
 .expl.sin-nada .lista{padding-bottom:0}
+.expl.sin-nada~.marca>.franja:first-child{margin-top:0}   /* el aire lo da la tarjeta vacía */
 /* con el mapa abierto, "Mostrar lista" va DENTRO del mapa (abajo a la derecha, sobre la atribución) */
 @media(min-width:901px){.expl.con-mapa~.btn-mapa{left:auto;right:clamp(36px,calc(4vw + 36px),100px);bottom:52px;transform:none}}
 @media(min-width:901px){

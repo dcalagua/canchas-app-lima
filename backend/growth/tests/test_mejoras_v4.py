@@ -237,6 +237,51 @@ def test_con_canchas_publicadas_solo_existe_el_aviso_del_filtro(db):  # noqa: F8
     assert dep_vacio.count("class='expl-nada'") + dep_vacio.count("id='vacio'") == 1
 
 
+def _js_fn(nombre: str) -> str:
+    """Cuerpo de una función del JS del explorador (hasta la siguiente del mismo nivel)."""
+    return explorador._JS_EXPLORAR.split(f"function {nombre}(", 1)[1].split("\n  }\n", 1)[0]
+
+
+def test_sin_nada_no_cuenta_los_esqueletos():
+    js = _js_fn("aplicar")
+    assert "sd.querySelectorAll('.lst:not(.esq)')" in js and "sd.querySelectorAll('.lst')" not in js
+    assert "classList.toggle('sin-nada', !nr && !nd)" in js
+    # Mientras cargan los esqueletos no se afirma "no encontramos nada".
+    assert "sd.querySelector('.esq')" in _js_fn("pintarAviso")
+    assert ".expl.sin-nada:not(.con-mapa)~.btn-mapa{opacity:0;visibility:hidden}" in estilos_v3.CSS
+    assert ".expl.sin-nada .lista{padding-bottom:0}" in estilos_v3.CSS
+    assert ".expl.sin-nada~.marca>.franja:first-child{margin-top:0}" in estilos_v3.CSS
+
+
+def test_descubiertas_vacias_limpian_y_vuelven_a_contar():
+    vacia = re.search(r"if\(!lista\.length\)\{(.*?)return; \}", _js_fn("pintarDescubiertas")).group(1)
+    assert vacia.index("grid.innerHTML = ''") < vacia.index("sec.style.display = 'none'") < vacia.index("aplicar();")
+    assert ".catch(function(){ pintarDescubiertas([]); })" in _js_fn("descubrir")
+
+
+def test_tarjeta_sin_resultados_con_radar_en_css():
+    css = estilos_v3.CSS
+    assert ".expl-aviso.vacio-total{" in css and "@keyframes vacioPulso{" in css and "rgba(48,86,237,.24)" in css
+    assert re.search(r"@media\(prefers-reduced-motion:reduce\)\{\.vacio-radar::before,\.vacio-radar::after\{animation:none\}", css)
+    js = _js_fn("pintarAviso")
+    assert "v.classList.toggle('vacio-total', !nd)" in js   # con descubiertas debajo sigue la línea compacta
+    assert "vacio-radar" in js and "<h3>" in js and "vacio-acc" in js
+    assert not re.search(r"[\U0001F300-\U0001FAFF]", js)
+
+
+def test_vacio_por_deporte_ofrece_ver_todos_los_deportes(db):  # noqa: F811
+    js = _js_fn("pintarAviso")
+    assert "if(C.depNombre) bs.push('<a class=\"btn sec\" href=\"/canchas\">Ver todos los deportes</a>')" in js
+    for ruta, nombre in (("/canchas?deporte=pickleball", "pickleball"), ("/canchas?deporte=voley", "vóley"),
+                         ("/canchas", ""), ("/canchas?deporte=academias", "")):
+        html = anon.get(ruta).text
+        cfg = json.loads(re.search(r"window\.__explorar=(\{.*?\});</script>", html).group(1))
+        assert cfg["depNombre"] == nombre, ruta
+    # Deporte sin ningún local publicado: el mismo aviso (lo pinta el JS), no una segunda tarjeta.
+    html = anon.get("/canchas?deporte=pickleball").text
+    assert html.count("id='vacio'") == 1 and "class='expl-nada'" not in html
+
+
 def test_portada_sin_restos_oscuros_ni_emojis_en_las_categorias(db):  # noqa: F811
     html = anon.get("/").text
     marca = html.split("class='marca'", 1)[1]

@@ -158,7 +158,7 @@ _JS_EXPLORAR = (r"""
     // Con un solo país a la vista el título del grupo sobra (lo dice la franja de ubicación).
     var paises = grupos.filter(function(g){ return g.classList.contains('grupo-pais'); });
     document.querySelectorAll('.grupo-pais').forEach(function(g){ g.classList.toggle('unico', paises.length === 1); });
-    var sd = $('descubiertas'), nd = 0; if(sd){ var ls = sd.querySelectorAll('.lst');
+    var sd = $('descubiertas'), nd = 0; if(sd){ var ls = sd.querySelectorAll('.lst:not(.esq)');   // los esqueletos de carga no son resultados
       // Solo las más cercanas (`descMax`); el resto con "Ver más" (con búsqueda por nombre, todas).
       var visD = Array.prototype.filter.call(ls, visible); nd = visD.length;
       if(ls.length) sd.style.display = nd ? '' : 'none';
@@ -191,30 +191,55 @@ _JS_EXPLORAR = (r"""
     $('expl').classList.toggle('sin-nada', !nr && !nd);   // nada que ubicar: sin botón de mapa
     pintarAviso(nr, nd);
   }
-  // Aviso de UNA línea cuando no hay locales publicados con lo elegido: explica el motivo y ofrece la
-  // salida (ampliar la distancia, ver todo o quitar filtros). Las canchas descubiertas siguen debajo.
+  // Sin locales publicados con lo elegido: explica el motivo y ofrece la salida. Con canchas
+  // descubiertas debajo es UNA línea; sin ningún resultado, una tarjeta centrada (`vacio-total`).
   function pintarAviso(nr, nd){
     var v = $('vacio'); if(!v) return;
-    if(nr || (filtro.q && nd)){ v.style.display = 'none'; return; }
-    var esAca = C.dep === 'academias', acciones = [], txt;
-    if(filtro.hora) txt = 'Ninguna cancha' + (filtro.cerca ? ' cerca de ti' : '') + ' tiene turno libre ' + (filtro.fecha ? etiquetaFecha(filtro.fecha).toLowerCase() + ' ' : '') + 'a las ' + filtro.hora + '. Prueba con otra hora u otro día.';
-    else if(filtro.q) txt = esAca ? 'No encontramos academias con “' + filtro.q + '”. Prueba con otro nombre o zona.'
-      : (C.lugares && busqGoogle[filtro.q] === 'pendiente') ? 'Buscando “' + filtro.q + '” también en Google Maps…'
-      : 'No encontramos “' + filtro.q + '” en ⟦MARCA⟧' + (C.lugares ? ' ni en Google Maps' : '') + '. Prueba con otro nombre o zona.';
-    else if(nFiltros(fil)) txt = 'Ningún local cumple los filtros que elegiste' + (conRadio() ? ' a ' + radio + ' km de ti' : '') + '.';
-    else if(conRadio()){
+    var sd = $('descubiertas'), cargando = !nd && !!sd && !!sd.querySelector('.esq');   // aún no se sabe si hay algo
+    if(nr || cargando || (filtro.q && nd)){ v.style.display = 'none'; return; }
+    var esAca = C.dep === 'academias', acciones = [], txt, tit, sub;
+    var cosas = esAca ? 'academias' : 'canchas' + (C.depNombre ? ' de ' + C.depNombre : ''), aKm = conRadio() ? ' a ' + radio + ' km de ti' : '';
+    var pubs = publicados(), sinPub = !pubs.length;   // sinPub: nadie publicó este deporte, a ninguna distancia
+    if(sinPub && !filtro.q){
+      tit = aKm ? 'No encontramos ' + cosas + aKm : 'Todavía no hay ' + cosas + ' con reserva en línea';
+      sub = (aKm ? 'Todavía no hay locales' + (C.depNombre ? ' de ' + C.depNombre : '') + ' con reserva en línea. ' : '') + '¿Tienes una cancha? Publícala gratis.';
+      txt = 'Todavía no hay ' + cosas + ' con reserva en línea.';
+    } else if(filtro.hora){
+      tit = 'Ninguna cancha' + (C.depNombre ? ' de ' + C.depNombre : '') + (filtro.cerca ? ' cerca de ti' : '') + ' tiene turno libre ' + (filtro.fecha ? etiquetaFecha(filtro.fecha).toLowerCase() + ' ' : '') + 'a las ' + filtro.hora;
+      sub = 'Prueba con otra hora u otro día.'; txt = tit + '. ' + sub;
+    } else if(filtro.q){
+      if(!esAca && C.lugares && busqGoogle[filtro.q] === 'pendiente'){ tit = 'Buscando “' + filtro.q + '” también en Google Maps…'; sub = 'Un momento, por favor.'; txt = tit; }
+      else { tit = esAca ? 'No encontramos academias con “' + filtro.q + '”' : 'No encontramos “' + filtro.q + '” en ⟦MARCA⟧' + (C.lugares ? ' ni en Google Maps' : '');
+        sub = 'Prueba con otro nombre o zona.'; txt = tit + '. ' + sub; }
+    } else if(nFiltros(fil)){
+      tit = 'Ningún local cumple los filtros que elegiste' + aKm; txt = tit + '.';
+      sub = aKm ? 'Quita algún filtro o busca a más distancia.' : 'Quita algún filtro para ver más canchas.';
+    } else if(conRadio()){
       txt = (esAca ? 'Aún no hay academias a ' : 'Aún no hay canchas con reserva instantánea a ') + radio + ' km de ti.';
-      if(publicados().some(function(c){ return c.dataset.d && parseFloat(c.dataset.d) <= 30; })) acciones.push(['ampliar', 'Ampliar a 30 km']);
-    } else txt = 'No hay ' + (esAca ? 'academias' : 'canchas libres') + ' con esa búsqueda. Prueba con otra zona' + (esAca ? '.' : ', día u hora.');
+      tit = 'No encontramos ' + cosas + aKm; sub = 'Explora otras ' + (esAca ? 'academias' : 'canchas') + ' disponibles en ⟦MARCA⟧.';
+      if(pubs.some(function(c){ return c.dataset.d && parseFloat(c.dataset.d) <= 30; })){ acciones.push(['ampliar', 'Ampliar a 30 km']);
+        sub = 'Prueba ampliando la distancia o explora otras ' + (esAca ? 'academias' : 'canchas') + ' disponibles.'; }
+    } else { tit = 'No hay ' + (esAca ? 'academias' : 'canchas libres') + ' con esa búsqueda'; sub = 'Prueba con otra zona' + (esAca ? '.' : ', día u hora.'); txt = tit + '. ' + sub; }
     if(nFiltros(fil)) acciones.push(['filtros', 'Quitar filtros']);
-    if(conRadio()) acciones.push(['todas', esAca ? 'Ver todas las academias' : 'Ver todas las canchas verificadas']);
-    v.innerHTML = '<span class="tx">' + esc(txt) + '</span>' + acciones.map(function(a){ return '<button type="button" data-av="' + a[0] + '">' + a[1] + '</button>'; }).join('');
+    if(conRadio() && !sinPub) acciones.push(['todas', esAca ? 'Ver todas las academias' : 'Ver todas las canchas verificadas']);
+    if(!nd && (filtro.q || filtro.hora)) acciones.push(['limpiar', 'Limpiar búsqueda']);
+    v.classList.toggle('vacio-total', !nd);
+    var h;
+    if(nd) h = '<span class="tx">' + esc(txt) + '</span>' + acciones.map(function(a){ return '<button type="button" data-av="' + a[0] + '">' + a[1] + '</button>'; }).join('');
+    else {
+      var bs = acciones.map(function(a, i){ return '<button type="button" class="btn' + (i ? ' sec' : '') + '" data-av="' + a[0] + '">' + a[1] + '</button>'; });
+      if(sinPub && !esAca) bs.push('<a class="btn' + (bs.length ? ' sec' : '') + '" href="/anfitrion/nueva">Publicar mi cancha</a>');
+      if(C.depNombre) bs.push('<a class="btn sec" href="/canchas">Ver todos los deportes</a>');
+      h = '<div class="vacio-radar" aria-hidden="true">' + ((!filtro.q && pcgIcono(C.dep, 28)) || pcgIcono('lupa', 28)) + '</div><h3>' + esc(tit) + '</h3><p>' + esc(sub) + '</p>' + (bs.length ? '<div class="vacio-acc">' + bs.join('') + '</div>' : '');
+    }
+    if(v._h !== h){ v._h = h; v.innerHTML = h; }   // sin repintar lo mismo: no reinicia la animación ni el lector de pantalla
     v.style.display = '';
   }
   if($('vacio')) $('vacio').addEventListener('click', function(ev){
     var b = ev.target.closest('[data-av]'); if(!b) return;
     if(b.dataset.av === 'ampliar') cambiarRadio(30);
     else if(b.dataset.av === 'todas') cambiarRadio(0);
+    else if(b.dataset.av === 'limpiar') limpiarBusqueda();
     else { fil = filVacio(); pintarBadge(); aplicar(); }
   });
   // Deporte: lo filtra el SERVIDOR (?deporte=), las pestañas son enlaces normales (SEO, sin JS).
@@ -348,8 +373,9 @@ _JS_EXPLORAR = (r"""
     var partes = []; if(filtro.cerca) partes.push('Cerca de ti'); if(filtro.q) partes.push('“' + filtro.q + '”'); if(filtro.fecha) partes.push(etiquetaFecha(filtro.fecha)); if(filtro.hora) partes.push(filtro.hora);
     if(bMov) bMov.querySelector('span').textContent = partes.length ? partes.join(' · ') : bMov.dataset.vacio;
     r.innerHTML = partes.length ? 'Buscando: <b>' + esc(partes.join(' · ')) + '</b> <button type="button" id="btnLimpiar">Limpiar</button>' : '';
-    var bl = $('btnLimpiar'); if(bl) bl.addEventListener('click', function(){ pend = {q: '', fecha: '', hora: '', cerca: false}; if(sQ) sQ.value = ''; ponerFecha('', false); ponerHora('', true); buscar(); });
+    var bl = $('btnLimpiar'); if(bl) bl.addEventListener('click', limpiarBusqueda);
   }
+  function limpiarBusqueda(){ pend = {q: '', fecha: '', hora: '', cerca: false}; if(sQ) sQ.value = ''; ponerFecha('', false); ponerHora('', true); buscar(); }
   // ── desplegable bajo "Dónde": búsquedas recientes (este navegador) + zonas sugeridas ──
   var sug = $('sugDonde'), recientes = [];
   try { recientes = JSON.parse(localStorage.getItem('pcg_busq') || '[]') || []; } catch(e){}
@@ -589,7 +615,7 @@ _JS_EXPLORAR = (r"""
     var ref = yo ? yo : (mapa ? {lat: mapa.getCenter().lat, lng: mapa.getCenter().lng} : null);
     lista = Object.keys(descAcum).map(function(k){ var c = descAcum[k]; if(ref) c.km = Math.round(km(ref.lat, ref.lng, c.lat, c.lng) * 100) / 100; return c; })
       .sort(function(a, b){ return (a.km == null ? 1e9 : a.km) - (b.km == null ? 1e9 : b.km); });
-    if(!lista.length){ sec.style.display = 'none'; return; }
+    if(!lista.length){ grid.innerHTML = ''; sec.style.display = 'none'; aplicar(); return; }   // fuera esqueletos: ya se sabe que no hay
     sec.style.display = '';
     grid.innerHTML = lista.map(tarjetaDesc).join('');
     resolverFotos();
@@ -616,7 +642,7 @@ _JS_EXPLORAR = (r"""
     // Las fotos de cada tarjeta visible las trae /web/foto (guardadas 30 días).
     fetch('/web/descubrir?lat=' + lat + '&lng=' + lng + '&radio_m=' + radio * 1000 + qd).then(function(r){ return r.json(); })
       .then(function(j){ pintarDescubiertas(j.canchas || []); if(yo && lat === yo.lat && lng === yo.lng && !publicados().some(visible)) ajustarMapa(); })
-      .catch(function(){ if(sec && !Object.keys(descAcum).length) sec.style.display = 'none'; });
+      .catch(function(){ pintarDescubiertas([]); });   // sin red: quita los esqueletos y vuelve a contar
   }
   // ── mapa (se dibuja al mostrarlo; split view en escritorio, pantalla completa en móvil) ──
   // Leaflet (≈150 KB de unpkg) se pide RECIÉN al abrir el mapa: antes iba en
@@ -1199,9 +1225,12 @@ def _explorar(deporte: str = "", fecha: str = "", request: Request | None = None
     acads = [a for a in datos.academias_publicas() if isinstance(a, dict) and a.get("nombre")
              and (not dep_aca or (a.get("deporte") or "").lower() == dep_aca) and _ap.habilitada(a)]
     cuerpo += "<div class='expl' id='expl'><div class='lista'>"
-    if (acads if solo_aca else lista):
-        # Hay algo publicado, pero lo elegido (distancia, hora, filtros) puede dejarlo fuera: lo explica el JS.
+    if (acads if solo_aca else (lista or (dep_txt and todas))):
+        # Hay algo publicado (aunque sea de otro deporte), pero lo elegido puede dejarlo fuera: lo explica el JS.
         cuerpo += "<div class='expl-aviso' id='vacio' role='status' style='display:none'></div>"
+        if not solo_aca and not lista:   # sin JavaScript el aviso no se pinta: lo dice el servidor
+            cuerpo += (f"<noscript><p class='sub'>Todavía no hay canchas de {e(dep_txt)} con reserva en línea. "
+                       "<a href='/canchas'>Ver todas las canchas</a></p></noscript>")
     else:
         cuerpo += _sin_publicados(solo_aca, dep_txt, bool(todas))
     cuerpo += "<div id='grupos'>"
@@ -1240,7 +1269,7 @@ def _explorar(deporte: str = "", fecha: str = "", request: Request | None = None
     if c0:
         centro = [c0.get("lat") or centro[0], c0.get("lng") or centro[1]]
     hora = hora if horarios.hora_en_minutos(hora) is not None else ""
-    cfg = ui.json_js({"centro": centro, "play": PLAY_URL, "dep": dep, "sizesTarjeta": miniaturas.SIZES_TARJETA,
+    cfg = ui.json_js({"centro": centro, "play": PLAY_URL, "dep": dep, "depNombre": dep_txt, "sizesTarjeta": miniaturas.SIZES_TARJETA,
                       "fecha": fecha, "hora": hora, "diasAdelante": DIAS_ADELANTE, "lugares": bool(config.PLACES_API_KEY),
                       "acadPaises": _ap.paises_habilitados(), "leaflet": LEAFLET, "zona": zona})
     # Leaflet ya no va aquí: el JS lo carga al abrir el mapa (`cargarLeaflet`).
