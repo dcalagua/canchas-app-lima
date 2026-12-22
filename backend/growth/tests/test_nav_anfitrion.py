@@ -1,5 +1,5 @@
 """Barra del modo anfitrión (rediseño v3, dic-2026): blanca con filo azul,
-accesos planos Hoy · Calendario · Ingresos · Publicar cancha y "Módulos" con
+accesos planos Hoy · Calendario · Ingresos · Reportes · Publicar cancha y "Módulos" con
 todos los módulos de `anfitrion.GRUPOS_MENU` (antes: cinco desplegables,
 `docs/plan/REDISENO_ANFITRION.md` fase F0)."""
 import re
@@ -74,7 +74,7 @@ def test_recepcion_solo_ve_lo_que_su_rol_puede_abrir(monkeypatch):
     barra = _con_ruta("/anfitrion", lambda: nav.barra(SES))
     assert re.findall(r"data-tab='(\w+)'", barra) == ["hoy", "calendario"]
     menu = barra.split("<nav class='anf-nav'", 1)[1].split("</nav>", 1)[0]
-    assert "href='/anfitrion/ingresos'" not in menu and "href='/anfitrion/nueva'" not in menu
+    assert "href='/anfitrion/ingresos'" not in menu and "href='/anfitrion/reportes'" not in menu and "href='/anfitrion/nueva'" not in menu
 
 
 def test_barra_blanca_con_accesos_planos_modulos_pastilla_y_avatar(monkeypatch):
@@ -83,9 +83,9 @@ def test_barra_blanca_con_accesos_planos_modulos_pastilla_y_avatar(monkeypatch):
     monkeypatch.setattr(cobro_directo_web, "pendientes_operables", lambda email: 0)
     html = _con_ruta("/anfitrion/tienda", lambda: ui.cabecera(ses=SES, modo="anfitrion", volver="/anfitrion"))
     assert "class='nav anf-cab'" in html and "cl-barra" not in html
-    # Cuatro accesos planos + "Módulos" (un solo desplegable, sin botón aparte para el celular).
+    # Cinco accesos planos + "Módulos" (un solo desplegable, sin botón aparte para el celular).
     assert re.findall(r"<a class='anf-tab[^']*' data-tab='(\w+)' href='([^']+)'", html) == [
-        ("hoy", "/anfitrion"), ("calendario", "/anfitrion/calendario"), ("ingresos", "/anfitrion/ingresos"),
+        ("hoy", "/anfitrion"), ("calendario", "/anfitrion/calendario"), ("ingresos", "/anfitrion/ingresos"), ("reportes", "/anfitrion/reportes"),
         ("publicar", "/anfitrion/nueva")]
     assert html.count("<details") == 1 and "<details class='anf-dd sel' id='anfMod'>" in html and "<span>Módulos</span>" in html
     assert "anfNavBtn" not in html and "anf-cnt" not in html   # sin pagos por confirmar no hay contador
@@ -106,7 +106,7 @@ def test_barra_blanca_con_accesos_planos_modulos_pastilla_y_avatar(monkeypatch):
 def test_css_de_la_barra_blanca_con_filo_azul_y_pestanas_deslizables_en_el_celular():
     css = nav.CSS
     assert "background:#fff;border-top:3px solid #3056ED;border-bottom:1px solid #E5E9F5" in css
-    assert "position:sticky" in css and "@media(max-width:900px)" in css and "overflow-x:auto" in css
+    assert "position:sticky" in css and "@media(max-width:860px)" in css and "overflow-x:auto" in css
     assert "#FF385C" not in css.upper() and "linear-gradient" not in css
 
 

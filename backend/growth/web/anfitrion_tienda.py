@@ -158,8 +158,8 @@ def pagina_tienda(request: Request, guardado: str = "") -> HTMLResponse:
     pct = config.COMISION_PORC
     kpis = va.kpis([
         va.kpi("tienda", "Productos", str(len(prods)), sub=f"{activos} publicado{'s' if activos != 1 else ''}"),
-        va.kpi("recibo", "Ventas", str(len(ventas)), sub="órdenes del Marketplace"),
-        va.kpi("billete", "Neto por recibir", neto_v, sub=otras or "de ventas por liquidar"),
+        va.kpi("recibo", "Ventas", str(len(ventas)), color="morado", sub="órdenes del Marketplace"),
+        va.kpi("billete", "Neto por recibir", neto_v, color="verde", sub=otras or "de ventas por liquidar"),
         va.kpi("etiqueta", f"Comisión {MARCA}", f"{pct:g} %",
                sub=f"mín. {moneda_simbolo(iso_def)} {config.comision_min(iso_def):.2f} por venta"),
     ])

@@ -1238,7 +1238,7 @@ def pagina_reportes(request: Request, academia: str = "", rango_sel: str = "mes"
         chips += "<div class='chips aco-noimp vac-filtros'>" + f"<a class='chip{'' if sede else ' sel'}' href='?{q}&rango_sel={rango_sel}'>Todas las sedes</a>" + "".join(
             f"<a class='chip{' sel' if s['id'] == sede else ''}' href='?{q}&rango_sel={rango_sel}&sede={e(up.quote(str(s['id'])))}'>{_ic('pin')}{e(s['nombre'])}</a>" for s in r["por_sede"]) + "</div>"
     mx = max([x["total"] for x in r["meses"]] + [1])
-    barras = "".join(f"<div><b>{('' if not x['total'] else e(sim) + ' ' + format(x['total'], '.0f'))}</b><i style='height:{max(3, x['total'] / mx * 110):.0f}px;{'opacity:.25' if not x['total'] else ''}'></i><small>{x['mes']}</small></div>"
+    barras = "".join(f"<div{' class=pico' if x['total'] and x['total'] == mx else ''}><b>{('' if not x['total'] else e(sim) + ' ' + format(x['total'], '.0f'))}</b><i style='height:{max(3, x['total'] / mx * 110):.0f}px;{'opacity:.25' if not x['total'] else ''}'></i><small>{x['mes']}</small></div>"
                      for x in r["meses"])
     moros = "".join(f"<div class='aco-cuota'><div class='t'><b>{e(x['nombre'])}</b><div class='aco-n'>{'vencido hace ' + str(x['dias']) + ' días' if x['vencido'] else 'por vencer'}</div></div>"
                     f"<b class='{'aco-rojo' if x['vencido'] else ''}'>{e(sim)} {x['deuda']:.2f}</b></div>" for x in r["morosos"][:30])

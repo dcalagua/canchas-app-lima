@@ -184,10 +184,14 @@ _GESTION = (("alumnos", "comparar", "Alumnos", "/anfitrion/academia/alumnos"),
             ("sedes", "pin", "Sedes y horarios", "/anfitrion/academia/sedes"))
 
 
+# Color semántico del ícono de cada acceso (v4.1): cobros verde, seguimiento índigo, ranking ámbar.
+_COLOR_TILE = {"tarjeta": "verde", "billete": "verde", "estrella": "morado", "barras": "morado", "trofeo": "naranja", "pagina": "claro", "regalo": "claro"}
+
+
 def _tile(href: str, ico: str, titulo: str, sub: str, *, clase_sub: str = "", lock: bool = False, nueva: bool = False) -> str:
     from web import estilos_v_academia as sva
     return (f"<a class='vac-tile{' lock' if lock else ''}' href='{e(href)}'" + (" target='_blank' rel='noopener'" if nueva else "") + ">"
-            f"<span class='vac-tile-top'>{sva.cuadro(ico)}<span class='chev' aria-hidden='true'>›</span></span>"
+            f"<span class='vac-tile-top'>{sva.cuadro(ico, _COLOR_TILE.get(ico, 'azul'))}<span class='chev' aria-hidden='true'>›</span></span>"
             f"<b>{e(titulo)}</b><small class='{clase_sub}'>{e(sub)}</small></a>")
 
 

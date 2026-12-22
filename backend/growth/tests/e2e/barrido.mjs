@@ -66,6 +66,7 @@ const RUTAS = [
   ['pedidos_bodega', '/mis-pedidos-bodega', 'jugador'], ['notificaciones', '/notificaciones', 'jugador'],
   ['favoritos', '/mis-favoritos', 'jugador'],
   // anfitrión
+  ['anf_sin_canchas', '/anfitrion', 'jugador'],   // cuenta sin canchas: bienvenida en dos columnas
   ['anf_menu', '/anfitrion', 'dueno'], ['anf_calendario', '/anfitrion/calendario', 'dueno'],
   ['anf_reservas', '/anfitrion/reservas', 'dueno'], ['anf_ingresos', '/anfitrion/ingresos', 'dueno'],
   ['anf_canchas', '/anfitrion/mis-canchas', 'dueno'], ['anf_editar_local', '/anfitrion/local/demo_arena_f7/editar', 'dueno'],

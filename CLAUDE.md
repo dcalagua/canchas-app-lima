@@ -347,6 +347,20 @@ Plan: `docs/plan/AUDITORIA_Y_PLAN_V4_PG.md`. Solo web, correos y torre; sin SQL.
   Consultas de canchas y reservas de solo lectura (`propiedad/consultas.py`).
 - **Barrido:** rol `torre` (`E2E_ADMIN` = token de la torre).
 
+## MODO ANFITRIÓN v4.1 (21-dic-2026)
+
+Jerarquía y color semántico (REEMPLAZA "íconos sobre tinte" de v3). Solo web; tests en
+`tests/test_mejoras_v4_anfitrion.py`.
+- **Color de los íconos:** azul `#3056ED` agenda · verde `#16804A` plata cobrada · ámbar `#D97706`
+  pendiente · índigo `#4F46E5` métrica · rojo `#C13515` deuda; trazo blanco. Lo secundario sigue en
+  tinte (`suave`, `claro`, `tinta`). En Negocio `_cifra` elige el color por su ícono (`_COLOR_CIFRA`).
+  El ámbar sólido NO es para texto: texto ámbar = `#B45309` / `#9A4F08`.
+- **Hoy:** saludo → comprobantes → 4 cifras → `.ai-grid` (calendario | pendientes, ingresos, accesos) y
+  las reservas del día DEBAJO del calendario. No intercalar nada entre las cifras y el calendario.
+  Sin canchas: `_bienvenida` en dos columnas ("Yape" solo en Perú).
+- **Barra:** suma Reportes (dueños); una sola fila hasta 861 px (textos cortos en ≤1360 px).
+  Grupo nuevo de módulos = agregarlo a `nav_anfitrion.COLOR_GRUPO`.
+
 ## REDISEÑO DEL MODO ANFITRIÓN (16-nov-2026, rama `feat/web-rediseno-anfitrion`)
 
 40 capturas del diseñador (`Downloads/Soluciones EBIM_2`). Inventario, errores

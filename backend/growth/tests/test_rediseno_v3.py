@@ -207,7 +207,7 @@ def test_anfitrion_barra_blanca_con_accesos_y_modulos():
     assert "border-top:3px solid #3056ED" in nav.CSS and "position:sticky" in nav.CSS
     assert "linear-gradient" not in nav.CSS
     tabs = re.findall(r"data-tab='([a-z]+)'", cab)
-    assert tabs == ["hoy", "calendario", "ingresos", "publicar"], tabs
+    assert tabs == ["hoy", "calendario", "ingresos", "reportes", "publicar"], tabs
     assert cab.count("id='anfMod'") == 1 and "<span>Módulos</span>" in cab and "anfNavBtn" not in cab
     assert "class='anf-modo' href='/'" in cab
 

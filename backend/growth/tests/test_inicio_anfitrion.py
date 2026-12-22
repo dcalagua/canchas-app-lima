@@ -94,7 +94,7 @@ def test_calendario_semanal_de_la_cancha_elegida(cli):
 def test_sin_canchas_bienvenida_y_recepcion_sin_plata(cli):
     cli.estado["canchas"] = []
     h = _main(cli.get("/anfitrion").text)
-    assert "Registra tu primera cancha" in h and "href='/anfitrion/nueva'" in h and "ai-cifra" not in h
+    assert "Publica tu primera cancha o academia" in h and "href='/anfitrion/nueva'" in h and "ai-cifra" not in h
     cli.estado["canchas"] = [LIMA]
     cli.estado["solo"] = True
     r = _main(cli.get("/anfitrion").text)

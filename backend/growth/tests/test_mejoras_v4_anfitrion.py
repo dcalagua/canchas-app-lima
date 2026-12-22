@@ -202,3 +202,107 @@ def test_ningun_ancestro_del_calendario_atrapa_los_dias_fijos():
     from web import estilos_v3_anfitrion as est
     assert "overflow:clip" in est.CSS and ".mc-cal-cab{top:var(--cab-h,73px);z-index:5}" in est.CSS
     assert "--cab-h" in nav_anfitrion.JS
+
+
+# ── v4.1 · jerarquía y color semántico ───────────────────────────────────────
+
+def _lum(h):
+    c = [int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+    c = [x / 12.92 if x <= .03928 else ((x + .055) / 1.055) ** 2.4 for x in c]
+    return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]
+
+
+def _contraste(a, b):
+    x, y = sorted((_lum(a), _lum(b)), reverse=True)
+    return (x + .05) / (y + .05)
+
+
+def _main(h):
+    return h.split("<main", 1)[1].split("</main>", 1)[0]
+
+
+def test_hoy_cifras_con_icono_de_color_semantico(cli, monkeypatch):
+    from web import cobro_directo_web, iconos
+    hoy = _hoy().isoformat()
+    cli.est["filas"] = [_res(i, hoy, f"{8 + i:02d}:00") for i in range(7)]
+    h = _main(cli.get("/anfitrion").text)
+    cifras = h.split("<div class='ai-cifras'>")[1].split("<div class='ai-grid'>")[0]
+    tarjetas = re.findall(r"<div class='ai-cifra'><span>([^<]+)</span>.*?<i class='ai-cifra-ic ai-c-(\w+)' aria-hidden='true'>(<svg.*?</svg>)</i></div>", cifras, re.S)
+    assert [(t, c) for t, c, _s in tarjetas] == [("Reservas hoy", "azul"), ("Por confirmar", "ambar"), ("Cobrado hoy", "verde"), ("Ocupación hoy", "indigo")]
+    for (_t, _c, svg), ico in zip(tarjetas, ("calendario", "recibo", "billete", "barras")):
+        assert svg == iconos.svg(ico, 20, grueso=2.1)
+    pct = int(re.search(r"<b>(\d+) %</b>", cifras).group(1))
+    assert pct > 2 and f"<div class='ai-ocu' aria-hidden='true'><i style='width:{pct}%'></i></div>" in cifras
+    # colores sólidos con el trazo blanco: 3:1 o más (elemento gráfico, WCAG 1.4.11)
+    for clase, color in (("azul", "#3056ED"), ("ambar", "#D97706"), ("verde", "#16804A"), ("indigo", "#4F46E5")):
+        assert f".ai-c-{clase}{{background:{color};color:#fff}}" in anfitrion_inicio.CSS
+        assert _contraste(color, "#FFFFFF") >= 3
+    # el número de "Por confirmar" solo se resalta si hay algo por confirmar
+    assert "class='atento'" not in cifras
+    monkeypatch.setattr(cobro_directo_web, "pendientes_operables", lambda e: 2)
+    assert "<b class='atento' aria-label='2 por revisar'>2</b>" in cli.get("/anfitrion").text
+    assert ".ai-cifra>b.atento{color:#B45309}" in anfitrion_inicio.CSS and _contraste("#B45309", "#FFFFFF") >= 4.5
+
+
+def test_hoy_calendario_y_pendientes_antes_que_las_reservas(cli):
+    cli.est["filas"] = [_res(1, _hoy().isoformat())]
+    h = _main(cli.get("/anfitrion").text)
+    orden = [h.index(x) for x in ("class='ai-saludo'", "class='ai-cifras'", "class='ai-grid'", "id='aiCalT'", "id='aiResT'", "class='ai-der'",
+                                  "id='aiPendT'", "id='aiIngT'", "id='aiAccT'")]
+    assert orden == sorted(orden)
+    entre = h.split("class='ai-cifras'")[1].split("class='ai-grid'")[0]
+    assert "<section" not in entre                       # nada se intercala entre las cifras y el calendario
+    izq = h.split("class='ai-izq'")[1].split("class='ai-der'")[0]
+    assert "id='aiRes'" in izq and "data-ai-f=''" in izq
+    # una sola reserva: tarjeta de 420 px como mucho, nunca estirada a todo el ancho
+    assert "class='anf-res-grid una'" in izq and "pocas" not in h
+    assert ".anf-res-grid.una{grid-template-columns:minmax(0,420px)}" in anfitrion_inicio.CSS
+    assert "repeat(auto-fill,minmax(min(270px,100%),1fr))" in anfitrion_inicio.CSS
+    pend = h.split("id='aiPendT'")[1].split("</section>")[0]
+    assert re.findall(r"class='ai-ico ai-c-(\w+)'", pend) == ["ambar", "azul", "indigo"]
+
+
+def test_sin_canchas_bienvenida_en_dos_columnas(cli, monkeypatch):
+    from web import jugador_billetera
+    cli.est["canchas"] = []
+    h = _main(cli.get("/anfitrion").text)
+    assert "class='ai-bienv-grid'" in h and "Publica tu primera cancha o academia" in h and "Todo lo que desbloqueas al publicar" in h
+    assert h.split("class='ai-pasos'")[1].split("</ol>")[0].count("<li>") == 3
+    assert re.findall(r"class='ai-cap'><span class='ai-ico ai-c-(\w+)'", h) == ["azul", "verde", "indigo", "ambar"]
+    assert "href='/anfitrion/nueva'>+ Registrar mi cancha" in h and "href='/anfitrion/academia'>Tengo una academia" in h
+    assert "correo de Google" in h and "Accesos rápidos" in h and "ai-cifra" not in h
+    assert "Yape" in h                                   # Perú
+    monkeypatch.setattr(jugador_billetera, "pais_billetera", lambda e, c=None: ("EC", "elegido"))
+    assert "Yape" not in _main(cli.get("/anfitrion").text)
+
+
+def test_colores_sombras_y_graficos_restaurados():
+    from web import estilos_v3_anfitrion as est
+    css = est.CSS
+    for clase, color in (("azul", "#3056ED"), ("verde", "#16804A"), ("naranja", "#D97706"), ("morado", "#4F46E5"), ("rojo", "#C13515")):
+        assert f".va-ic.c-{clase},.va-ic.vn-c-{clase}{{background:{color};color:#fff!important}}" in css
+        assert _contraste(color, "#FFFFFF") >= 3
+    assert ".va-ic.suave,.va-ic.vn-c-tinta,.va-ic.vn-c-claro{background:#E3E8FF;color:#2442C4!important}" in css
+    assert "box-shadow:0 1px 2px rgba(27,33,64,.04),0 4px 14px rgba(27,33,64,.04)" in css
+    assert ".vn-ing-v{color:#3056ED" in css and ".vn-bar i{background:#A5BBFF" in css and ".aco-bar i{background:#A5BBFF" in css
+    assert ".vn-bar.hoy i,.vn-bar.pico i{background:#3056ED}" in css
+    assert ".va .btn.mc-agr{background:#F3F5FF;color:#2442C4;border:1px solid #93AEFF}" in css
+
+
+def test_reportes_monto_en_cada_barra_con_valor_y_cifras_semanticas(cli):
+    hoy = _hoy()
+    cli.est["filas"] = [_res(i, (hoy - timedelta(days=i)).isoformat(), precio=50 + i) for i in range(3)]
+    h = cli.get("/anfitrion/reportes?d=7").text
+    graf = h.split("class='vn-barras'")[1].split("<details")[0]
+    assert graf.count("<small>") == 3 and graf.count("class='vn-bar") - graf.count("class='vn-bar-c'") == 7
+    assert "vn-graf muchas" in cli.get("/anfitrion/reportes?d=30").text and "vn-graf muchas" not in h
+    caja = _main(cli.get("/anfitrion/caja").text)
+    assert re.findall(r"<div class='va-kpi-c'><span class='va-ic vn-c-(\w+)'>", caja) == ["verde", "naranja", "azul", "morado"]
+
+
+def test_barra_con_reportes_y_modulos_con_color_por_grupo(cli):
+    h = cli.get("/anfitrion/ocupacion").text
+    assert "<a class='anf-tab sel' data-tab='reportes' href='/anfitrion/reportes' aria-current='page'>" in h
+    grupos = dict(re.findall(r"data-color='(\w+)' data-grupo='\d' aria-labelledby='anfG\d'><h2 [^>]*>([^<]+)", h))
+    assert {v: k for k, v in grupos.items()} == nav_anfitrion.COLOR_GRUPO
+    assert set(nav_anfitrion.COLOR_GRUPO) == {g for g, _its in anfitrion.GRUPOS_MENU}

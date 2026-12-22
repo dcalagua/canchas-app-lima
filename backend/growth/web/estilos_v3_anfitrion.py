@@ -5,21 +5,25 @@ Referencia: docs/plan/PLAN_EJECUCION_REDISENO_V3.md.
 
 Un solo lenguaje para TODAS las vistas del anfitrión: superficie #F6F8FC,
 tarjetas blancas con borde #E5E9F5 y radio 18, selección en #3056ED, íconos
-sobre tinte (nunca cuadrados de color sólido), barras neutras con el día pico
-en azul, mapa de calor en escala azul (`estilos_anfitrion.RAMPA`) y pastillas
+en cuadrado de color SEMÁNTICO sólido (v4.1: azul agenda, verde cobros, ámbar
+pendientes, índigo métricas, rojo deuda; tinte azul solo en lo secundario),
+barras azul suave con el día pico y hoy en azul de marca, mapa de calor en escala azul (`estilos_anfitrion.RAMPA`) y pastillas
 de estado semánticas. Sin degradados oscuros ni bloques azules grandes.
 """
 
 CSS = r"""
 /* ═════════ V3 · MODO ANFITRIÓN ═════════ */
 body.pcg-anf{--anf-fondo:#F6F8FC;--anf-texto:#1B2140;--anf-tenue:#5A6278;--anf-borde:#E5E9F5;--anf-linea:#E5E9F5;
-  --anf-verde:#16804A;--anf-naranja:#9A4F08;--anf-rojo:#C13515;--anf-morado:#3056ED;
+  --anf-verde:#16804A;--anf-naranja:#9A4F08;--anf-rojo:#C13515;--anf-morado:#4F46E5;
   --ok-bg:#EAF7EF;--ok-fg:#16804A;--warn-bg:#FFF4E5;--warn-fg:#9A4F08;--bad-bg:#FEF0ED;--bad-fg:#C13515;
   background:#F6F8FC;color:#1B2140}
-/* tarjetas: blancas, borde suave, radio 18, sin sombra pesada */
+/* tarjetas: blancas, borde suave, radio 18 y sombra corta (v4.1) */
 body.pcg-anf .panel,body.pcg-anf .va-kpi,body.pcg-anf .va-panel,body.pcg-anf .va-lat,body.pcg-anf .va-paso,
-body.pcg-anf .ng-hero,body.pcg-anf .ng-card,body.pcg-anf .ng-cli,body.pcg-anf .ng-bono,body.pcg-anf .vn-mas{
-  border:1px solid #E5E9F5;border-radius:18px;box-shadow:none}
+body.pcg-anf .ng-hero,body.pcg-anf .ng-card,body.pcg-anf .ng-cli,body.pcg-anf .ng-bono,body.pcg-anf .vn-mas,
+body.pcg-anf .ai-panel,body.pcg-anf .vac-plan-card,body.pcg-anf .vn-sug{
+  border:1px solid #E5E9F5;border-radius:18px;box-shadow:0 1px 2px rgba(27,33,64,.04),0 4px 14px rgba(27,33,64,.04)}
+body.pcg-anf :is(.va-kpi,.vn-mas,.vac-tile,.ai-acc-g a,.anf-res-card,.ng-card){transition:box-shadow .16s,border-color .16s}
+body.pcg-anf :is(.va-kpi,.vn-mas,.vac-tile,.ai-acc-g a,.anf-res-card):hover{border-color:#93AEFF;box-shadow:0 2px 4px rgba(27,33,64,.05),0 8px 22px rgba(48,86,237,.10)}
 
 .va{max-width:1280px}
 .va-cab h1{font-size:30px;font-weight:800;letter-spacing:-.025em}
@@ -31,14 +35,20 @@ body.pcg-anf .ng-hero,body.pcg-anf .ng-card,body.pcg-anf .ng-cli,body.pcg-anf .n
 .va .btn.sec:hover{background:#F3F5FF;border-color:#3056ED;color:#2442C4}
 .va .btn.oscuro{background:#F3F5FF;color:#2442C4;border:1px solid #E3E8FF}
 .va .btn.oscuro:hover{background:#E3E8FF}
+/* "+ Agregar cancha a un local" (Mis canchas): secundario destacado */
+.va .btn.mc-agr{background:#F3F5FF;color:#2442C4;border:1px solid #93AEFF}
+.va .btn.mc-agr{text-align:center;padding-left:10px;padding-right:10px}
+.va .btn.mc-agr:hover,.va .mc-agr-m[open]>.btn.mc-agr{background:#3056ED;border-color:#3056ED;color:#fff}
 .va .btn.peligro{color:#C13515;border-color:#FEF0ED}
-/* íconos: tinte + trazo del tono (nunca cuadrados sólidos) */
+/* íconos: cuadrado sólido del color semántico + trazo blanco; tinte azul en lo secundario */
 .va-ic{border-radius:10px}
-.va-ic.c-azul,.va-ic.c-morado,.va-ic.c-tinta,.va-ic.c-claro,.va-ic.suave,
-.vn-c-azul,.vn-c-morado,.vn-c-tinta,.vn-c-claro{background:#E3E8FF;color:#2442C4!important}
-.va-ic.c-verde,.vn-c-verde{background:#EAF7EF;color:#16804A!important}
-.va-ic.c-naranja,.vn-c-naranja{background:#FFF4E5;color:#9A4F08!important}
-.va-ic.c-rojo,.vn-c-rojo{background:#FEF0ED;color:#C13515!important}
+.va-ic.c-azul,.va-ic.vn-c-azul{background:#3056ED;color:#fff!important}
+.va-ic.c-verde,.va-ic.vn-c-verde{background:#16804A;color:#fff!important}
+.va-ic.c-naranja,.va-ic.vn-c-naranja{background:#D97706;color:#fff!important}
+.va-ic.c-morado,.va-ic.vn-c-morado{background:#4F46E5;color:#fff!important}
+.va-ic.c-rojo,.va-ic.vn-c-rojo{background:#C13515;color:#fff!important}
+.va-ic.vcl-ic.naranja{background:#D97706}
+.va-ic.c-tinta,.va-ic.c-claro,.va-ic.suave,.va-ic.vn-c-tinta,.va-ic.vn-c-claro{background:#E3E8FF;color:#2442C4!important}
 .va-lat-it.sel .va-ic{background:#3056ED;color:#fff!important}
 .vac-tile.lock .va-ic{background:#F6F8FC!important;color:#5A6278!important}
 .va-aviso{border-radius:14px}
@@ -47,19 +57,20 @@ body.pcg-anf .ng-hero,body.pcg-anf .ng-card,body.pcg-anf .ng-cli,body.pcg-anf .n
 .va-seg{background:#fff;border:1px solid #E5E9F5;border-radius:999px}
 .va-seg a{border-radius:999px;color:#5A6278}
 .va-seg a.sel{background:#3056ED;color:#fff;box-shadow:none}
-.va-seg a.sel i{background:rgba(255,255,255,.22);color:#fff}
+.va-seg a.sel i{background:#fff;color:#2442C4}
 .va-lat-it.sel{background:#F3F5FF}
 .vn-tabs a.sel{color:#3056ED;border-bottom-color:#3056ED}
 .va-pill.gris{background:#F6F8FC;color:#5A6278}
 .va-vacio-ic{background:#E3E8FF;color:#2442C4}
-/* gráfico de barras: neutro, el día pico en azul */
-.vn-bar i{background:#CFD7EC;border-radius:8px 8px 0 0}
-.vn-bar.hoy i{background:#CFD7EC}
-.vn-bar.pico i{background:#3056ED}
+/* gráfico de barras: azul suave; el día pico y hoy en azul de marca; monto sobre cada barra */
+.vn-bar i{background:#A5BBFF;border-radius:8px 8px 0 0}
+.vn-bar.hoy i,.vn-bar.pico i{background:#3056ED}
+.vn-bar-c .s{font-style:normal}.vn-graf.muchas .vn-bar-c .s{display:none}
+@media(max-width:600px){.vn-bar-c .s{display:none}.vn-graf.muchas .vn-bar:not(.pico):not(.hoy) small{display:none}}
 .vn-bar.hoy span{color:#2442C4}
-.vn-ing-v{color:#1B2140;font-weight:800;letter-spacing:-.025em}
-.aco-bar i{background:#CFD7EC;border-radius:8px 8px 0 0}
-.aco-bar div:last-child i{background:#3056ED}
+.vn-ing-v{color:#3056ED;font-weight:800;letter-spacing:-.025em}
+.aco-bar i{background:#A5BBFF;border-radius:8px 8px 0 0}
+.aco-bar .pico i,.aco-bar div:last-child i{background:#3056ED}
 /* mapa de calor (la rampa azul vive en estilos_anfitrion.RAMPA) */
 .hm-c{border-radius:6px}
 .hm-c:hover,.hm-c:focus{box-shadow:0 0 0 2px #2442C4}
@@ -68,7 +79,6 @@ body.pcg-anf .ng-hero,body.pcg-anf .ng-card,body.pcg-anf .ng-cli,body.pcg-anf .n
 .vac-plan-top h2,.vc-plan-t h2{color:#1B2140!important}
 .vac-plan-pill{background:#E3E8FF;color:#2442C4}
 .vac-plan-pill.bad{background:#FEF0ED;color:#C13515}
-.vac-plan-card{box-shadow:none;border-color:#E5E9F5}
 .ng-tip{background:#1B2140}
 /* íconos de línea dentro de botones y avisos (reemplazan emojis) */
 .anf-ib{flex:none;vertical-align:-3px;margin-right:6px}

@@ -623,7 +623,7 @@ _SVG = {
     "mas": "<path d='M12 5v14M5 12h14'/>",
     "usuario": "<circle cx='12' cy='8' r='4'/><path d='M4.5 20.5c.8-4 3.8-6 7.5-6s6.7 2 7.5 6'/>",
     "repetir": "<path d='M4 11V9a3 3 0 0 1 3-3h12l-3-3M20 13v2a3 3 0 0 1-3 3H5l3 3'/>",
-    "pastel": "<path d='M12 3a9 9 0 1 0 9 9h-9z'/><path d='M15 2.6A9 9 0 0 1 21.4 9H15z'/>",
+    "circular": "<path d='M12 3a9 9 0 1 0 9 9h-9z'/><path d='M15 2.6A9 9 0 0 1 21.4 9H15z'/>",
     "celular": "<rect x='6.5' y='2.5' width='11' height='19' rx='2.2'/><path d='M11 18.2h2'/>",
     "info": "<circle cx='12' cy='12' r='9'/><path d='M12 11v5.5M12 7.6v.01' stroke-width='2.6'/>",
     "descargar": "<path d='M12 4v11M7 10.5l5 5 5-5M5 20h14'/>",
@@ -648,11 +648,18 @@ def _ic(clave: str, color: str = "azul", tam: int = 18) -> str:
     return f"<span class='va-ic vn-c-{e(color)}'>{_svg(clave, tam)}</span>"
 
 
-def _cifra(ico: str, titulo: str, valor: str, *, color: str = "azul", sub: str = "", tono: str = "") -> str:
+# Color semántico de cada cifra según su ícono (v4.1): verde = plata cobrada,
+# ámbar = pendiente, índigo = métrica, rojo = deuda o falta; el resto, azul.
+_COLOR_CIFRA = {"billete": "verde", "check": "verde", "repetir": "verde", "recibo": "naranja", "circular": "morado", "etiqueta": "morado",
+                "usuario": "morado", "alerta": "rojo", "xcirc": "rojo"}
+
+
+def _cifra(ico: str, titulo: str, valor: str, *, color: str = "", sub: str = "", tono: str = "") -> str:
     """Tarjeta de cifra del kit (`va-kpi`) con los íconos de este módulo.
+    Sin [color] sale el semántico del ícono (`_COLOR_CIFRA`).
     [valor] es HTML ya escapado; [tono] "warn" (dorado) · "bad" · "ok"."""
     v = f"<b class='{e(tono)}'>{valor}</b>" if tono else f"<b>{valor}</b>"
-    return (f"<div class='va-kpi'><div class='va-kpi-c'>{_ic(ico, color)}<span>{e(titulo)}</span></div>"
+    return (f"<div class='va-kpi'><div class='va-kpi-c'>{_ic(ico, color or _COLOR_CIFRA.get(ico, 'azul'))}<span>{e(titulo)}</span></div>"
             f"<div class='va-kpi-v'>{v}" + (f"<small>{sub}</small>" if sub else "") + "</div></div>")
 
 
@@ -676,8 +683,8 @@ def _tabs_rep(activo: str) -> str:
 
 def _grafico(valores: list[float], etiquetas: list[str], sim: str, titulo: str, *, hoy_idx: int = -1, cada: int = 1,
              col: str = "Día") -> str:
-    """Barras verticales de UNA serie con líneas guía: rótulo con el monto en la
-    barra más alta y en la de hoy (barras neutras; la más alta —el día pico— en azul),
+    """Barras verticales de UNA serie con líneas guía: rótulo con el monto en toda
+    barra con valor (barras azul suave; el día pico y hoy en azul de marca),
     tooltip por barra y "Ver como tabla ›" (tabla accesible desplegable).
     [cada] = cada cuántas barras se escribe la etiqueta del eje (30 días)."""
     mx = max(valores) if valores else 0
@@ -691,14 +698,13 @@ def _grafico(valores: list[float], etiquetas: list[str], sim: str, titulo: str, 
     i_max = valores.index(mx) if mx > 0 else -1
     barras = ""
     for i, (v, t) in enumerate(zip(valores, etiquetas)):
-        rot = v > 0 and (i == i_max or i == hoy_idx)
         etq = t if (i == hoy_idx or i % cada == 0) else ""
         barras += (f"<div class='vn-bar{' hoy' if i == hoy_idx else ''}{' pico' if i == i_max else ''}' data-tip='{e(t)} · {e(_m(v, sim))}' tabindex='0'>"
-                   f"<div class='vn-bar-c'>" + (f"<small>{e(_m(v, sim, 0))}</small>" if rot else "")
+                   f"<div class='vn-bar-c'>" + (f"<small><em class='s'>{e(sim)} </em>{e(_m(v, '', 0).strip())}</small>" if v > 0 else "")
                    + f"<i style='height:{0 if techo <= 0 else round(v * 100 / techo, 2)}%'></i></div>"
                    f"<span>{e(etq)}</span></div>")
     tabla = "".join(f"<tr><th scope='row'>{e(t)}</th><td>{e(_m(v, sim))}</td></tr>" for v, t in zip(valores, etiquetas))
-    return (f"<div class='vn-graf'><div class='vn-guias' aria-hidden='true'>{guias}</div>"
+    return (f"<div class='vn-graf{' muchas' if len(valores) > 10 else ''}'><div class='vn-guias' aria-hidden='true'>{guias}</div>"
             f"<div class='vn-barras' role='img' aria-label='{e(titulo)}'>{barras}</div></div>"
             f"<details class='vn-tabla'><summary>Ver como tabla ›</summary><table class='va-tabla'><thead><tr><th scope='col'>{e(col)}</th>"
             f"<th scope='col'>Cobrado</th></tr></thead><tbody>{tabla}</tbody></table></details>")
@@ -817,7 +823,7 @@ def pagina_resumen(request: Request, m: str = "", d: str = "7") -> HTMLResponse:
     seg = va.segmentado([(f"?d=7&m={iso}", "7 días", ndias == 7), (f"?d=30&m={iso}", "30 días", ndias == 30)], etiqueta="Período del gráfico")
     grafico = _grafico(serie, etq, sim, f"Cobrado por día, últimos {ndias} días", hoy_idx=len(serie) - 1, cada=1 if ndias == 7 else 5)
     ingresos = ("<section class='va-panel vn-ing' aria-labelledby='vnIngT'><div class='vn-ing-cab'>"
-                f"<div class='vn-ing-t'>{_ic('billete')}<h2 id='vnIngT'>Ingresos del mes (cobrado)</h2></div>{seg}</div>"
+                f"<div class='vn-ing-t'>{_ic('billete', 'verde')}<h2 id='vnIngT'>Ingresos del mes (cobrado)</h2></div>{seg}</div>"
                 f"<b class='vn-ing-v'>{e(_m(ingreso, sim, 0))}</b>"
                 + (grafico if filas else va.vacio("barras", "Aún no hay reservas en tus canchas",
                                                    "Cuando lleguen, aquí verás tus números reales."))
@@ -825,7 +831,7 @@ def pagina_resumen(request: Request, m: str = "", d: str = "7") -> HTMLResponse:
     lado = ("<div class='vn-col'>"
             + _cifra("calendario", "Reservas del mes", str(len(del_mes)))
             + _cifra("recibo", "Por cobrar del mes", e(_m(por_cobrar, sim, 0)), tono="warn" if por_cobrar else "")
-            + _cifra("pastel", "Ocupación de hoy", f"{pct}%", sub=f"{res_hoy} de {slots_hoy} turnos") + "</div>")
+            + _cifra("circular", "Ocupación de hoy", f"{pct}%", sub=f"{res_hoy} de {slots_hoy} turnos") + "</div>")
     mas = "".join(
         f"<a class='vn-mas' href='{h}'>{_ic(ico, 'suave')}<span><b>{e(t)}</b><small>{e(s)}</small></span><i aria-hidden='true'>›</i></a>"
         for t, s, h, ico in (("Ocupación", "Mapa de calor y horas pico", "/anfitrion/ocupacion", "fuego"),
@@ -982,7 +988,7 @@ def pagina_cobros_reporte(request: Request, r: str = "mes", desde: str = "", has
         + "<div class='vn-k5'>" + va.kpis([_cifra("check", "Cobrado", e(_m(facturado, sim, 0))),
                    _cifra("recibo", "Por cobrar", e(_m(por_cobrar, sim, 0)), tono="warn" if por_cobrar else ""),
                    _cifra("calendario", "Reservas", str(n)), _cifra("etiqueta", "Ticket promedio por reserva", e(_m(ticket, sim))),
-                   _cifra("billete", f"Comisión {MARCA} estimada", e(_m(comision, sim)), sub="5 % de las reservas que trajo la app")]) + "</div>"
+                   _cifra("billete", f"Comisión {MARCA} estimada", e(_m(comision, sim)), color="azul", sub="5 % de las reservas que trajo la app")]) + "</div>"
         + _resumen_comision(ses["email"], iso, sim)
         + va.panel(_grafico(tot6, [f"{MESES_CORTO[mm - 1]} {str(yy)[2:]}" for yy, mm in meses], sim, "Cobrado por mes, últimos 6 meses",
                             hoy_idx=5, col="Mes"), "Ingresos cobrados (últimos 6 meses)")
@@ -1222,7 +1228,7 @@ def pagina_ocupacion(request: Request, p: str = "d90", m: str = "", cancha: str 
         va.cabecera("Ocupación", "Cuándo se llenan tus canchas: decide precios, promos de hora valle y en qué cancha invertir.", acciones=chips)
         + _tabs_rep("ocupacion")
         + f"<div class='vn-filtros'>{seg}{sel}</div>"
-        + va.kpis([_cifra("pastel", "Ocupación promedio", f"{ocup}%", sub=f"{_n_res(len(activas))} en {dias} día{'s' if dias != 1 else ''}"),
+        + va.kpis([_cifra("circular", "Ocupación promedio", f"{ocup}%", sub=f"{_n_res(len(activas))} en {dias} día{'s' if dias != 1 else ''}"),
                    _cifra("reloj", "Hora pico", e(hora_pico or "Sin datos"), sub=_n_res(por_hora.get(hora_pico, 0)) if hora_pico else ""),
                    _cifra("calendario", "Día pico", e(DIAS_TIT[dia_pico] if dia_pico >= 0 else "Sin datos"),
                           sub=_n_res(por_dia[dia_pico]) if dia_pico >= 0 else ""),
@@ -1297,7 +1303,7 @@ def pagina_cancelaciones(request: Request) -> HTMLResponse:
     cuerpo = (va.cabecera("Cancelaciones", "Reservas que se cancelaron en tus canchas y qué pasó con la plata.")
               + _tabs_rep("cancelaciones")
               + (va.kpis([_cifra("xcirc", "Cancelaciones", str(len(items))),
-                          _cifra("check", "Con plata de por medio", str(n_favor), sub="revisa la devolución o la seña a tu favor")]) if items else "")
+                          _cifra("check", "Con plata de por medio", str(n_favor), color="naranja", sub="revisa la devolución o la seña a tu favor")]) if items else "")
               + va.panel(va.tabla(["Jugador", "Dónde y cuándo", "Monto", "Qué pasó con la plata"], filas, clase="vn-canc",
                                   vacia=va.vacio("calendario", "Sin cancelaciones", "Cuando alguien cancele, aquí verás qué pasó con la plata.")),
                          "Historial" if items else ""))
@@ -1455,7 +1461,7 @@ def pagina_caja(request: Request, fecha: str = "", m: str = "", ver: str = "") -
         va.cabecera("Caja del día", "La plata del día de un vistazo, el cobro en efectivo y el cierre de caja (arqueo).", acciones=chips + nav_dia)
         + va.kpis([_cifra("check", "Cobrado", e(_m(c["cobrado"], sim, 0))),
                    _cifra("recibo", "Por cobrar", e(_m(c["por_cobrar"], sim, 0)), tono="warn" if c["por_cobrar"] else ""),
-                   _cifra("calendario", "Reservas", str(c["reservas"])), _cifra("pastel", "Ocupación", f"{c['ocupacion']}%")])
+                   _cifra("calendario", "Reservas", str(c["reservas"])), _cifra("circular", "Ocupación", f"{c['ocupacion']}%")])
         + f"<div class='va-dos'><div>{reservas_panel}</div><div>{medios_panel}"
         + va.panel(cierre_html, clase="vn-cierre") + "</div></div>")
     return _render("Caja del día", cuerpo, ses, js=f"window.__caja={ui.json_js(cfg, ensure_ascii=False)};{JS_PAGAR}{JS_CAJA}")
