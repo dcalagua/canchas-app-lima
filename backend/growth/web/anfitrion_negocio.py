@@ -1230,7 +1230,7 @@ def pagina_ocupacion(request: Request, p: str = "d90", m: str = "", cancha: str 
         + f"<div class='vn-filtros'>{seg}{sel}</div>"
         + va.kpis([_cifra("circular", "Ocupación promedio", f"{ocup}%", sub=f"{_n_res(len(activas))} en {dias} día{'s' if dias != 1 else ''}"),
                    _cifra("reloj", "Hora pico", e(hora_pico or "Sin datos"), sub=_n_res(por_hora.get(hora_pico, 0)) if hora_pico else ""),
-                   _cifra("calendario", "Día pico", e(DIAS_TIT[dia_pico] if dia_pico >= 0 else "Sin datos"),
+                   _cifra("calendario", "Día pico", e(DIAS_TIT[dia_pico] if dia_pico >= 0 else "Sin datos"), color="verde",
                           sub=_n_res(por_dia[dia_pico]) if dia_pico >= 0 else ""),
                    _cifra("alerta", "No-show", f"{ns_pct}%", sub=f"{noshows} de {len(en)}", tono="bad" if ns_pct >= 10 else "")])
         + ("" if activas else va.aviso("Sin reservas en este período. Cuando lleguen, aquí verás cuándo se llena tu local.", "info", ico="info"))

@@ -312,3 +312,37 @@ def test_la_torre_escapa_los_datos_de_los_usuarios():
     out = _node("""console.log(JSON.stringify([esc(`<img src=x onerror="a('b')">`), jsa("');alert(1);('"), urlSegura('javascript:alert(1)')]));""")
     assert out[0] == "&lt;img src=x onerror=&quot;a(&#39;b&#39;)&quot;&gt;"
     assert not re.search("[<>\"']", out[1]) and out[2] == ""
+
+
+# ── v4.2 · pulido visual ────────────────────────────────────────────────────
+
+def test_academia_la_foto_real_va_antes_que_el_logo():
+    from web import academia
+    logo, f1, f2 = "https://x.test/logo.png", "https://x.test/1.jpg", "https://x.test/2.jpg"
+    a = {"nombre": "Aca", "deporte": "tenis", "logoUrl": logo, "fotos": [f1, f2]}
+    assert academia._fotos_academia(a) == [f1, f2, logo]
+    assert "con-logo" not in academia._galeria(a)
+    assert "con-logo" not in academia._galeria({**a, "fotos": [logo]})       # misma imagen como foto y logo: es una foto
+    assert academia._fotos_academia({**a, "fotos": [logo, f1]}) == [logo, f1]
+    assert "con-logo" in academia._galeria({**a, "fotos": []})               # solo el logo: entero, sin recortar
+
+
+def test_legal_los_documentos_pasan_a_otra_linea_en_escritorio():
+    from fastapi.testclient import TestClient
+    from main import app
+    h = TestClient(app).get("/legal/terminos").text
+    assert "@media(min-width:640px){.doc-nav{flex-wrap:wrap" in h
+    assert "Libro de Reclamaciones</a></nav>" in h
+
+
+def test_torre_ver_ficha_en_una_sola_linea():
+    from propiedad import panel
+    src = open(panel.__file__, encoding="utf-8").read()
+    assert '<span class="cq-est">${c.verificada' in src
+    assert ".cq-est{display:flex;align-items:center;gap:8px}" in src and ".cq-est a{white-space:nowrap}" in src
+
+
+def test_tiras_del_jugador_se_desvanecen_y_el_flotante_no_tapa():
+    from web import jugador_partidos as jp, ui
+    assert ".bil-nav,.lg-tabs,.lg-fil,.jp-chips" in ui.JS_NAV and ".jp-chips,.mk-cats,.doc-nav).mas-der" in ui.CSS
+    assert ".jp-wrap.con-fab{padding-bottom:84px}" in jp._CSS_JY and "function libre()" in jp._JS_PARTIDOS

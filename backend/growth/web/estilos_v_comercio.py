@@ -70,7 +70,7 @@ CSS = r"""
 .vc-nota .ic-l{flex:none;margin-top:1px}
 
 /* ── Mi tienda ── */
-.vc-prods{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(240px,100%),1fr));gap:16px;margin-bottom:16px}
+.vc-prods{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(265px,100%),1fr));gap:16px;margin-bottom:16px}
 .vc-prod{background:#fff;border:1px solid var(--anf-borde);border-radius:16px;overflow:hidden;display:flex;flex-direction:column;min-width:0}
 .vc-prod[hidden]{display:none}
 .vc-prod-f{position:relative;aspect-ratio:16/10;background:var(--azul-tinte);display:flex;align-items:center;justify-content:center;color:var(--azul-suave)}
@@ -83,11 +83,12 @@ CSS = r"""
 .vc-prod-m .vc-cat{display:inline-flex;align-items:center;gap:5px;min-width:0;padding:0;margin:0}
 .vc-prod-m .vc-st{white-space:nowrap}.vc-prod-m .vc-st.bajo{color:var(--anf-rojo);font-weight:700}
 .vc-precio{font-size:21px;font-weight:800;color:var(--anf-texto);margin:4px 0 6px}
-.vc-prod-acc{display:flex;gap:8px;margin-top:auto;align-items:center}
-.vc-prod-acc .btn{padding:8px 12px;font-size:14px}
-.vc-prod-acc .vc-borrar{margin-left:auto}
+.vc-prod-acc{display:flex;gap:6px;margin-top:auto;align-items:center}
+/* los tres botones entran completos: Editar y Pausar se reparten el ancho; la papelera es fija */
+.va .vc-prod-acc .btn{flex:1 1 auto;min-width:0;padding:0 10px;font-size:13px;gap:6px;white-space:nowrap}
+.va .vc-prod-acc .vc-ico-btn{flex:0 0 38px;width:38px;padding:0}
 .vc-vacio-fila{display:flex;align-items:center;gap:14px}
-@media(max-width:600px){.vc-sec-t .va-seg{width:100%}.vc-sec-t .va-seg button{flex:1;justify-content:center;padding:8px 6px}.vc-prod-f{aspect-ratio:16/8}}
+@media(max-width:600px){.vc-sec-t .va-seg{width:100%}.va .vc-sec-t .va-seg button{flex:1 1 auto;justify-content:center;padding:8px 6px;font-size:13px;gap:5px}.vc-prod-f{aspect-ratio:16/8}}
 .vc-vacio-fila b{display:block;font-size:14.5px}.vc-vacio-fila small{display:block;color:var(--anf-tenue);font-size:13px;margin-top:2px}
 
 /* ── Mi bodega ── */

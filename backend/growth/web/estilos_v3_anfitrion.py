@@ -58,6 +58,13 @@ body.pcg-anf :is(.va-kpi,.vn-mas,.vac-tile,.ai-acc-g a,.anf-res-card):hover{bord
 .va-seg a{border-radius:999px;color:#5A6278}
 .va-seg a.sel{background:#3056ED;color:#fff;box-shadow:none}
 .va-seg a.sel i{background:#fff;color:#2442C4}
+.va .va-seg button{border-radius:999px;color:#5A6278}
+.va .va-seg button.sel{background:#3056ED;color:#fff;box-shadow:none}
+.va .va-seg button.sel i{background:#fff;color:#2442C4}
+/* v4.2 · una sola flecha para TODOS los desplegables, siempre a 12 px del borde */
+body.pcg-anf select:not([multiple]):not([size]){-webkit-appearance:none;appearance:none;padding-right:34px;text-overflow:ellipsis;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='%235A6278' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round' d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;background-size:14px}
+.vn-sel>svg{flex:none}.va-panel-acc,.vn-sel,.vn-sel select{min-width:0}
 .va-lat-it.sel{background:#F3F5FF}
 .vn-tabs a.sel{color:#3056ED;border-bottom-color:#3056ED}
 .va-pill.gris{background:#F6F8FC;color:#5A6278}

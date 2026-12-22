@@ -324,6 +324,12 @@ body.pcg-anf .anf-hola{color:var(--anf-texto);letter-spacing:-.01em}
   .anf-mod-grid{grid-template-columns:minmax(0,1fr)}
   .anf-dd-it .tx small{white-space:normal}
 }
+/* celular: "Módulos" va tercero y queda fijo a un borde si la fila se desliza (siempre a la vista) */
+@media(max-width:900px){
+  .anf-nav>.anf-tab{order:4}.anf-nav>[data-tab=hoy]{order:1}.anf-nav>[data-tab=calendario]{order:2}
+  .anf-nav>.anf-dd{order:3;position:sticky;left:0;right:0;z-index:2;border-radius:999px;box-shadow:0 0 0 5px #fff}
+  .anf-nav.mas-der::after{order:9}
+}
 @media(max-width:430px){.anf-barra .wm-cl{gap:6px}.anf-barra .wm-cl .wm-ico{height:26px}.anf-barra .wm-cl .wm-txt{height:11px}.anf-modo{padding:0 11px}}
 @media(max-width:360px){.anf-modo .l{display:none}.anf-modo .c{display:inline}}
 /* v3.5: "Publicar cancha" → "Publicar" en pantallas chicas y aviso de que hay más pestañas a los lados */
@@ -340,7 +346,7 @@ JS = r"""
   alto(); window.addEventListener('resize', alto);
   /* celular: deja a la vista el acceso activo dentro de la fila deslizable */
   var act = nav.querySelector('.anf-tab.sel, .anf-dd.sel');
-  if(act && nav.scrollWidth > nav.clientWidth){ nav.scrollLeft = Math.max(0, act.offsetLeft - nav.offsetLeft - 16); }
+  if(act && act.offsetLeft + act.offsetWidth - nav.offsetLeft > nav.clientWidth - 24){ nav.scrollLeft = Math.max(0, act.offsetLeft - nav.offsetLeft - 16); }
   if(!dd) return;
   var sum = dd.querySelector('summary');
   function tope(){ if(barra) document.body.style.setProperty('--anf-top', Math.round(barra.getBoundingClientRect().bottom) + 'px'); }

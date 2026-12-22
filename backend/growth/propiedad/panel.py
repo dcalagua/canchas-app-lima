@@ -2461,6 +2461,9 @@ _HTML = ((r"""<!DOCTYPE html>
   .liq-copy:disabled{opacity:.5;cursor:default}
   .liq-tag{background:#F6F8FC;color:var(--muted);border-radius:999px;padding:3px 9px;font-size:11px;font-weight:800}
   .liq-tag.ok{background:#EAF7EF;color:#16804A}
+  .cq-est{display:flex;align-items:center;gap:8px}
+  .cq-est .liq-tag,.cq-est a{white-space:nowrap}
+  .cq-est a{color:#2442C4;font-weight:700}
   .liq-lote{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--border);font-size:13px}
   .lt-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}
   .lt-lbl{font-weight:700;font-size:12.5px;margin-bottom:6px}
@@ -7292,7 +7295,7 @@ const CONSULTA = {
   canchas:{box:'canchasPanel', titulo:'Canchas registradas', buscar:'Buscar por local, cancha, dueño o zona', estados:[['verificada','Verificadas'],['por_verificar','Sin verificar'],['sin_dueno','Sin dueño']],
     cols:['Local','Dueño','Deporte','Precio por hora','Estado'],
     fila:c=>`<td><b>${esc(c.club||c.nombre)}</b><small>${esc(c.club?c.nombre:'')}${c.distrito?' · '+esc(c.distrito):''} · ${esc(PAISES[c.pais]||c.pais)}</small></td><td>${esc(c.dueno||'—')}</td><td>${esc(c.deporte||'—')}</td>
-      <td class="num">${dinero(c.precio_hora, c.moneda)}</td><td>${c.verificada?'<span class="liq-tag ok">Verificada</span>':'<span class="liq-tag">Sin verificar</span>'}${c.dueno&&c.verificada?` <a href="/reservar/${encodeURIComponent(c.id)}" target="_blank" rel="noopener">Ver ficha</a>`:''}</td>`},
+      <td class="num">${dinero(c.precio_hora, c.moneda)}</td><td><span class="cq-est">${c.verificada?'<span class="liq-tag ok">Verificada</span>':'<span class="liq-tag">Sin verificar</span>'}${c.dueno&&c.verificada?` <a href="/reservar/${encodeURIComponent(c.id)}" target="_blank" rel="noopener">Ver ficha</a>`:''}</span></td>`},
   reservas:{box:'reservasPanel', titulo:'Reservas', buscar:'Buscar por jugador, correo, local o código', estados:[['proximas','Próximas'],['pasadas','Pasadas'],['por_cobrar','Sin pagar']],
     cols:['Fecha','Local','Jugador','Monto','Pago'],
     fila:r=>`<td class="num"><b>${esc(r.fecha)}</b><small>${esc(r.hora_inicio)}–${esc(r.hora_fin)}</small></td><td><b>${esc(r.club||r.cancha)}</b><small>${esc(r.club?r.cancha:'')}</small></td>

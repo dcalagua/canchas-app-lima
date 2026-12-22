@@ -637,6 +637,9 @@ _CSS_JY = """
 .jp-sw input{width:auto!important;flex:none;margin-top:3px;transform:scale(1.2)}
 .jp-sw b{display:block}.jp-sw small{color:#5A6278}
 @media(min-width:901px){.jp-fab{display:none}}
+/* El botón flotante es compacto y se corre hacia arriba si va a tapar otro botón (`jpFabLibre`). */
+@media(max-width:900px){.jp-wrap.con-fab{padding-bottom:84px}.jp-fab{min-height:44px;padding:0 16px;font-size:14px;transition:transform .18s}}
+@media(prefers-reduced-motion:reduce){.jp-fab{transition:none}}
 @media(max-width:900px){.jp-cab .jp-org{display:none}}
 @media (max-width:600px){.jp-jug{flex-wrap:wrap}.jp-jug .acc{width:100%;justify-content:flex-start}}
 """
@@ -720,6 +723,22 @@ def pagina_partidos(request: Request, pais: str = "", tab: str = "") -> HTMLResp
 
 
 _JS_PARTIDOS = (r"""
+/* El botón flotante nunca tapa una acción: si coincide con un botón de la página, sube por encima de él. */
+(function(){
+  var fab = document.querySelector('.jp-fab'); if(!fab) return; var pend = false;
+  function libre(){
+    pend = false; if(!fab.offsetWidth) return;
+    var base = innerHeight - parseFloat(getComputedStyle(fab).bottom), alto = fab.offsetHeight, izq = fab.offsetLeft, sube = 0;
+    var bs = [].map.call(document.querySelectorAll('.jp-wrap .btn,footer.pie a'), function(b){ return b.getBoundingClientRect(); })
+      .filter(function(r){ return r.width && r.right > izq - 8; }).sort(function(a, b){ return b.top - a.top; });
+    bs.forEach(function(r){ var ab = base - sube; if(r.top < ab + 8 && r.bottom > ab - alto - 8) sube = base - r.top + 10; });
+    if(base - sube - alto < 120) sube = 0;
+    fab.style.transform = sube ? 'translateY(-' + Math.round(sube) + 'px)' : '';
+  }
+  function pide(){ if(!pend){ pend = true; requestAnimationFrame(libre); } }
+  window.addEventListener('scroll', pide, {passive: true}); window.addEventListener('resize', pide);
+  if(window.ResizeObserver) new ResizeObserver(pide).observe(document.querySelector('.jp-wrap')); pide();
+})();
 var JY = {yo: null, dep: JP.depIni || '', cu: 'hoy', cuAuto: true, niv: false,
   pais: JP.paisFijo || JP.paisDefault, paisAuto: !JP.paisFijo, radio: (JP.prefs && JP.prefs.radio_km) || 10};
 try { var _r = +localStorage.getItem('pcg_radio'); if([5,10,20,30].indexOf(_r) >= 0) JY.radio = _r; } catch(e){}

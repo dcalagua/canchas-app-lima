@@ -44,11 +44,14 @@ _MENU = (
 
 # ── Clases que reemplazan los `style=` repetidos de anfitrion.py ──
 _ANF = """
-.anf-res-cab{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
-.anf-res .anf-res-dia{margin:0;font-weight:700}
-.anf-res .anf-res-cancha{margin:2px 0 0;font-weight:700;color:var(--noche)}
+.mc-res .anf-grid{grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr))}
+.anf-res-cab{display:flex;justify-content:space-between;gap:12px;align-items:baseline}
+.anf-res .anf-res-cab .hora{white-space:nowrap}
+.anf-res .anf-res-dia{margin:2px 0 0}.anf-res .anf-res-dia b{color:var(--noche)}
 .anf-res .anf-res-det{margin:0;font-size:12.5px}
-.anf-precio{margin-left:auto;white-space:nowrap}
+.anf-res .acc{align-items:center}
+.anf-res .quien b{overflow-wrap:anywhere}
+.anf-precio{flex:none;margin-left:auto;font-size:17px;white-space:nowrap}
 .anf-flex1{flex:1;min-width:0}
 
 .anf-pag .sub.anf-l2{margin:2px 0 0}

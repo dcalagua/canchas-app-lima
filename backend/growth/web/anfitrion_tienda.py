@@ -37,6 +37,7 @@ from web import almacen, catalogos, datos, sesion, ui
 from web import estilos_v_comercio as vc
 from web import vista_anfitrion as va
 from web.anfitrion import _en_segundo_plano, _entrar, _sesion_o_entrar
+from web.jugador_market import _cat
 from web.router import PLAY_URL, e
 
 router = APIRouter(tags=["web-anfitrion-tienda"])
@@ -84,7 +85,7 @@ def _stock_txt(stock) -> tuple[str, bool]:
 
 
 def _tarjeta(p: dict) -> str:
-    cat = catalogos.CATEGORIAS_PRODUCTO.get(p["categoria"], ("Otros", "📦"))
+    cat, ic_cat = _cat(p["categoria"])   # mismo ícono de línea que el Marketplace
     foto = (f"<img src='{e(p['foto_url'])}' alt='' loading='lazy'>" if p["foto_url"]
             else f"<span class='vc-ph'>{vc.ico('imagen', 56, 1.6)}</span>")
     pill = va.pill("Publicado", "ok", "check") if p["activo"] else va.pill("Pausado", "gris", "pausa")
@@ -92,7 +93,7 @@ def _tarjeta(p: dict) -> str:
     activo = bool(p["activo"])
     return (f"<article class='vc-prod' data-id='{e(p['id'])}' data-estado='{'pub' if activo else 'pau'}'>"
             f"<div class='vc-prod-f'>{foto}{pill}</div><div class='vc-prod-b'><h3>{e(p['nombre'])}</h3>"
-            f"<div class='vc-prod-m'><span class='vc-cat'>{cat[1]} {e(cat[0])}</span><span class='vc-st{' bajo' if rojo else ''}'>{e(st)}</span></div>"
+            f"<div class='vc-prod-m'><span class='vc-cat'>{ic_cat} {e(cat)}</span><span class='vc-st{' bajo' if rojo else ''}'>{e(st)}</span></div>"
             f"<div class='vc-precio'>{e(p['moneda'])} {p['precio']:.2f}</div>"
             "<div class='vc-prod-acc'>"
             f"<a class='btn sec' href='/anfitrion/tienda/{e(p['id'])}/editar'>{vc.ico('lapiz', 16)}Editar</a>"
@@ -229,11 +230,11 @@ def pagina_editar_producto(request: Request, pid: str) -> HTMLResponse:
 
 
 def _editor(ses: dict, p: dict, *, nuevo: bool) -> HTMLResponse:
-    cats = "".join(f"<button type='button' class='chip{' sel' if k == p['categoria'] else ''}' data-g='categoria' data-v='{k}'>{ico} {e(n)}</button>"
-                   for k, (n, ico) in catalogos.CATEGORIAS_PRODUCTO.items())
+    cats = "".join(f"<button type='button' class='chip{' sel' if k == p['categoria'] else ''}' data-g='categoria' data-v='{k}'>{_cat(k)[1]} {e(n)}</button>"
+                   for k, (n, _em) in catalogos.CATEGORIAS_PRODUCTO.items())
     monedas = "".join(f"<button type='button' class='chip{' sel' if m == p['moneda'] else ''}' data-g='moneda' data-v='{m}'{' disabled' if not nuevo else ''}>{m}</button>"
                       for m in catalogos.MONEDAS)
-    foto = f"<img src='{e(p['foto_url'])}' alt=''>" if p["foto_url"] else "<span class='ph'>📷</span>"
+    foto = f"<img src='{e(p['foto_url'])}' alt=''>" if p["foto_url"] else "<span class='ph'>" + vc.ico("camara", 30) + "</span>"
     cfg = {"id": p["id"], "foto": p["foto_url"], "nuevo": nuevo, "storage": almacen.disponible()}
     cab = va.cabecera("Publicar producto" if nuevo else "Editar producto",
                       f"Aparece en el Marketplace de todos los jugadores de {MARCA}." if nuevo else p["nombre"], volver="/anfitrion/tienda")

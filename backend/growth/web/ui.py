@@ -1514,13 +1514,13 @@ JS_NAV = (r"""
     window.addEventListener('unhandledrejection', function(ev){ enviar('promesa: ' + ((ev && ev.reason && (ev.reason.message || ev.reason)) || '')); });
   })();
   function bordesTabs(){
-    document.querySelectorAll('.cab-tabs,.anf-nav').forEach(function(t){
+    document.querySelectorAll('.cab-tabs,.anf-nav,.bil-nav,.lg-tabs,.lg-fil,.jp-chips,.mk-cats,.doc-nav').forEach(function(t){
       var mas = t.scrollWidth > t.clientWidth + 2;
       t.classList.toggle('mas-izq', mas && t.scrollLeft > 4);
       t.classList.toggle('mas-der', mas && t.scrollLeft + t.clientWidth < t.scrollWidth - 4);
       if(!t.dataset.bordes){ t.dataset.bordes = '1'; t.addEventListener('scroll', bordesTabs, {passive: true});
         var act = t.querySelector('.sel,.on,[aria-current=page]');   // la pestaña activa siempre a la vista (celular)
-        if(act && mas) t.scrollLeft = act.offsetLeft - t.offsetLeft - (t.clientWidth - act.offsetWidth) / 2; }
+        if(act && mas && act.offsetLeft - t.offsetLeft + act.offsetWidth > t.clientWidth - 24) t.scrollLeft = act.offsetLeft - t.offsetLeft - (t.clientWidth - act.offsetWidth) / 2; }
     });
   }
   document.addEventListener('DOMContentLoaded', bordesTabs); window.addEventListener('resize', bordesTabs);

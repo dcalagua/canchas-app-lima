@@ -124,6 +124,12 @@ body .viaje-vacio .btn{margin-top:0;width:auto}
   body .cf-barra,body .pr-pie{bottom:calc(62px + env(safe-area-inset-bottom,0px));padding-bottom:12px}
   body:not(.pcg-anf) .bbarra{bottom:calc(62px + env(safe-area-inset-bottom,0px));padding-bottom:12px}
 }
+/* v4.2 · tiras que se deslizan: el borde se desvanece solo hacia donde hay más (`bordesTabs()` de JS_NAV) */
+@media(max-width:900px){
+  :is(.bil-nav,.lg-tabs,.lg-fil,.jp-chips,.mk-cats,.doc-nav).mas-der{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 40px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 40px),transparent)}
+  :is(.bil-nav,.lg-tabs,.lg-fil,.jp-chips,.mk-cats,.doc-nav).mas-izq{-webkit-mask-image:linear-gradient(90deg,transparent,#000 40px);mask-image:linear-gradient(90deg,transparent,#000 40px)}
+  :is(.bil-nav,.lg-tabs,.lg-fil,.jp-chips,.mk-cats,.doc-nav).mas-izq.mas-der{-webkit-mask-image:linear-gradient(90deg,transparent,#000 40px,#000 calc(100% - 40px),transparent);mask-image:linear-gradient(90deg,transparent,#000 40px,#000 calc(100% - 40px),transparent)}
+}
 /* Avatar editable de Configuración en azul suave. */
 body .cf-av .ini{background:#F3F5FF;color:#3056ED}
 body .cf-it .app{background:#E3E8FF;color:#2442C4}

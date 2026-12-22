@@ -306,3 +306,38 @@ def test_barra_con_reportes_y_modulos_con_color_por_grupo(cli):
     grupos = dict(re.findall(r"data-color='(\w+)' data-grupo='\d' aria-labelledby='anfG\d'><h2 [^>]*>([^<]+)", h))
     assert {v: k for k, v in grupos.items()} == nav_anfitrion.COLOR_GRUPO
     assert set(nav_anfitrion.COLOR_GRUPO) == {g for g, _its in anfitrion.GRUPOS_MENU}
+
+
+# ── v4.2 · pulido tras comparar capturas ────────────────────────────────────
+
+def test_tienda_los_tres_botones_caben_y_el_filtro_activo_es_solido():
+    from web import ui
+    css = ui.CSS + __import__("web.estilos_v_comercio", fromlist=["CSS"]).CSS
+    assert "minmax(min(265px,100%),1fr)" in css
+    assert ".va .vc-prod-acc .btn{flex:1 1 auto;min-width:0;" in css
+    assert ".va .vc-prod-acc .vc-ico-btn{flex:0 0 38px;width:38px;padding:0}" in css
+    assert ".va .va-seg button.sel{background:#3056ED;color:#fff" in css
+
+
+def test_tarjeta_de_reserva_hora_y_precio_en_la_cabecera(cli):
+    cli.est["filas"] = [_res(1, _hoy().isoformat(), "21:00", usuario="correo.bastante.largo@dominio.com")]
+    h = cli.get("/anfitrion/reservas").text
+    cab = re.search(r"<div class='anf-res-cab'>(.*?)</div>", h).group(1)
+    assert "21:00–22:00" in cab and "S/ 60.00" in cab
+    quien = h.split("<div class='quien'>")[1].split("<div class='acc'>")[0]
+    assert "correo.bastante.largo@dominio.com" in quien and "S/" not in quien
+
+
+def test_ocupacion_cuatro_cifras_con_su_color_solido(cli):
+    cli.est["filas"] = [_res(1, _hoy().isoformat())]
+    h = cli.get("/anfitrion/ocupacion").text
+    kpis = h.split("Ocupación promedio")[0].rsplit("va-kpis", 1)[1] + h.split("Ocupación promedio")[1].split("Mapa de calor")[0]
+    assert re.findall(r"va-ic[^'\"]*?c-(\w+)", kpis) == ["morado", "azul", "verde", "rojo"]
+
+
+def test_modulos_a_la_vista_en_el_celular_y_flecha_de_los_selects():
+    from web import ui
+    movil = nav_anfitrion.CSS.split("@media(max-width:900px){", 1)[1].split("\n}", 1)[0]
+    assert "[data-tab=calendario]{order:2}" in movil and ".anf-nav>.anf-dd{order:3;position:sticky" in movil
+    sel = ui.CSS.split("body.pcg-anf select:not([multiple])", 1)[1].split("}", 1)[0]
+    assert "padding-right:34px" in sel and "right 12px center" in sel and "appearance:none" in sel

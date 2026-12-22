@@ -361,6 +361,18 @@ Jerarquía y color semántico (REEMPLAZA "íconos sobre tinte" de v3). Solo web;
 - **Barra:** suma Reportes (dueños); una sola fila hasta 861 px (textos cortos en ≤1360 px).
   Grupo nuevo de módulos = agregarlo a `nav_anfitrion.COLOR_GRUPO`.
 
+## PULIDO WEB v4.2 (21-dic-2026)
+
+Solo web y torre. Tests al final de `tests/test_mejoras_v4.py` y `test_mejoras_v4_anfitrion.py`.
+- **`<select>` del anfitrión:** una sola flecha para todos (`body.pcg-anf select` en
+  `estilos_v3_anfitrion.py`); no dibujar otra ni pisar su `padding-right` (34 px).
+- **Barra del anfitrión ≤900 px:** "Módulos" va tercero y es `sticky`: siempre a la vista.
+- **Tiras deslizables:** se suman a la lista de `bordesTabs()` (`ui.JS_NAV`) y a la regla
+  `.mas-der/.mas-izq` de `estilos_v3_jugador.py`; el borde se desvanece solo si hay más.
+- **Academia:** fotos primero, logo al final; `.con-logo` solo si el logo es la única imagen.
+- **`/partidos`:** el botón flotante sube solo cuando va a tapar otro botón o enlace del pie.
+- **Correr pytest sin las variables del servidor local** (`DATABASE_URL`…): si están exportadas, falla.
+
 ## REDISEÑO DEL MODO ANFITRIÓN (16-nov-2026, rama `feat/web-rediseno-anfitrion`)
 
 40 capturas del diseñador (`Downloads/Soluciones EBIM_2`). Inventario, errores

@@ -271,11 +271,12 @@ def _tarjeta_res(r: dict, c: dict | None, hoy: date) -> str:
     medio_txt = {"yape": "Yape", "tarjeta": "Tarjeta", "efectivo": "Efectivo", "sena": "Seña", "manual": "Manual", "bono": "Bono"}.get(medio, "")
     return (f"<div class='anf-res' data-fecha='{e(fecha)}' data-pagado='{1 if pagado else 0}' data-medio='{grupo_medio(r)}'>"
             f"<div class='anf-res-cab'><span class='hora'>{e(r.get('hora_inicio'))}–{e(r.get('hora_fin'))}</span>"
-            f"<span class='sub anf-res-dia'>{e(dia)}{e(horarios.fecha_larga(fecha))}</span></div>"
-            f"<div class='sub anf-res-cancha'>{e((c or {}).get('nombre') or 'Cancha')}</div>"
-            f"<div class='quien'><span class='av' aria-hidden='true'>{e(ini)}</span><div><b>{e(jugador)}</b>"
-            f"<div class='sub anf-res-det'>{e(r.get('usuario') or '')}{(' · ' + e(tel)) if tel else ''}{' · reserva web' if web else ''}</div></div>"
             f"<b class='anf-precio'>{e(sim)} {total_con_extras(r):.2f}</b></div>"
+            f"<div class='sub anf-res-dia'>{e(dia)}{e(horarios.fecha_larga(fecha).rsplit(' ', 1)[0])} · <b>{e((c or {}).get('nombre') or 'Cancha')}</b></div>"
+            f"<div class='quien'><span class='av' aria-hidden='true'>{e(ini)}</span><div><b>{e(jugador)}</b>"
+            + (f"<div class='sub anf-res-det'>{e(r.get('usuario'))}</div>" if r.get("usuario") else "")
+            + (f"<div class='sub anf-res-det'>{e(' · '.join(x for x in (tel, 'reserva web' if web else '') if x))}</div>" if tel or web else "")
+            + "</div></div>"
             f"<div class='acc'>{pill}" + (f"<span class='pill gris'>{medio_txt}</span>" if medio_txt and not (pagado and medio in ("yape", "tarjeta")) else "")
             + (f"<a class='btn sec' href='https://wa.me/{wa}' target='_blank' rel='noopener' aria-label='WhatsApp a {e(jugador)}'>{iconos.svg('whatsapp', 16, 'ic-l anf-ib')}WhatsApp</a>" if wa else "")
             + ("" if noshow else (f"<button type='button' class='btn' data-pagar='{e(r.get('id'))}' data-v='1'>{iconos.svg('check', 16, 'ic-l anf-ib')}Marcar pagada</button>" if not pagado

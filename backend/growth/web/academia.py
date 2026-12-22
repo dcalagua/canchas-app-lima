@@ -180,7 +180,9 @@ def _wa(a: dict) -> str:
 
 
 def _fotos_academia(a: dict) -> list[str]:
-    return [u for u in ([a.get("logoUrl")] + list(a.get("fotos") or [])) if isinstance(u, str) and u.startswith("http")]
+    """Fotos reales primero (la portada es una foto) y el logo al final, sin repetir."""
+    fs = [u for u in list(a.get("fotos") or []) + [a.get("logoUrl")] if isinstance(u, str) and u.startswith("http")]
+    return list(dict.fromkeys(fs))
 
 
 # ── ficha ─────────────────────────────────────────────────────────────────────
@@ -196,12 +198,13 @@ def _galeria(a: dict) -> str:
         return f"<div class='galeria una'><div class='sinfoto principal'{dep_attr(a.get('deporte'))}></div></div>"
     principal = miniaturas.img(fs[0], a.get("nombre", "") or "", w=960, sizes=miniaturas.SIZES_PRINCIPAL,
                                clase="principal", prioridad=True)
-    logo = " con-logo" if fs[0] == a.get("logoUrl") else ""   # el logo se ve entero, no recortado
+    # Solo con el logo como única imagen se muestra entero sobre gris; una foto real siempre llena el cuadro.
+    logo = " con-logo" if fs == [a.get("logoUrl")] and a.get("logoUrl") not in (a.get("fotos") or []) else ""
     if len(fs) == 1:
         return comun.galeria_visor("galeria una" + logo, principal, fs)
     n = 5 if len(fs) >= 5 else (3 if len(fs) >= 3 else 2)   # mosaico como la ficha de cancha
     clase = "galeria bento" if n == 5 else ("galeria par" if n == 2 else "galeria")
-    return comun.galeria_visor(clase + logo, principal + "".join(miniaturas.img(u, sizes=miniaturas.SIZES_CHICA) for u in fs[1:n]), fs)
+    return comun.galeria_visor(clase, principal + "".join(miniaturas.img(u, sizes=miniaturas.SIZES_CHICA) for u in fs[1:n]), fs)
 
 
 def _redes_html(a: dict) -> str:

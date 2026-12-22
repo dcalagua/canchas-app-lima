@@ -69,6 +69,7 @@ _ESTILO = """<style>
 .doc-legal .doc-sub{color:var(--tenue);font-size:14px;margin:6px 0 0}
 .doc-nav{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 0 22px;padding:2px 0}
 .doc-nav::-webkit-scrollbar{display:none}
+@media(min-width:640px){.doc-nav{flex-wrap:wrap;overflow:visible}}
 .doc-nav a{flex:none;display:inline-flex;align-items:center;min-height:44px;padding:0 15px;border:1px solid var(--trazo);border-radius:999px;background:#fff;color:var(--tenue);font-size:13.5px;font-weight:600;text-decoration:none;white-space:nowrap}
 .doc-nav a:hover{border-color:var(--borde-fuerte);color:var(--noche)}
 .doc-nav a.sel{background:var(--azul-suave);border-color:var(--azul);color:var(--azul-osc);font-weight:700}
