@@ -177,6 +177,17 @@ def al_pago(p) -> None:
 
 
 def encolar(tipo: str, *, pago_id: int | None = None, datos: dict | None = None) -> dict:
+    # Un aviso con `categoria` (p. ej. "novedades") respeta las preferencias de
+    # Mi perfil (`prefs_avisos`). Los recibos de pago NUNCA llevan categoría:
+    # son la constancia de cada cobro y siempre se envían.
+    cat = str((datos or {}).get("categoria") or "")
+    if tipo == "aviso" and cat:
+        try:
+            import prefs_avisos
+            if not prefs_avisos.quiere(str((datos or {}).get("para") or ""), cat):
+                return {"tipo": tipo, "omitido": "preferencia", "datos": datos or {}}
+        except Exception:  # noqa: BLE001
+            pass
     ahora = _ahora()
     ev = {"id": f"ev_{int(time.time() * 1_000_000)}_{len(_eventos())}", "tipo": tipo,
           "pago_id": pago_id, "datos": datos or {}, "creado": _iso(ahora),
@@ -246,17 +257,43 @@ def _liq(p) -> dict:
                 "neto_soles": (p.monto_centimos - com) / 100.0}
 
 
-# ── Plantilla HTML (estilo Airbnb, paleta del logo) ───────────────────────────
+# ── Plantilla HTML (identidad v3: la misma paleta azul de la web) ─────────────
+# Todo va con estilos en línea y tablas: Gmail y Outlook ignoran <style>.
 
-_VERDE = "#0B8A3E"
-_TINTA = "#0A1B3D"
-_TENUE = "#6A7282"
-_BORDE = "#E7EAEE"
+_AZUL = "#3056ED"       # CTA, enlaces y filo superior
+_AZUL_OSC = "#2442C4"   # texto sobre el tinte azul
+_TINTE = "#E3E8FF"
+_TINTA = "#1B2140"
+_TENUE = "#5A6278"
+_BORDE = "#E5E9F5"
+_FONDO = "#F6F8FC"
+_OK_FG = "#16804A"      # verde SOLO para el estado confirmado
+_OK_BG = "#EAF7EF"
+_MAL_FG = "#B3261E"     # el pago no salió (rechazado, vencido, cancelado)
+_MAL_BG = "#FEF0ED"
+_NUM = "font-variant-numeric:tabular-nums;"
+
+
+def _pastilla(etiqueta: str) -> tuple[str, str]:
+    """(fondo, texto) de la pastilla: verde si confirma un pago, rojo si el pago
+    no salió; azul para avisos, recordatorios y lo que sigue pendiente."""
+    t = (etiqueta or "").lower()
+    if any(x in t for x in ("rechaz", "vencid", "fallid", "fallo", "falló", "cancelad", "anulad", "no confirm")):
+        return _MAL_BG, _MAL_FG
+    if any(x in t for x in ("constancia", "pago", "pagad", "confirm", "recibo")) and "por confirmar" not in t and "pendiente" not in t:
+        return _OK_BG, _OK_FG
+    return _TINTE, _AZUL_OSC
+
+
+def _url_boton(url: str) -> str:
+    """Solo enlaces web: un `javascript:` o `data:` nunca llega al correo."""
+    u = str(url or "").strip()
+    return u if u.lower().startswith(("https://", "http://")) else base_url()
 
 
 def _fila_dato(et: str, val: str) -> str:
     return (f"<tr><td style='padding:6px 0;color:{_TENUE};font-size:13px;width:38%;vertical-align:top'>{escape(et)}</td>"
-            f"<td style='padding:6px 0;color:{_TINTA};font-size:14px;font-weight:600;text-align:right'>{escape(val)}</td></tr>")
+            f"<td style='padding:6px 0;color:{_TINTA};font-size:14px;font-weight:600;text-align:right;{_NUM}'>{escape(val)}</td></tr>")
 
 
 def _fila_monto(et: str, val: str, *, fuerte: bool = False, tenue: bool = False) -> str:
@@ -265,7 +302,7 @@ def _fila_monto(et: str, val: str, *, fuerte: bool = False, tenue: bool = False)
     tam = "16px" if fuerte else "14px"
     borde = f"border-top:1px solid {_BORDE};" if fuerte else ""
     return (f"<tr><td style='{borde}padding:{'12px' if fuerte else '6px'} 0 6px;color:{color};font-size:{tam};font-weight:{peso}'>{escape(et)}</td>"
-            f"<td style='{borde}padding:{'12px' if fuerte else '6px'} 0 6px;color:{color};font-size:{tam};font-weight:{peso};text-align:right;white-space:nowrap'>{escape(val)}</td></tr>")
+            f"<td style='{borde}padding:{'12px' if fuerte else '6px'} 0 6px;color:{color};font-size:{tam};font-weight:{peso};text-align:right;white-space:nowrap;{_NUM}'>{escape(val)}</td></tr>")
 
 
 def plantilla(*, titulo: str, saludo: str, intro: str, datos: list[tuple[str, str]] | None = None,
@@ -275,12 +312,13 @@ def plantilla(*, titulo: str, saludo: str, intro: str, datos: list[tuple[str, st
     """(html, texto). Tablas con estilos en línea: Gmail/Outlook ignoran <style>."""
     try:
         import empresa
-        e = empresa.datos()
+        e = empresa.datos()  # ya viene escapado para HTML
     except Exception:  # noqa: BLE001
         e = {}
     base = base_url()
+    base_html = escape(base)
     import marca_logo
-    logo = marca_logo.url_publica(base)
+    logo = escape(marca_logo.url_publica(base))
     bloque_datos = ""
     if datos:
         bloque_datos = ("<table role='presentation' width='100%' cellpadding='0' cellspacing='0' "
@@ -291,39 +329,40 @@ def plantilla(*, titulo: str, saludo: str, intro: str, datos: list[tuple[str, st
         if total:
             filas += _fila_monto(total[0], total[1], fuerte=True)
         filas += "".join(_fila_monto(a, b, tenue=True) for a, b in (extra_montos or []))
-        bloque_montos = (f"<div style='margin:18px 0 6px;padding:16px 18px;border:1px solid {_BORDE};border-radius:16px'>"
+        bloque_montos = (f"<div style='margin:18px 0 6px;padding:16px 18px;border:1px solid {_BORDE};border-radius:16px;background:#ffffff'>"
                          f"<div style='font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:{_TENUE};margin-bottom:6px'>Detalle</div>"
                          f"<table role='presentation' width='100%' cellpadding='0' cellspacing='0'>{filas}</table></div>")
     bloque_boton = ""
     if boton:
-        bloque_boton = (f"<div style='margin:22px 0 6px'><a href='{escape(boton[1])}' style='display:inline-block;background:{_VERDE};"
+        bloque_boton = (f"<div style='margin:22px 0 6px'><a href='{escape(_url_boton(boton[1]))}' style='display:inline-block;background:{_AZUL};"
                         f"color:#ffffff;text-decoration:none;font-weight:700;font-size:15px;padding:13px 22px;border-radius:12px'>{escape(boton[0])}</a></div>")
     bloque_notas = "".join(f"<p style='margin:10px 0 0;color:{_TENUE};font-size:13px;line-height:1.5'>{escape(n)}</p>" for n in (notas or []) if n)
     pie_emp = " · ".join(x for x in (e.get("razon_social", ""), (f"{e.get('doc_etiqueta', 'RUC')} {e.get('ruc', '')}" if e.get("ruc") else ""),
                                      e.get("ciudad", "")) if x)
     contacto = e.get("correo", "")
+    pas_bg, pas_fg = _pastilla(etiqueta)
     html = f"""<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{escape(titulo)}</title></head>
-<body style="margin:0;padding:0;background:#F4F6F8;font-family:'DM Sans',Helvetica,Arial,sans-serif;color:{_TINTA}">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F4F6F8"><tr><td align="center" style="padding:24px 12px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:20px;overflow:hidden">
+<body style="margin:0;padding:0;background:{_FONDO};font-family:'DM Sans',Helvetica,Arial,sans-serif;color:{_TINTA}">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:{_FONDO}"><tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border:1px solid {_BORDE};border-top:3px solid {_AZUL};border-radius:16px;overflow:hidden">
 <tr><td style="padding:22px 26px 6px">
   <table role="presentation" cellpadding="0" cellspacing="0"><tr>
-    <td style="vertical-align:middle"><img src="{logo}" width="34" height="34" alt="" style="display:block;border:0"></td>
+    <td style="vertical-align:middle"><img src="{logo}" width="34" height="34" alt="{MARCA}" style="display:block;border:0"></td>
     <td style="vertical-align:middle;padding-left:8px;font-size:20px;font-weight:800;color:{_TINTA}">{MARCA}</td>
   </tr></table>
 </td></tr>
 <tr><td style="padding:10px 26px 26px">
-  <div style="display:inline-block;background:#E8F5EC;color:{_VERDE};font-size:12px;font-weight:700;padding:5px 10px;border-radius:999px">{escape(etiqueta)}</div>
+  <div style="display:inline-block;background:{pas_bg};color:{pas_fg};font-size:12px;font-weight:700;padding:5px 10px;border-radius:999px">{escape(etiqueta)}</div>
   <h1 style="margin:14px 0 6px;font-size:22px;line-height:1.3;color:{_TINTA}">{escape(titulo)}</h1>
   <p style="margin:0 0 4px;font-size:15px;color:{_TINTA}">{escape(saludo)}</p>
   <p style="margin:0 0 8px;font-size:15px;line-height:1.55;color:{_TINTA}">{escape(intro)}</p>
   {bloque_datos}{bloque_montos}{bloque_boton}{bloque_notas}
 </td></tr>
-<tr><td style="padding:16px 26px 22px;background:#FAFBFC;border-top:1px solid {_BORDE};font-size:12px;line-height:1.55;color:{_TENUE}">
+<tr><td style="padding:16px 26px 22px;background:{_FONDO};border-top:1px solid {_BORDE};font-size:12px;line-height:1.55;color:{_TENUE}">
   Este correo es una constancia de tu operación en {MARCA}; no es un comprobante de pago electrónico.
-  {('¿Dudas? Escríbenos a <a href="mailto:' + contacto + '" style="color:' + _VERDE + '">' + contacto + '</a>.') if contacto else ''}<br>
-  {pie_emp}{(' · ' if pie_emp else '')}<a href="{base}" style="color:{_TENUE}">{escape(base.replace('https://', ''))}</a>
+  {('¿Dudas? Escríbenos a <a href="mailto:' + contacto + '" style="color:' + _AZUL + '">' + contacto + '</a>.') if contacto else ''}<br>
+  {pie_emp}{(' · ' if pie_emp else '')}<a href="{base_html}" style="color:{_TENUE}">{escape(base.replace('https://', ''))}</a>
 </td></tr>
 </table></td></tr></table></body></html>"""
     # Versión texto (clientes sin HTML y filtros de spam).
@@ -597,17 +636,19 @@ def _armar_simple(ev: dict) -> list[dict]:
     email = str(p.email or p.dueno_id or "").strip().lower()
     if not _correo_valido(email):
         return []
-    moneda = p.moneda or "PEN"
-    if tipo in ("pro", "servicio", "torneo"):  # academia_plan ya trae la moneda de la academia
-        try:
-            from pagos.router import moneda_billetera
-            moneda = moneda_billetera(email) or moneda
-        except Exception:  # noqa: BLE001
-            pass
+    # El MONTO va en la moneda con que se registró la operación (la billetera
+    # pudo cambiar de país después); el SALDO, en la de la billetera de hoy.
+    billetera = ""
+    try:
+        from pagos.router import moneda_billetera
+        billetera = moneda_billetera(email) or ""
+    except Exception:  # noqa: BLE001
+        pass
+    moneda = p.moneda or billetera or "PEN"
     concepto = p.concepto or ""
     saldo = ""
     try:
-        saldo = _monto(stores.saldo_centimos(email), moneda)
+        saldo = _monto(stores.saldo_centimos(email), billetera or moneda)
     except Exception:  # noqa: BLE001
         pass
     cfg = {

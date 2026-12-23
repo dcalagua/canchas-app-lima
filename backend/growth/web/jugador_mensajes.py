@@ -77,6 +77,7 @@ from web import almacen, datos, sesion, ui
 from web.jugador_liga import (_ocultar_correo, email_de_ref, perfiles, ref_de,
                               sin_sesion)
 from web.ui import e
+from web.jugador_ui import ic as _ic  # íconos de línea (rediseño v3)
 from config import MARCA  # noqa: E402 — nombre y dominio de marca (un solo lugar)
 
 router = APIRouter()
@@ -300,6 +301,10 @@ def academias_de_dueno(email: str) -> list[str]:
     em = _low(email)
     if not pg.habilitado or not em:
         return []
+    return pg.memo_leer(("mj_academias_de_dueno", em), lambda: _academias_de_dueno(em))
+
+
+def _academias_de_dueno(em: str) -> list[str]:
     try:
         with pg.conexion() as conn, conn.cursor() as cur:
             cur.execute("SELECT id FROM pichangol_academias WHERE lower(dueno) = %s", (em,))
@@ -313,6 +318,10 @@ def academias_info(ids) -> dict[str, dict]:
     ids = sorted({str(i) for i in ids if i})
     if not pg.habilitado or not ids:
         return {}
+    return _por_clave("mj_academia", ids, _academias_info)
+
+
+def _academias_info(ids: list[str]) -> dict[str, dict] | None:
     try:
         with pg.conexion() as conn, conn.cursor() as cur:
             cur.execute("SELECT id, dueno, data FROM pichangol_academias WHERE id = ANY(%s::text[])", (ids,))
@@ -323,7 +332,13 @@ def academias_info(ids) -> dict[str, dict]:
                                   "logo": str(d.get("logoUrl") or "")}
             return out
     except Exception:  # noqa: BLE001
-        return {}
+        return None
+
+
+def _por_clave(prefijo: str, claves: list[str], leer) -> dict:
+    """La bandeja y el encabezado del chat piden los mismos locales /
+    academias: ver `pg.memo_por_clave`."""
+    return pg.memo_por_clave(prefijo, claves, leer)
 
 
 def nombres_alumnos(pares) -> dict[tuple, str]:
@@ -354,6 +369,10 @@ def locales_de(duenos) -> dict[str, dict]:
     es = sorted({_low(x) for x in duenos if x})
     if not pg.habilitado or not es:
         return {}
+    return _por_clave("mj_local", es, _locales_de)
+
+
+def _locales_de(es: list[str]) -> dict[str, dict] | None:
     for con_fotos in (True, False):
         try:
             with pg.conexion() as conn, conn.cursor() as cur:
@@ -375,7 +394,7 @@ def locales_de(duenos) -> dict[str, dict]:
                 return out
         except Exception:  # noqa: BLE001
             continue
-    return {}
+    return None
 
 
 def grupos_de(email: str) -> list[dict]:
@@ -383,12 +402,28 @@ def grupos_de(email: str) -> list[dict]:
     em = _low(email)
     if not pg.habilitado or not em:
         return []
+    m = pg.memo_request()
+    ids_memo = m.get(("mj_grupo_ids", em)) if m is not None else None
+    if ids_memo is not None and not ids_memo:
+        return []  # la precarga de la bandeja ya vio que no está en ningún grupo
     try:
         with pg.conexion() as conn, conn.cursor() as cur:
-            cur.execute("SELECT grupo_id FROM pichangol_grupo_miembros WHERE email = %s", (em,))
-            ids = sorted({str(f[0]) for f in cur.fetchall() if f[0]})
+            if ids_memo is not None:
+                ids = sorted(set(ids_memo))
+            else:
+                cur.execute("SELECT grupo_id FROM pichangol_grupo_miembros WHERE email = %s", (em,))
+                ids = sorted({str(f[0]) for f in cur.fetchall() if f[0]})
             if not ids:
                 return []
+            try:
+                # Grupos + sus miembros en una sola consulta.
+                cur.execute("SELECT g.id, g.nombre, g.creador_email, coalesce(g.foto_url,''), g.creado, "
+                            "(SELECT coalesce(array_agg(mi.email), '{}'::text[]) FROM pichangol_grupo_miembros mi WHERE mi.grupo_id = g.id) "
+                            "FROM pichangol_grupos g WHERE g.id = ANY(%s::text[])", (ids,))
+                return [{"id": str(g[0]), "nombre": str(g[1] or ""), "creador": _low(g[2]), "foto": str(g[3] or ""),
+                         "creado": g[4], "miembros": [_low(x) for x in (g[5] or [])]} for g in cur.fetchall()]
+            except Exception:  # noqa: BLE001  (base sin `foto_url`: el camino de siempre)
+                pass
             try:
                 cur.execute("SELECT id, nombre, creador_email, coalesce(foto_url,''), creado FROM pichangol_grupos WHERE id = ANY(%s::text[])", (ids,))
                 gs = cur.fetchall()
@@ -500,15 +535,16 @@ def actualizar_grupo(gid: str, nombre: str | None = None, foto: str | None = Non
         return False
 
 
-_SQL_BANDEJA = """
-WITH mis AS (
+_SQL_BANDEJA_MIS = """
+mis AS (
   SELECT hilo, tipo, ref_id, academia_id, cuenta_email, autor_email, autor_nombre, texto, media_url, creado
   FROM pichangol_mensajes m
   WHERE (m.tipo = 'academia' AND (m.academia_id = ANY(%(acs)s::text[]) OR m.cuenta_email = %(e)s))
      OR (m.tipo = 'cancha' AND (m.ref_id = %(e)s OR m.cuenta_email = %(e)s))
      OR (m.tipo = 'grupo' AND m.ref_id = ANY(%(gs)s::text[]))
      OR (m.tipo = 'directo' AND (m.autor_email = %(e)s OR m.cuenta_email = %(e)s))
-), ult AS (
+)"""
+_SQL_BANDEJA_RESTO = """, ult AS (
   SELECT DISTINCT ON (hilo) * FROM mis ORDER BY hilo, creado DESC
 ), lec AS (
   SELECT hilo, leido_hasta FROM pichangol_lecturas WHERE email = %(e)s
@@ -519,11 +555,78 @@ WITH mis AS (
 ), nom AS (
   SELECT DISTINCT ON (hilo) hilo, autor_nombre FROM mis
   WHERE lower(autor_email) <> %(e)s AND autor_nombre <> '' ORDER BY hilo, creado DESC
-)
+)"""
+_SQL_BANDEJA_FILAS = """
 SELECT ult.hilo, ult.tipo, ult.ref_id, ult.academia_id, ult.cuenta_email, ult.autor_email, ult.autor_nombre,
        ult.texto, ult.media_url, ult.creado, cnt.n, nom.autor_nombre
 FROM ult JOIN cnt ON cnt.hilo = ult.hilo LEFT JOIN nom ON nom.hilo = ult.hilo
 """
+_SQL_BANDEJA = "WITH " + _SQL_BANDEJA_MIS + _SQL_BANDEJA_RESTO + _SQL_BANDEJA_FILAS
+
+# Precarga de la bandeja en UN viaje: mis academias, mis grupos, mi agenda y mis
+# preferencias de chat (antes 4 consultas) + el resumen de hilos, que usa las
+# dos primeras dentro de la misma sentencia.
+_SQL_PRECARGA_BANDEJA = (
+    "WITH ctx AS MATERIALIZED (SELECT "
+    "(SELECT coalesce(array_agg(id::text), '{}'::text[]) FROM pichangol_academias WHERE lower(dueno) = %(e)s) AS acs, "
+    "(SELECT coalesce(array_agg(grupo_id::text), '{}'::text[]) FROM pichangol_grupo_miembros WHERE email = %(e)s) AS gs), "
+    + _SQL_BANDEJA_MIS.replace("%(acs)s::text[]", "(SELECT acs FROM ctx)::text[]").replace("%(gs)s::text[]", "(SELECT gs FROM ctx)::text[]")
+    + _SQL_BANDEJA_RESTO
+    + " SELECT ctx.acs, ctx.gs, ag.hay, ag.apodos, ag.contactos, ag.bloqueados, pf.prefs, b.* FROM ctx "
+    "LEFT JOIN LATERAL (SELECT apodos, contactos, bloqueados, true AS hay FROM pichangol_agenda WHERE email = %(e)s LIMIT 1) ag ON true "
+    "CROSS JOIN LATERAL (SELECT coalesce(json_agg(json_build_array(hilo, oculto_en, fijado, archivado, silenciado)), '[]'::json) AS prefs "
+    "FROM pichangol_chat_prefs WHERE email = %(e)s) pf "
+    "LEFT JOIN LATERAL (" + _SQL_BANDEJA_FILAS + ") b ON true")
+
+
+def _fila_resumen(f) -> dict:
+    return {"hilo": str(f[0]), "tipo": str(f[1] or "academia"), "ref_id": str(f[2] or ""),
+            "academia_id": str(f[3] or ""), "cuenta_email": _low(f[4]), "autor_email": _low(f[5]),
+            "autor_nombre": str(f[6] or ""), "texto": str(f[7] or ""), "media_url": str(f[8] or ""),
+            "creado": f[9], "no_leidos": int(f[10] or 0), "otro_nombre": str(f[11] or "")}
+
+
+def _agenda_de_fila(apodos, contactos, bloqueados) -> dict:
+    def _j(v, d):
+        if isinstance(v, str):
+            try:
+                v = json.loads(v)
+            except Exception:  # noqa: BLE001
+                return d
+        return v if isinstance(v, type(d)) else d
+    return {"apodos": {_low(k): str(v) for k, v in _j(apodos, {}).items() if str(v or "").strip()},
+            "contactos": [_low(x) for x in _j(contactos, []) if x],
+            "bloqueados": [_low(x) for x in _j(bloqueados, []) if x]}
+
+
+def precargar_bandeja(email: str) -> None:
+    """Lo que la bandeja lee al empezar, en UNA consulta, a la memoria de la
+    request (`academias_de_dueno`, `grupos_de`, `agenda_de`, `prefs_de` y
+    `resumen_hilos` lo toman de ahí). Si falla (p. ej. una base sin la tabla
+    de agenda o de preferencias), cada función hace su lectura de siempre."""
+    em = _low(email)
+    if not pg.habilitado or not em or pg.memo_request() is None or pg.memo_tiene(("mj_prefs", em)):
+        return
+    try:
+        with pg.conexion() as conn, conn.cursor() as cur:
+            cur.execute(_SQL_PRECARGA_BANDEJA, {"e": em})
+            filas = cur.fetchall()
+    except Exception:  # noqa: BLE001
+        return
+    if not filas:
+        return
+    f0 = filas[0]
+    acs = [str(x) for x in (f0[0] or [])]
+    gs = sorted({str(x) for x in (f0[1] or []) if x})
+    agenda = (_agenda_de_fila(f0[3], f0[4], f0[5]) if f0[2] else {"apodos": {}, "contactos": [], "bloqueados": []})
+    prefs_crudas = f0[6] if isinstance(f0[6], list) else (json.loads(f0[6]) if f0[6] else [])
+    prefs = {str(h): {"oculto_en": _dt(oc), "fijado": bool(fi), "archivado": bool(ar), "silenciado": bool(si)}
+             for h, oc, fi, ar, si in prefs_crudas}
+    pg.memo_guardar(("mj_academias_de_dueno", em), acs)
+    pg.memo_guardar(("mj_grupo_ids", em), gs)
+    pg.memo_guardar(("mj_agenda", em), agenda)
+    pg.memo_guardar(("mj_prefs", em), prefs)
+    pg.memo_guardar(("mj_resumen", em, tuple(acs), tuple(gs)), [_fila_resumen(f[7:]) for f in filas if f[7] is not None])
 
 
 def resumen_hilos(email: str, acs: list[str], gids: list[str]) -> list[dict]:
@@ -532,16 +635,14 @@ def resumen_hilos(email: str, acs: list[str], gids: list[str]) -> list[dict]:
     em = _low(email)
     if not pg.habilitado or not em:
         return []
+    m = pg.memo_request()
+    clave = ("mj_resumen", em, tuple(str(a) for a in acs), tuple(sorted({str(g) for g in gids})))
+    if m is not None and clave in m:
+        return pg.memo_leer(clave, lambda: [])
     try:
         with pg.conexion() as conn, conn.cursor() as cur:
             cur.execute(_SQL_BANDEJA, {"e": em, "acs": list(acs), "gs": list(gids)})
-            out = []
-            for f in cur.fetchall():
-                out.append({"hilo": str(f[0]), "tipo": str(f[1] or "academia"), "ref_id": str(f[2] or ""),
-                            "academia_id": str(f[3] or ""), "cuenta_email": _low(f[4]), "autor_email": _low(f[5]),
-                            "autor_nombre": str(f[6] or ""), "texto": str(f[7] or ""), "media_url": str(f[8] or ""),
-                            "creado": f[9], "no_leidos": int(f[10] or 0), "otro_nombre": str(f[11] or "")})
-            return out
+            return [_fila_resumen(f) for f in cur.fetchall()]
     except Exception:  # noqa: BLE001
         return []
 
@@ -551,6 +652,9 @@ def prefs_de(email: str) -> dict[str, dict]:
     em = _low(email)
     if not pg.habilitado or not em:
         return {}
+    m = pg.memo_request()
+    if m is not None and ("mj_prefs", em) in m:
+        return pg.memo_leer(("mj_prefs", em), dict)
     try:
         with pg.conexion() as conn, conn.cursor() as cur:
             cur.execute("SELECT hilo, oculto_en, fijado, archivado, silenciado FROM pichangol_chat_prefs WHERE email = %s", (em,))
@@ -565,15 +669,18 @@ def guardar_prefs(email: str, filas: dict[str, dict]) -> bool:
     em = _low(email)
     if not pg.habilitado or not em or not filas:
         return False
+    hilos = list(filas)
     try:
-        with pg.conexion() as conn, conn.cursor() as cur:
-            for hilo, p in filas.items():
-                cur.execute("INSERT INTO pichangol_chat_prefs (email, hilo, oculto_en, fijado, archivado, silenciado, actualizado) "
-                            "VALUES (%s, %s, %s, %s, %s, %s, now()) ON CONFLICT (email, hilo) DO UPDATE SET "
-                            "oculto_en = EXCLUDED.oculto_en, fijado = EXCLUDED.fijado, archivado = EXCLUDED.archivado, "
-                            "silenciado = EXCLUDED.silenciado, actualizado = now()",
-                            (em, hilo, p.get("oculto_en"), bool(p.get("fijado")), bool(p.get("archivado")), bool(p.get("silenciado"))))
-            conn.commit()
+        # UNA sentencia para todas las filas (atómica por sí sola): 1 viaje en vez de N + BEGIN/COMMIT.
+        with pg.conexion(atomica=False) as conn, conn.cursor() as cur:
+            cur.execute("INSERT INTO pichangol_chat_prefs (email, hilo, oculto_en, fijado, archivado, silenciado, actualizado) "
+                        "SELECT %s, h, o, f, a, s, now() FROM unnest(%s::text[], %s::timestamptz[], %s::bool[], %s::bool[], %s::bool[]) "
+                        "AS x(h, o, f, a, s) ON CONFLICT (email, hilo) DO UPDATE SET "
+                        "oculto_en = EXCLUDED.oculto_en, fijado = EXCLUDED.fijado, archivado = EXCLUDED.archivado, "
+                        "silenciado = EXCLUDED.silenciado, actualizado = now()",
+                        (em, hilos, [_dt(filas[h].get("oculto_en")) for h in hilos],
+                         [bool(filas[h].get("fijado")) for h in hilos], [bool(filas[h].get("archivado")) for h in hilos],
+                         [bool(filas[h].get("silenciado")) for h in hilos]))
             return True
     except Exception:  # noqa: BLE001
         return False
@@ -585,6 +692,11 @@ def agenda_de(email: str) -> dict:
     vacio = {"apodos": {}, "contactos": [], "bloqueados": []}
     if not pg.habilitado or not em:
         return vacio
+    return pg.memo_leer(("mj_agenda", em), lambda: _agenda_de(em))
+
+
+def _agenda_de(em: str) -> dict:
+    vacio = {"apodos": {}, "contactos": [], "bloqueados": []}
     try:
         with pg.conexion() as conn, conn.cursor() as cur:
             cur.execute("SELECT apodos, contactos, bloqueados FROM pichangol_agenda WHERE email = %s LIMIT 1", (em,))
@@ -593,17 +705,7 @@ def agenda_de(email: str) -> dict:
         return vacio
     if not f:
         return vacio
-
-    def _j(v, d):
-        if isinstance(v, str):
-            try:
-                v = json.loads(v)
-            except Exception:  # noqa: BLE001
-                return d
-        return v if isinstance(v, type(d)) else d
-    return {"apodos": {_low(k): str(v) for k, v in _j(f[0], {}).items() if str(v or "").strip()},
-            "contactos": [_low(x) for x in _j(f[1], []) if x],
-            "bloqueados": [_low(x) for x in _j(f[2], []) if x]}
+    return _agenda_de_fila(f[0], f[1], f[2])
 
 
 def mensajes_de(hilos: list[str], antes=None, desde=None, limite: int = LIMITE) -> list[dict]:
@@ -678,11 +780,12 @@ def marcar_leido(hilos: list[str], email: str) -> None:
     if not pg.habilitado or not em or not hilos:
         return
     try:
-        with pg.conexion() as conn, conn.cursor() as cur:
-            for h in dict.fromkeys(hilos):
-                cur.execute("INSERT INTO pichangol_lecturas (hilo, email, entregado_hasta, leido_hasta) VALUES (%s, %s, now(), now()) "
-                            "ON CONFLICT (hilo, email) DO UPDATE SET entregado_hasta = now(), leido_hasta = now()", (h, em))
-            conn.commit()
+        # Una sola sentencia para todos los hilos (antes: una por hilo + BEGIN/COMMIT).
+        with pg.conexion(atomica=False) as conn, conn.cursor() as cur:
+            cur.execute("INSERT INTO pichangol_lecturas (hilo, email, entregado_hasta, leido_hasta) "
+                        "SELECT h, %s, now(), now() FROM unnest(%s::text[]) AS h "
+                        "ON CONFLICT (hilo, email) DO UPDATE SET entregado_hasta = now(), leido_hasta = now()",
+                        (em, list(dict.fromkeys(hilos))))
     except Exception:  # noqa: BLE001
         pass
 
@@ -693,11 +796,11 @@ def marcar_entregados(hilos: list[str], email: str) -> None:
     if not pg.habilitado or not em or not hilos:
         return
     try:
-        with pg.conexion() as conn, conn.cursor() as cur:
-            for h in dict.fromkeys(hilos):
-                cur.execute("INSERT INTO pichangol_lecturas (hilo, email, entregado_hasta) VALUES (%s, %s, now()) "
-                            "ON CONFLICT (hilo, email) DO UPDATE SET entregado_hasta = now()", (h, em))
-            conn.commit()
+        with pg.conexion(atomica=False) as conn, conn.cursor() as cur:
+            cur.execute("INSERT INTO pichangol_lecturas (hilo, email, entregado_hasta) "
+                        "SELECT h, %s, now() FROM unnest(%s::text[]) AS h "
+                        "ON CONFLICT (hilo, email) DO UPDATE SET entregado_hasta = now()",
+                        (em, list(dict.fromkeys(hilos))))
     except Exception:  # noqa: BLE001
         pass
 
@@ -793,11 +896,16 @@ def descriptor(hilo: str, yo: str, cache: dict | None = None) -> dict | None:
 
 # ═══════════════════════════ Bandeja (mensajes_screen._cargar) ═══════════════
 
-def bandeja(email: str, marcar: bool = True) -> dict:
+def bandeja(email: str, marcar: bool = True, solo_hilos: bool = False) -> dict:
     """Arma la bandeja como `_cargar`: conversaciones por tipo, filtra las
     eliminadas por hilo (reaparecen si hay algo más nuevo), funde por persona y
-    ordena. Devuelve {filas, archivadas}."""
+    ordena. Devuelve {filas, archivadas, entregar}. [solo_hilos] = solo hace
+    falta saber QUÉ hilos van con cada persona (abrir un chat): no lee perfiles,
+    locales ni nombres de alumnos (los títulos salen genéricos). `entregar` =
+    hilos que `marcar` marca como entregados (quien llama con marcar=False puede
+    hacerlo después con `marcar_entregados`)."""
     yo = _low(email)
+    precargar_bandeja(yo)
     acs = academias_de_dueno(yo)
     gs = grupos_de(yo)
     gids = [g["id"] for g in gs]
@@ -858,10 +966,13 @@ def bandeja(email: str, marcar: bool = True) -> dict:
     for c in convs:
         if c["tipo"] == "academia" and not c["soy_profe"]:
             c["persona"] = (info_ac.get(c["academia"]) or {}).get("dueno", "")
-    locales = locales_de(duenos_cancha)
     emails |= {c["persona"] for c in convs if c.get("persona")}
-    perf = perfiles(emails)
-    alumnos = nombres_alumnos(pares_alumno)
+    if solo_hilos:
+        locales, perf, alumnos = {}, {}, {}
+    else:
+        locales = locales_de(duenos_cancha)
+        perf = perfiles(emails)
+        alumnos = nombres_alumnos(pares_alumno)
     grupos_idx = {g["id"]: g for g in gs}
 
     def mostrable(em: str) -> str | None:
@@ -912,7 +1023,7 @@ def bandeja(email: str, marcar: bool = True) -> dict:
                 continue
             reaparecen[c["hilo"]] = dict(p, oculto_en=None)
         vivos.append(c)
-    if reaparecen:
+    if reaparecen and not solo_hilos:
         guardar_prefs(yo, reaparecen)
         for h, p in reaparecen.items():
             prefs[h] = p
@@ -948,9 +1059,10 @@ def bandeja(email: str, marcar: bool = True) -> dict:
     orden = lambda x: (not x["fijado"], -x["cuando"].timestamp())  # noqa: E731
     out.sort(key=orden)
     arch.sort(key=lambda x: -x["cuando"].timestamp())
+    entregar = [c["hilo"] for c in vivos if not c.get("vacio")]
     if marcar:
-        marcar_entregados([c["hilo"] for c in vivos if not c.get("vacio")], yo)
-    return {"filas": out, "archivadas": arch}
+        marcar_entregados(entregar, yo)
+    return {"filas": out, "archivadas": arch, "entregar": entregar}
 
 
 def fila_json(f: dict) -> dict:
@@ -1046,37 +1158,55 @@ def _titulo_conv(conv: dict, yo: str) -> dict:
 
 _CSS = """
 <style>
-.mj{display:grid;grid-template-columns:minmax(0,1fr);gap:0;max-width:1180px;margin:0 auto}
-@media(min-width:900px){.mj.dos{grid-template-columns:minmax(300px,380px) minmax(0,1fr);border:1px solid var(--trazo);border-radius:var(--r-lg);overflow:hidden;background:#fff;height:calc(100dvh - var(--cab-h,81px) - 36px);min-height:460px;margin-top:16px}
-  .mj.dos .mj-lista{border-right:1px solid var(--trazo);overflow:auto}.mj.dos .mj-chat{height:100%}}
+.mj{display:grid;grid-template-columns:minmax(0,1fr);gap:0;max-width:1360px;margin:0 auto}
+/* Escritorio: chats (360 px) + conversación, en todo el alto que deja la cabecera (sin doble scroll).
+   En el celular, solo la lista y cada chat a pantalla completa. */
+@media(min-width:900px){
+  body:is(.pcg-msj,.pcg-chat)>main:has(.mj.dos){padding-top:16px;padding-bottom:16px}
+  .mj.dos{grid-template-columns:360px minmax(0,1fr);align-items:stretch;border:1px solid var(--trazo);border-radius:var(--r-lg);overflow:hidden;background:#fff;height:calc(100dvh - var(--cab-h,81px) - 32px);min-height:460px}
+  .mj.dos .mj-lista{border-right:1px solid var(--trazo);overflow:auto;min-width:0}
+  .mj.dos .mj-der>.mj-chat{flex:1;height:auto}
+}
 @media(max-width:899px){.mj.dos .mj-lista{display:none}}
+.mj-der{min-width:0;min-height:0;display:flex;flex-direction:column}
+.mj-der.cargando{opacity:.55;transition:opacity .15s}.mj-der.cargando .mj-bienv>*{visibility:hidden}
+.mj.dos .mj-lista{padding:12px}
+.mj.dos .mj-lista .mj-top{margin:4px 2px 12px}.mj.dos .mj-lista .mj-top :is(h1,h2){font-size:22px}
+.mj.dos .mj-lista .mj-top .acc .btn{padding:8px 11px;font-size:13px}
+.mj-bienv{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;padding:32px;background:#F6F8FC}
+.mj-bienv h2{margin:6px 0 0;font-size:20px;color:var(--noche)}.mj-bienv .sub{margin:0 0 10px;max-width:340px}
+.mj-bienv-ic{width:72px;height:72px;border-radius:50%;background:var(--tinte);color:var(--azul);display:inline-flex;align-items:center;justify-content:center;font-size:30px}
+@media(max-width:899px){.mj.dos.inbox .mj-lista{display:block;padding:0}.mj.dos.inbox .mj-der{display:none}
+  .mj.dos.inbox .mj-lista .mj-top h1{font-size:28px}}
 .mj-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:8px 0 14px;flex-wrap:wrap}
-.mj-top h1{font-size:28px;margin:0}
+.mj-top :is(h1,h2){font-size:28px;margin:0}
 .mj-top .acc{display:flex;gap:8px;flex-wrap:wrap}.mj-top .acc .btn{padding:10px 14px;font-size:14px}
-.mj-chips{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 12px;scrollbar-width:none}.mj-chips::-webkit-scrollbar{display:none}
-.mj-chip{flex:none;border:1px solid #E4E4E4;background:#fff;border-radius:999px;padding:8px 14px;font:inherit;font-size:14px;font-weight:600;color:var(--noche);cursor:pointer;box-shadow:0 1px 2px rgba(0,0,0,.06)}
-.mj-chip.sel{background:#EBEBEB;border-color:#EBEBEB}.mj-chip small{color:var(--tenue);font-weight:700;margin-left:4px}
-.mj-busca{margin:0 0 12px}.mj-busca input{border-radius:999px;padding:11px 16px;border:1px solid var(--trazo);font:inherit;font-size:15px;width:100%;background:#F7F7F7}
+/* Filtros en una fila con desplazamiento: el borde derecho se desvanece para que se note que hay más. */
+.mj-chips{display:flex;gap:8px;overflow-x:auto;padding:2px 30px 12px 2px;scrollbar-width:none;scroll-behavior:smooth;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 34px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 34px),transparent)}.mj-chips::-webkit-scrollbar{display:none}
+.mj-chip{flex:none;border:1px solid #E5E9F5;background:#fff;border-radius:999px;padding:8px 14px;font:inherit;font-size:14px;font-weight:600;color:var(--noche);cursor:pointer;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+.mj-chip.sel{background:#E5E9F5;border-color:#E5E9F5}.mj-chip small{color:var(--tenue);font-weight:700;margin-left:4px}
+.mj-busca{margin:0 0 12px}.mj-busca input{border-radius:999px;padding:11px 16px;border:1px solid var(--trazo);font:inherit;font-size:15px;width:100%;background:#F6F8FC}
 .mj-filas{display:flex;flex-direction:column}
-.mj-fila{display:flex;align-items:center;gap:12px;padding:12px 10px;border-radius:14px;text-decoration:none;color:inherit;position:relative;min-width:0}
-.mj-fila:hover{background:#F7F7F7}.mj-fila.act{background:#EBEBEB}
+.mj-fila{display:flex;align-items:center;gap:4px;padding-right:6px;border-radius:14px;min-width:0}
+.mj-lk{flex:1;display:flex;align-items:center;gap:12px;padding:12px 4px 12px 10px;border-radius:14px;text-decoration:none;color:inherit;min-width:0}.mj-lk:hover{text-decoration:none}
+.mj-fila:hover{background:#F6F8FC}.mj-fila.act{background:#E5E9F5}
 .mj-av{width:52px;height:52px;border-radius:50%;object-fit:cover;flex:none;background:var(--tinte);display:inline-flex;align-items:center;justify-content:center;font-weight:800;color:var(--teal);font-size:20px}
 .mj-av.sm{width:40px;height:40px;font-size:16px}
-.mj-fila .cuerpo{flex:1;min-width:0}
+.mj-fila .cuerpo{flex:1;min-width:0;display:block}
 .mj-fila .l1{display:flex;align-items:baseline;gap:8px;min-width:0}.mj-fila .l1 b{font-size:15.5px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mj-fila .l1 time{font-size:12.5px;color:var(--tenue);flex:none}.mj-fila.nl .l1 time{color:var(--esmeralda);font-weight:700}
 .mj-fila .l2{display:flex;align-items:center;gap:6px;margin-top:3px;min-width:0}
 .mj-fila .l2 span.pv{flex:1;min-width:0;color:var(--tenue);font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mj-fila.nl .l2 span.pv{color:var(--noche);font-weight:600}
 .mj-n{background:var(--esmeralda);color:#fff;border-radius:999px;font-size:12px;font-weight:800;min-width:20px;height:20px;padding:0 6px;display:inline-flex;align-items:center;justify-content:center}
 .mj-ic{font-size:13px;opacity:.7}
-.mj-mas{border:0;background:transparent;font-size:20px;line-height:1;padding:6px 8px;border-radius:50%;cursor:pointer;color:var(--tenue);flex:none}.mj-mas:hover{background:#EBEBEB}
+.mj-mas{border:0;background:transparent;font-size:20px;line-height:1;padding:6px 8px;border-radius:50%;cursor:pointer;color:var(--tenue);flex:none}.mj-mas:hover{background:#E5E9F5}
 .mj-menu{position:fixed;z-index:60;background:#fff;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.16);padding:6px;min-width:200px;display:none}
 .mj-menu.open{display:block}.mj-menu button{display:flex;gap:10px;align-items:center;width:100%;border:0;background:transparent;padding:11px 12px;border-radius:10px;font:inherit;font-size:15px;cursor:pointer;text-align:left;color:var(--noche)}
-.mj-menu button:hover{background:#F2F2F2}.mj-menu button.mal{color:var(--rojo)}
+.mj-menu button:hover{background:#F6F8FC}.mj-menu button.mal{color:var(--rojo)}
 .mj-vacio{text-align:center;padding:40px 16px;color:var(--tenue)}.mj-vacio .em{font-size:44px}
 .mj-vacio h2{color:var(--noche);font-size:20px;margin:8px 0 6px}
 .mj-arch{display:flex;align-items:center;gap:10px;padding:12px 10px;border-radius:14px;cursor:pointer;font-weight:700;border:0;background:transparent;font:inherit;width:100%;text-align:left;color:var(--noche)}
-.mj-arch:hover{background:#F7F7F7}
+.mj-arch:hover{background:#F6F8FC}
 /* ── chat ── */
 .mj-chat{display:flex;flex-direction:column;background:#fff;min-width:0;min-height:0}
 /* MÓVIL = pantalla completa tipo WhatsApp (shell pantalla="chat" quita cabecera y pie del sitio): cabecera del
@@ -1087,21 +1217,21 @@ _CSS = """
   .mj-cab{padding-top:calc(8px + env(safe-area-inset-top));background:#fff}
 }
 .mj-cab{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--trazo);min-width:0;flex:none}
-.mj-cab .vol{text-decoration:none;font-size:22px;color:var(--noche);padding:4px 8px;border-radius:50%}.mj-cab .vol:hover{background:#F2F2F2}
+.mj-cab .vol{text-decoration:none;font-size:22px;color:var(--noche);padding:4px 8px;border-radius:50%}.mj-cab .vol:hover{background:#F6F8FC}
 @media(min-width:900px){.mj.dos .mj-cab .vol{display:none}}
 .mj-cab .who{flex:1;min-width:0;text-decoration:none;color:inherit;display:flex;align-items:center;gap:10px}
-.mj-cab .who b{display:block;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mj-cab .who small{display:block;color:var(--tenue);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.mj-cab .ib{border:0;background:transparent;font-size:19px;padding:8px;border-radius:50%;cursor:pointer}.mj-cab .ib:hover{background:#F2F2F2}
-.mj-msgs{flex:1;min-height:0;overflow-y:auto;padding:14px 14px 8px;background:#F7F7F7;display:flex;flex-direction:column;gap:3px;overscroll-behavior:contain}
+.mj-cab .mj-h1{margin:0;font:inherit;min-width:0}.mj-cab .who b{display:block;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mj-cab .who small{display:block;color:var(--tenue);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mj-cab .ib{border:0;background:transparent;font-size:19px;padding:8px;border-radius:50%;cursor:pointer}.mj-cab .ib:hover{background:#F6F8FC}
+.mj-msgs{flex:1;min-height:0;overflow-y:auto;padding:14px 14px 8px;background:#F6F8FC;display:flex;flex-direction:column;gap:3px;overscroll-behavior:contain}
 .mj-msgs>:first-child{margin-top:auto}
 .mj-dia{align-self:center;background:#fff;border-radius:999px;padding:4px 12px;font-size:12px;font-weight:700;color:var(--tenue);margin:10px 0 6px;box-shadow:0 1px 2px rgba(0,0,0,.06)}
 .mj-b{max-width:min(78%,560px);padding:8px 11px 6px;border-radius:16px;background:#fff;box-shadow:0 1px 1.5px rgba(0,0,0,.08);align-self:flex-start;position:relative;overflow-wrap:anywhere;font-size:15px;line-height:1.38}
 .mj-b.mio{align-self:flex-end;background:var(--tinte)}
 .mj-b .au{font-size:12.5px;font-weight:800;color:var(--teal);margin-bottom:2px}
 .mj-b .tx{white-space:pre-wrap}.mj-b .tx a{color:var(--teal);word-break:break-all}
-.mj-b .pie{display:flex;justify-content:flex-end;align-items:center;gap:4px;font-size:11.5px;color:var(--tenue);margin-top:2px}
-.mj-b .ck{font-size:12px;letter-spacing:-3px;color:#8A9AA5}.mj-b .ck.azul{color:#34B7F1}
-.mj-b img.ft{display:block;max-width:100%;width:280px;max-height:340px;object-fit:cover;border-radius:12px;margin:2px 0 4px;cursor:zoom-in;background:#eee}
+.mj-b .pie{display:flex;justify-content:flex-end;align-items:center;gap:4px;font-size:12px;color:var(--tenue);margin-top:2px}
+.mj-b .ck{font-size:12px;letter-spacing:-3px;color:#5A6278}.mj-b .ck.azul{color:#34B7F1}
+.mj-b img.ft{display:block;max-width:100%;width:280px;max-height:340px;object-fit:cover;border-radius:12px;margin:2px 0 4px;cursor:zoom-in;background:#E5E9F5}
 .mj-b img.gif{max-width:200px;border-radius:10px;background:transparent}
 .mj-b audio{width:240px;max-width:100%}
 .mj-b .cita{border-left:3px solid var(--esmeralda);background:rgba(0,0,0,.04);border-radius:8px;padding:5px 8px;margin-bottom:5px;font-size:13px;display:flex;gap:8px;align-items:center}
@@ -1114,11 +1244,11 @@ _CSS = """
 .mj-b.pend{opacity:.7}
 .mj-mas-ant{align-self:center;border:1px solid var(--trazo);background:#fff;border-radius:999px;padding:7px 14px;font:inherit;font-size:13px;font-weight:700;cursor:pointer;margin:4px 0 8px}
 .mj-comp{border-top:1px solid var(--trazo);padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:#fff;flex:none}
-.mj-cit{display:none;align-items:center;gap:8px;background:#F2F2F2;border-left:3px solid var(--esmeralda);border-radius:10px;padding:6px 10px;margin-bottom:6px;font-size:13px}
+.mj-cit{display:none;align-items:center;gap:8px;background:#F6F8FC;border-left:3px solid var(--esmeralda);border-radius:10px;padding:6px 10px;margin-bottom:6px;font-size:13px}
 .mj-cit.on{display:flex}.mj-cit div{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mj-cit button{border:0;background:transparent;font-size:18px;cursor:pointer}
 .mj-fila2{display:flex;align-items:flex-end;gap:8px}
-.mj-fila2 textarea{flex:1;min-width:0;resize:none;border:1px solid var(--trazo);border-radius:22px;padding:11px 16px;font:inherit;font-size:15px;max-height:140px;line-height:1.35;background:#F7F7F7}
-.mj-fila2 .ib{flex:none;width:44px;height:44px;border-radius:50%;border:0;background:#F2F2F2;font-size:19px;cursor:pointer}
+.mj-fila2 textarea{flex:1;min-width:0;resize:none;border:1px solid var(--trazo);border-radius:22px;padding:11px 16px;font:inherit;font-size:15px;max-height:140px;line-height:1.35;background:#F6F8FC}
+.mj-fila2 .ib{flex:none;width:44px;height:44px;border-radius:50%;border:0;background:#F6F8FC;font-size:19px;cursor:pointer}
 .mj-fila2 .env{background:var(--esmeralda);color:#fff;font-size:18px}.mj-fila2 .env:disabled{opacity:.45}
 .mj-bloq{padding:14px;text-align:center;color:var(--tenue);font-size:14px}
 .mj-foto-grande{position:fixed;inset:0;background:rgba(0,0,0,.88);z-index:80;display:none;align-items:center;justify-content:center;padding:16px}
@@ -1127,7 +1257,7 @@ _CSS = """
 .mj-panel{max-width:640px;margin:0 auto}
 .mj-res{display:flex;flex-direction:column;gap:2px;margin-top:10px}
 .mj-per{display:flex;align-items:center;gap:12px;padding:10px;border-radius:14px;border:0;background:transparent;font:inherit;text-align:left;cursor:pointer;width:100%;color:inherit;text-decoration:none;min-width:0}
-.mj-per:hover{background:#F7F7F7}.mj-per .cuerpo{flex:1;min-width:0}.mj-per b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mj-per small{color:var(--tenue)}
+.mj-per:hover{background:#F6F8FC}.mj-per .cuerpo{flex:1;min-width:0}.mj-per b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mj-per small{color:var(--tenue)}
 .mj-per .sel{font-size:20px}
 .mj-elegidos{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.mj-elegidos .mj-chip{display:inline-flex;gap:6px;align-items:center}
 .mj-sec{font-size:13px;font-weight:800;color:var(--tenue);text-transform:uppercase;letter-spacing:.04em;margin:18px 0 4px}
@@ -1153,6 +1283,7 @@ window.mjAv = function(nombre, foto, cls){ cls = cls || 'mj-av'; if(foto) return
   return "<span class='" + cls + "'>" + mjEsc((String(nombre || '?').trim() || '?').charAt(0).toUpperCase()) + "</span>"; };
 window.mjLlamadas = function(){ pcgConfirmar({titulo: 'Llamadas en la app', icono: '📞', mensaje: 'Las llamadas de voz y las videollamadas se hacen desde la app ⟦MARCA⟧. Aquí puedes seguir escribiendo.', confirmar: 'Abrir la app', cancelar: 'Seguir aquí'})
   .then(function(ok){ if(ok) location.href = '""").replace('⟦MARCA⟧', MARCA) + PLAY_URL + r"""'; }); };
+document.addEventListener('click', function(ev){ if(!ev.target.closest) return; if(ev.target.closest('[data-mj-llamar]')){ ev.preventDefault(); mjLlamadas(); } else if(ev.target.closest('[data-mj-nada]')) ev.preventDefault(); });
 // Foto rota (URL vencida o borrada) → inicial de color, como el app.
 document.addEventListener('error', function(ev){ var im = ev.target; if(!im || im.tagName !== 'IMG' || !im.classList.contains('mj-av')) return;
   var c = im.closest('.mj-fila,.mj-per,.mj-cab,.mj-gfoto'), b = c && c.querySelector('b'), sp = document.createElement('span');
@@ -1167,20 +1298,21 @@ document.addEventListener('DOMContentLoaded', function(){ document.querySelector
 
 def _fila_html(f: dict, activa: set | None = None) -> str:
     j = fila_json(f)
-    iconos = ("<span class='mj-ic' title='Fijado'>📌</span>" if j["fijado"] else "") + \
-             ("<span class='mj-ic' title='Silenciado'>🔕</span>" if j["silenciado"] else "")
+    iconos = (f"<span class='mj-ic' title='Fijado'>{_ic('fijar')}</span>" if j["fijado"] else "") + \
+             (f"<span class='mj-ic' title='Silenciado'>{_ic('silencio')}</span>" if j["silenciado"] else "")
     nl = j["n"] > 0
     av = ui.e(j["titulo"])
     foto = (f"<img class='mj-av' src='{e(j['foto'])}' alt='' loading='lazy' referrerpolicy='no-referrer'>" if j["foto"]
-            else f"<span class='mj-av'>{'👥' if j['tipo'] == 'grupo' else e((j['titulo'].strip() or '?')[:1].upper())}</span>")
+            else f"<span class='mj-av'>{_ic('usuarios') if j['tipo'] == 'grupo' else e((j['titulo'].strip() or '?')[:1].upper())}</span>")
     act = " act" if activa and set(f["hilos"]) & activa else ""
-    return (f"<a class='mj-fila{' nl' if nl else ''}{act}' href='/mensajes/{quote(j['k'], safe='')}' data-k='{e(j['k'])}' "
+    return (f"<div class='mj-fila{' nl' if nl else ''}{act}' data-k='{e(j['k'])}' "
             f"data-tipo='{e(j['tipo'])}' data-n='{j['n']}' data-fijado='{1 if j['fijado'] else 0}' data-arch='{1 if j['archivado'] else 0}' "
-            f"data-sil='{1 if j['silenciado'] else 0}' data-tit='{av.lower()}'>{foto}"
-            f"<div class='cuerpo'><div class='l1'><b>{av}</b><time data-t='{e(j['t'])}'></time></div>"
-            f"<div class='l2'><span class='pv'>{e(j['preview'])}</span>{iconos}"
+            f"data-sil='{1 if j['silenciado'] else 0}' data-tit='{av.lower()}'>"
+            f"<a class='mj-lk' href='/mensajes/{quote(j['k'], safe='')}'>{foto}"
+            f"<span class='cuerpo'><span class='l1'><b>{av}</b><time data-t='{e(j['t'])}'></time></span>"
+            f"<span class='l2'><span class='pv'>{e(j['preview'])}</span>{iconos}"
             + (f"<span class='mj-n'>{j['n']}</span>" if nl else "") +
-            "</div></div><button type='button' class='mj-mas' aria-label='Opciones' data-menu='1'>⋯</button></a>")
+            f"</span></span></a><button type='button' class='mj-mas' aria-label='Opciones de {av}' data-menu='1'>⋯</button></div>")
 
 
 def _lista_html(b: dict, activa: set | None = None) -> str:
@@ -1195,15 +1327,15 @@ def _lista_html(b: dict, activa: set | None = None) -> str:
         h.append(f"<button type='button' class='mj-chip{' sel' if k == 'todos' else ''}' data-f='{k}'>{t}"
                  + (f"<small>{n}</small>" if n else "") + "</button>")
     h.append("</div>")
-    if b["archivadas"]:
-        h.append(f"<button type='button' class='mj-arch' id='mjVerArch'>🗄️ Archivados <small class='sub' style='margin:0'>{len(b['archivadas'])}</small></button>")
+    # Siempre en la página: al archivar en vivo aparece sin recargar.
+    h.append(f"<button type='button' class='mj-arch' id='mjVerArch'{'' if b['archivadas'] else ' hidden'}>{_ic('archivo')} Archivados <small class='sub' style='margin:0'>{len(b['archivadas'])}</small></button>")
     h.append("<div class='mj-filas' id='mjFilas'>")
     h.extend(_fila_html(f, activa) for f in filas)
     h.append("</div><div class='mj-filas' id='mjFilasArch' hidden>")
     h.extend(_fila_html(f, activa) for f in b["archivadas"])
     h.append("</div>")
     vacio = ("<div class='mj-vacio' id='mjVacio'" + ("" if not filas and not b["archivadas"] else " hidden") + ">"
-             "<div class='em'>💬</div><h2>Aún no tienes mensajes</h2>"
+             f"<div class='em'>{_ic('chat')}</div><h2>Aún no tienes mensajes</h2>"
              "<p>Escríbele a una cancha o academia desde su ficha, o empieza un chat con otro jugador.</p>"
              "<a class='btn' href='/mensajes/nuevo'>Nuevo chat</a></div>")
     h.append(vacio)
@@ -1211,7 +1343,7 @@ def _lista_html(b: dict, activa: set | None = None) -> str:
     return "".join(h)
 
 
-_JS_BANDEJA = r"""
+_JS_BANDEJA = (r"""
 <div class='mj-menu' id='mjMenu' role='menu'></div>
 <script>
 (function(){
@@ -1226,7 +1358,7 @@ function aplicar(){ var q = ($('mjBusca') ? $('mjBusca').value : '').trim().toLo
     a.style.display = ok ? '' : 'none'; if(ok) vis++; });
   var tot = cont.querySelectorAll('.mj-fila').length;
   if($('mjNada')) $('mjNada').hidden = !(tot && !vis);
-  if($('mjVerArch')) $('mjVerArch').innerHTML = verArch ? '‹ Volver a tus chats' : ('🗄️ Archivados <small class="sub" style="margin:0">' + $('mjFilasArch').querySelectorAll('.mj-fila').length + '</small>');
+  if($('mjVerArch')) $('mjVerArch').innerHTML = verArch ? '‹ Volver a tus chats' : ('<i class=jgi-archivo></i> Archivados <small class="sub" style="margin:0">' + $('mjFilasArch').querySelectorAll('.mj-fila').length + '</small>');
 }
 if($('mjChips')) $('mjChips').addEventListener('click', function(ev){ var b = ev.target.closest('[data-f]'); if(!b) return; filtro = b.dataset.f; verArch = false;
   this.querySelectorAll('.mj-chip').forEach(function(x){ x.classList.toggle('sel', x === b); }); aplicar(); });
@@ -1234,13 +1366,13 @@ if($('mjBusca')) $('mjBusca').addEventListener('input', aplicar);
 document.addEventListener('click', function(ev){ if(ev.target.closest('#mjVerArch')){ verArch = !verArch; aplicar(); } });
 // ── menú ⋯ de cada fila (fijar / archivar / silenciar / eliminar), como la hoja del app ──
 var menu = $('mjMenu'), filaMenu = null;
-function cerrar(){ menu.classList.remove('open'); filaMenu = null; }
+function cerrar(){ menu.classList.remove('open'); filaMenu = null; window.MJ_MENU_K = null; }
 document.addEventListener('click', function(ev){ var b = ev.target.closest('.mj-mas');
   if(b){ ev.preventDefault(); ev.stopPropagation(); var a = b.closest('.mj-fila'); filaMenu = a; var d = a.dataset;
-    menu.innerHTML = (d.arch === '1' ? '' : "<button data-a='" + (d.fijado === '1' ? 'desfijar' : 'fijar') + "'>📌 " + (d.fijado === '1' ? 'Desfijar' : 'Fijar chat') + "</button>")
-      + "<button data-a='" + (d.arch === '1' ? 'desarchivar' : 'archivar') + "'>🗄️ " + (d.arch === '1' ? 'Desarchivar' : 'Archivar chat') + "</button>"
-      + "<button data-a='" + (d.sil === '1' ? 'activar' : 'silenciar') + "'>" + (d.sil === '1' ? '🔔 Activar avisos' : '🔕 Silenciar') + "</button>"
-      + "<button class='mal' data-a='eliminar'>🗑 Eliminar chat</button>";
+    menu.innerHTML = (d.arch === '1' ? '' : "<button data-a='" + (d.fijado === '1' ? 'desfijar' : 'fijar') + "'><i class=jgi-fijar></i> " + (d.fijado === '1' ? 'Desfijar' : 'Fijar chat') + "</button>")
+      + "<button data-a='" + (d.arch === '1' ? 'desarchivar' : 'archivar') + "'><i class=jgi-archivo></i> " + (d.arch === '1' ? 'Desarchivar' : 'Archivar chat') + "</button>"
+      + "<button data-a='" + (d.sil === '1' ? 'activar' : 'silenciar') + "'>" + (d.sil === '1' ? '<i class=jgi-campana></i> Activar avisos' : '<i class=jgi-silencio></i> Silenciar') + "</button>"
+      + "<button class='mal' data-a='eliminar'><i class=jgi-basura></i> Eliminar chat</button>";
     var r = b.getBoundingClientRect(); menu.classList.add('open'); var w = menu.offsetWidth, hgt = menu.offsetHeight;
     menu.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, r.right - w)) + 'px';
     menu.style.top = (r.bottom + hgt + 8 > window.innerHeight ? Math.max(8, r.top - hgt - 4) : r.bottom + 4) + 'px'; return; }
@@ -1250,22 +1382,28 @@ menu.addEventListener('click', function(ev){ var b = ev.target.closest('[data-a]
   var go = acc === 'eliminar' ? pcgConfirmar({titulo: '¿Eliminar este chat?', mensaje: 'Se quita de tu bandeja (no se borra para la otra persona). Si te vuelven a escribir, reaparece.', confirmar: 'Eliminar', destructivo: true}) : Promise.resolve(true);
   go.then(function(ok){ if(!ok) return; window.mjAccion(a.dataset.k, acc).then(function(j){ if(!j) return;
     if(acc === 'eliminar'){ if(window.MJ_ABIERTA === a.dataset.k){ pcgIr('/mensajes', 'Un momento…'); return; } a.remove(); pcgToast('Chat eliminado.'); }
-    else { pcgRecargar(); } }); }); });
+    else mjTrasAccion(a.dataset.k, acc); }); }); });
 window.mjAccion = function(k, acc){ return fetch('/web/mensajes/accion', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({k: k, accion: acc})})
   .then(function(r){ return r.json(); }).then(function(j){ if(!j.ok){ pcgAvisar({titulo: 'No se pudo', icono: '⚠️', mensaje: j.mensaje || 'Reintenta.'}); return null; } return j; })
   .catch(function(){ pcgAvisar({titulo: 'Sin conexión', icono: '⚠️', mensaje: 'Revisa tu conexión y reintenta.'}); return null; }); };
+// Tras fijar / archivar / silenciar: la lista se repinta en sitio y el chat abierto actualiza su estado.
+window.mjTrasAccion = function(k, acc){ var e = window.MJC && window.MJC.estado;
+  if(e && (k === window.MJ_ABIERTA || k === window.MJC.k)){ var c = {fijar: ['fijado', true], desfijar: ['fijado', false], archivar: ['archivado', true], desarchivar: ['archivado', false], silenciar: ['silenciado', true], activar: ['silenciado', false]}[acc]; if(c) e[c[0]] = c[1]; }
+  pcgToast({fijar: 'Chat fijado.', desfijar: 'Chat desfijado.', archivar: 'Chat archivado.', desarchivar: 'Chat desarchivado.', silenciar: 'Chat silenciado.', activar: 'Avisos activados.'}[acc] || 'Listo.');
+  refrescar(); };
 aplicar();
 // ── Refresco en silencio (solo con la pestaña visible) + caché local para pintar al instante ──
 function pintar(filas, arch){ var act = window.MJ_ABIERTA || '';
-  function fila(f){ var nl = f.n > 0, ini = f.tipo === 'grupo' ? '👥' : mjEsc((String(f.titulo).trim() || '?').charAt(0).toUpperCase());
-    return "<a class='mj-fila" + (nl ? ' nl' : '') + (f.k === act ? ' act' : '') + "' href='/mensajes/" + encodeURIComponent(f.k) + "' data-k='" + mjEsc(f.k) + "' data-tipo='" + f.tipo + "' data-n='" + f.n + "' data-fijado='" + (f.fijado ? 1 : 0) + "' data-arch='" + (f.archivado ? 1 : 0) + "' data-sil='" + (f.silenciado ? 1 : 0) + "' data-tit='" + mjEsc(String(f.titulo).toLowerCase()) + "'>"
+  function fila(f){ var nl = f.n > 0, ini = f.tipo === 'grupo' ? '<i class=jgi-usuarios></i>' : mjEsc((String(f.titulo).trim() || '?').charAt(0).toUpperCase());
+    return "<div class='mj-fila" + (nl ? ' nl' : '') + (f.k === act ? ' act' : '') + "' data-k='" + mjEsc(f.k) + "' data-tipo='" + f.tipo + "' data-n='" + f.n + "' data-fijado='" + (f.fijado ? 1 : 0) + "' data-arch='" + (f.archivado ? 1 : 0) + "' data-sil='" + (f.silenciado ? 1 : 0) + "' data-tit='" + mjEsc(String(f.titulo).toLowerCase()) + "'><a class='mj-lk' href='/mensajes/" + encodeURIComponent(f.k) + "'>"
       + (f.foto ? "<img class='mj-av' src='" + mjEsc(f.foto) + "' alt='' loading='lazy' referrerpolicy='no-referrer'>" : "<span class='mj-av'>" + ini + "</span>")
-      + "<div class='cuerpo'><div class='l1'><b>" + mjEsc(f.titulo) + "</b><time>" + mjCuando(f.t) + "</time></div><div class='l2'><span class='pv'>" + mjEsc(f.preview) + "</span>"
-      + (f.fijado ? "<span class='mj-ic'>📌</span>" : '') + (f.silenciado ? "<span class='mj-ic'>🔕</span>" : '') + (nl ? "<span class='mj-n'>" + f.n + "</span>" : '')
-      + "</div></div><button type='button' class='mj-mas' aria-label='Opciones' data-menu='1'>⋯</button></a>"; }
+      + "<span class='cuerpo'><span class='l1'><b>" + mjEsc(f.titulo) + "</b><time>" + mjCuando(f.t) + "</time></span><span class='l2'><span class='pv'>" + mjEsc(f.preview) + "</span>"
+      + (f.fijado ? "<span class='mj-ic'><i class=jgi-fijar></i></span>" : '') + (f.silenciado ? "<span class='mj-ic'><i class=jgi-silencio></i></span>" : '') + (nl ? "<span class='mj-n'>" + f.n + "</span>" : '')
+      + "</span></span></a><button type='button' class='mj-mas' aria-label='Opciones de " + mjEsc(f.titulo) + "' data-menu='1'>⋯</button></div>"; }
   if($('mjFilas')) $('mjFilas').innerHTML = filas.map(fila).join(''); if($('mjFilasArch')) $('mjFilasArch').innerHTML = arch.map(fila).join('');
   if($('mjVacio')) $('mjVacio').hidden = !!(filas.length || arch.length);
-  if($('mjVerArch')) $('mjVerArch').style.display = arch.length ? '' : 'none';
+  if($('mjVerArch')) $('mjVerArch').hidden = !arch.length;
+  if(!arch.length) verArch = false;
   aplicar(); }
 var KEY = C.cache ? 'pcg_bandeja_' + C.cache : '';
 try { if(KEY && !C.fresca){ var c = JSON.parse(localStorage.getItem(KEY) || 'null'); if(c && c.filas) pintar(c.filas, c.archivadas || []); } } catch(e){}
@@ -1276,9 +1414,47 @@ function refrescar(){ if(document.visibilityState !== 'visible' || menu.classLis
     pintar(j.filas, j.archivadas); }).catch(function(){}); }
 setInterval(refrescar, C.cada || 12000);
 document.addEventListener('visibilitychange', function(){ if(document.visibilityState === 'visible') refrescar(); });
+// ── Bandeja de dos columnas (≥900 px): el chat elegido se carga a la derecha sin recargar la página ──
+var panel = $('mjPanel'), abriendo = '', ANCHA = window.matchMedia('(min-width:900px)');
+function medirCab(){ var cab = document.querySelector('header.nav'), alto = (cab && cab.offsetHeight) || 0;
+  if(!alto && cab) Array.prototype.forEach.call(cab.children, function(h){ if(h.offsetParent !== null) alto += h.offsetHeight; });
+  if(alto) document.documentElement.style.setProperty('--cab-h', alto + 'px'); }
+if(C.split){ medirCab(); window.addEventListener('resize', medirCab); }
+function marcarFila(k){ document.querySelectorAll('.mj-fila').forEach(function(a){ var es = a.dataset.k === k; a.classList.toggle('act', es);
+  if(es){ a.classList.remove('nl'); a.dataset.n = '0'; var n = a.querySelector('.mj-n'); if(n) n.remove(); } }); }
+// [auto] = lo abrió la página, no la persona: sin foco, sin historial (la URL sigue en /mensajes, así «atrás»
+// sale de la bandeja) y, si falla, queda la bienvenida en vez de navegar.
+function abrirEnPanel(k, auto){
+  if(!panel || abriendo === k) return; abriendo = k; if(!auto) marcarFila(k); panel.setAttribute('aria-busy', 'true'); panel.classList.add('cargando');
+  function fallo(){ abriendo = ''; panel.removeAttribute('aria-busy'); panel.classList.remove('cargando'); if(!auto) location.href = '/mensajes/' + encodeURIComponent(k); }
+  fetch('/web/mensajes/panel?k=' + encodeURIComponent(k), {headers: {'Accept': 'application/json'}}).then(function(r){ return r.json(); }).then(function(j){
+    if(abriendo !== k) return;   // mientras cargaba se eligió otro chat
+    if(!j.ok){ fallo(); return; }
+    abriendo = ''; panel.removeAttribute('aria-busy'); panel.classList.remove('cargando');
+    if(window.mjChatCerrar){ try { window.mjChatCerrar(); } catch(e){} }
+    panel.innerHTML = j.html; window.MJC = j.cfg; window.MJ_ABIERTA = j.abierta || j.k; marcarFila(window.MJ_ABIERTA);
+    window.mjChatCerrar = window.mjChat(j.cfg);
+    if(auto) return;
+    document.title = j.titulo + ' · Mensajes · ⟦MARCA⟧';
+    try { history.pushState({mjk: j.k}, '', '/mensajes/' + encodeURIComponent(j.k)); } catch(e){}
+    var ta = $('mjTexto'); if(ta) ta.focus({preventScroll: true});
+  }).catch(function(){ if(abriendo === k) fallo(); });
+}
+document.addEventListener('click', function(ev){
+  var a = ev.target.closest && ev.target.closest('.mj-lk');
+  if(!a || !C.split || !panel || !window.mjChat || !ANCHA.matches) return;
+  if(ev.button || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
+  ev.preventDefault(); abrirEnPanel(a.closest('.mj-fila').dataset.k);
+});
+// Escritorio: al entrar a /mensajes se abre la conversación más reciente (C.reciente). Se marca leída como con un
+// clic, porque queda a la vista; por eso no se abre en el celular ni con la pestaña en segundo plano.
+function abrirReciente(){ if(!C.reciente || window.MJ_ABIERTA || abriendo || !ANCHA.matches || document.visibilityState !== 'visible') return;
+  document.removeEventListener('visibilitychange', abrirReciente); abrirEnPanel(C.reciente, true); }
+if(C.reciente){ document.addEventListener('visibilitychange', abrirReciente); document.addEventListener('DOMContentLoaded', abrirReciente); }
+window.addEventListener('popstate', function(){ location.reload(); });
 })();
 </script>
-"""
+""").replace('⟦MARCA⟧', MARCA)
 
 
 def _clave_cache(email: str) -> str:
@@ -1286,10 +1462,10 @@ def _clave_cache(email: str) -> str:
     return hashlib.sha256((sesion._secreto()[:8] + _low(email).encode())).hexdigest()[:16]
 
 
-def _cabecera_bandeja() -> str:
-    return ("<div class='mj-top'><h1>Mensajes</h1><div class='acc'>"
-            "<a class='btn sec' href='/mensajes/grupo/nuevo'>👥 Nuevo grupo</a>"
-            "<a class='btn' href='/mensajes/nuevo'>✏️ Nuevo chat</a></div></div>")
+def _cabecera_bandeja(nivel: str = "h1") -> str:
+    return (f"<div class='mj-top'><{nivel}>Mensajes</{nivel}><div class='acc'>"
+            f"<a class='btn sec' href='/mensajes/grupo/nuevo'>{_ic('usuarios')} Nuevo grupo</a>"
+            f"<a class='btn' href='/mensajes/nuevo'>{_ic('lapiz')} Nuevo chat</a></div></div>")
 
 
 @router.get("/mensajes", response_class=HTMLResponse)
@@ -1301,20 +1477,32 @@ def pagina_mensajes(request: Request) -> HTMLResponse:
     yo = _low(ses["email"])
     b = bandeja(yo)
     inicial = {"ok": True, "filas": [fila_json(f) for f in b["filas"]], "archivadas": [fila_json(f) for f in b["archivadas"]]}
-    cfg = {"cache": _clave_cache(yo), "inicial": inicial, "fresca": True, "cada": 12000}
-    cuerpo = (_CSS + "<div class='mj-panel' style='max-width:760px'>" + _cabecera_bandeja() + _lista_html(b) + "</div>"
-              + f"<script>window.MJ = {json.dumps(cfg, ensure_ascii=False)};</script>" + _JS_COMUN + _JS_BANDEJA)
-    return ui.shell("Mensajes", cuerpo, sesion=ses, titulo_tab=f"Mensajes · {MARCA}", pantalla="mensajes")
+    # En escritorio se abre sola la conversación más reciente (sin contar grupos aún vacíos).
+    con_mensajes = [f for f in b["filas"] if not f.get("vacio")]
+    reciente = fila_json(max(con_mensajes, key=lambda f: f["cuando"]))["k"] if con_mensajes else ""
+    cfg = {"cache": _clave_cache(yo), "inicial": inicial, "fresca": True, "cada": 12000, "split": True, "reciente": reciente}
+    # v3.5: en escritorio, dos columnas (chats a la izquierda, conversación a la derecha, que se carga
+    # sin recargar la página); en el celular solo la lista y cada chat abre a pantalla completa.
+    bienvenida = ("<section class='mj-bienv' id='mjBienv'>" + f"<span class='mj-bienv-ic' aria-hidden='true'>{_ic('chat')}</span>"
+                  "<h2>Elige una conversación</h2><p class='sub'>Tus chats con canchas, academias y otros jugadores se abren aquí.</p>"
+                  f"<a class='btn' href='/mensajes/nuevo'>{_ic('lapiz')} Nuevo chat</a></section>")
+    cuerpo = (_CSS + "<div class='mj dos inbox'>" + _lista_lateral(b)
+              + f"<div class='mj-der' id='mjPanel'>{bienvenida}</div></div>"
+              + f"<script>window.MJ = {ui.json_js(cfg, ensure_ascii=False)};</script>" + _JS_COMUN + _JS_BANDEJA + _JS_CHAT)
+    return ui.shell("Mensajes", cuerpo, sesion=ses, titulo_tab=f"Mensajes · {MARCA}", pantalla="mensajes", ancho=True)
 
 
 _JS_CHAT = r"""
 <div class='mj-foto-grande' id='mjFotoG'><img alt=''></div>
 <script>
-(function(){
-var C = window.MJC, $ = function(i){ return document.getElementById(i); }, caja = $('mjMsgs');
+// Chat re-entrante (v3.5): `mjChat(cfg)` arma la conversación del panel y devuelve la función que la
+// apaga (sondeo y escuchas globales), para cambiar de chat en la bandeja de dos columnas sin recargar.
+window.mjChat = function(C){
+var $ = function(i){ return document.getElementById(i); }, caja = $('mjMsgs');
+var offs = [], on = function(t, ev, fn, opt){ t.addEventListener(ev, fn, opt); offs.push(function(){ t.removeEventListener(ev, fn, opt); }); };
 var vistos = {}, msgs = [], lect = C.lecturas || {}, resp = null, enviando = false, ultimoLeer = 0;
 function linkify(t){ return mjEsc(t).replace(/(https?:\/\/[^\s<]+)/g, function(u){ return "<a href='" + u + "' target='_blank' rel='noopener nofollow'>" + u + "</a>"; }); }
-function checks(m){ if(!m.mio || C.grupo) return ''; if(m.pend) return "<span class='ck'>🕓</span>"; var l = lect[m.h] || {};
+function checks(m){ if(!m.mio || C.grupo) return ''; if(m.pend) return "<span class='ck'><i class=jgi-reloj></i></span>"; var l = lect[m.h] || {};
   if(l.l && l.l >= m.t) return "<span class='ck azul'>✓✓</span>"; if(l.e && l.e >= m.t) return "<span class='ck'>✓✓</span>"; return "<span class='ck'>✓</span>"; }
 function burbuja(m){ var h = "<div class='mj-b" + (m.mio ? ' mio' : '') + (m.pend ? ' pend' : '') + "' data-id='" + mjEsc(m.id) + "'>";
   if(C.grupo && !m.mio && m.autor) h += "<div class='au'>" + mjEsc(m.autor) + "</div>";
@@ -1323,18 +1511,18 @@ function burbuja(m){ var h = "<div class='mj-b" + (m.mio ? ' mio' : '') + (m.pen
   if(m.c === 'foto') h += "<img class='ft' src='" + mjEsc(m.media) + "' alt='Foto' loading='lazy'>" + (m.texto && m.texto !== '📷 Foto' ? "<div class='tx'>" + linkify(m.texto) + "</div>" : '');
   else if(m.c === 'gif') h += "<img class='gif' src='" + mjEsc(m.media) + "' alt='GIF' loading='lazy'>";
   else if(m.c === 'audio') h += "<audio controls preload='none' src='" + mjEsc(m.media) + "'></audio>";
-  else if(m.c === 'doc') h += "<a class='doc' href='" + mjEsc(m.media) + "' target='_blank' rel='noopener'>📄 " + mjEsc((m.texto || '').replace(/^📄\s*/, '') || 'Documento') + "</a>";
-  else if(m.c === 'geo') h += "<a class='geo' href='https://www.google.com/maps?q=" + encodeURIComponent(m.geo) + "' target='_blank' rel='noopener'>📍 Ubicación · ver en el mapa</a>";
-  else if(m.c === 'geolive') h += "<div class='geo'>📍 Ubicación en tiempo real · se ve en la app</div>";
+  else if(m.c === 'doc') h += "<a class='doc' href='" + mjEsc(m.media) + "' target='_blank' rel='noopener'><i class=jgi-documento></i> " + mjEsc((m.texto || '').replace(/^📄\s*/, '') || 'Documento') + "</a>";
+  else if(m.c === 'geo') h += "<a class='geo' href='https://www.google.com/maps?q=" + encodeURIComponent(m.geo) + "' target='_blank' rel='noopener'><i class=jgi-pin></i> Ubicación · ver en el mapa</a>";
+  else if(m.c === 'geolive') h += "<div class='geo'><i class=jgi-pin></i> Ubicación en tiempo real · se ve en la app</div>";
   else if(m.c === 'llamada') h += "<div class='geo'>" + mjEsc(m.texto) + " · desde la app</div>";
   else h += "<div class='tx'>" + linkify(m.texto) + "</div>";
   h += "<div class='pie'>" + mjHora(m.t) + checks(m) + "</div>";
-  if(!m.pend && C.puedeEscribir) h += "<button type='button' class='resp' title='Responder' aria-label='Responder' data-r='" + mjEsc(m.id) + "'>↩</button>";
+  if(!m.pend && C.puedeEscribir) h += "<button type='button' class='resp' title='Responder' aria-label='Responder' data-r='" + mjEsc(m.id) + "'><i class=jgi-deshacer></i></button>";
   return h + "</div>"; }
 function pintar(abajo){ var cerca = caja.scrollHeight - caja.scrollTop - caja.clientHeight < 120, top = caja.scrollTop, alto = caja.scrollHeight;
   msgs.sort(function(a, b){ return a.t < b.t ? -1 : (a.t > b.t ? 1 : 0); });
   var h = C.hayMas ? "<button type='button' class='mj-mas-ant' id='mjAnt'>Cargar mensajes anteriores</button>" : '', dia = '';
-  if(!msgs.length) h += "<div class='mj-vacio'><div class='em'>👋</div><p>" + mjEsc(C.vacio) + "</p></div>";
+  if(!msgs.length) h += "<div class='mj-vacio'><div class='em'><i class=jgi-saludo></i></div><p>" + mjEsc(C.vacio) + "</p></div>";
   msgs.forEach(function(m){ var d = mjDia(m.t); if(d !== dia){ dia = d; h += "<div class='mj-dia'>" + d + "</div>"; } h += burbuja(m); });
   caja.innerHTML = h;
   if(abajo === 'mantener') caja.scrollTop = top + (caja.scrollHeight - alto); else if(abajo || cerca) caja.scrollTop = caja.scrollHeight; }
@@ -1345,12 +1533,15 @@ function sumar(lista){ var nuevos = 0; (lista || []).forEach(function(m){ if(vis
 // abajo, se queda abajo (último mensaje siempre visible), como WhatsApp.
 function medir(){ var R = document.documentElement.style, cab = document.querySelector('header.nav'), vv = window.visualViewport;
   var abajo = caja.scrollHeight - caja.scrollTop - caja.clientHeight < 120;
-  R.setProperty('--cab-h', ((cab && cab.offsetHeight) || 0) + 'px');
+  // Rediseño azul: el <header> es display:contents (solo la barra azul queda fija) → se suman sus franjas visibles.
+  var alto = (cab && cab.offsetHeight) || 0;
+  if(!alto && cab) Array.prototype.forEach.call(cab.children, function(h){ if(h.offsetParent !== null) alto += h.offsetHeight; });
+  R.setProperty('--cab-h', alto + 'px');
   if(vv && window.innerWidth < 900){ R.setProperty('--mj-vh', Math.round(vv.height) + 'px'); R.setProperty('--mj-top', Math.round(vv.offsetTop) + 'px'); }
   else { R.removeProperty('--mj-vh'); R.removeProperty('--mj-top'); }
   if(abajo) caja.scrollTop = caja.scrollHeight; }
-medir(); window.addEventListener('resize', medir);
-if(window.visualViewport){ visualViewport.addEventListener('resize', medir); visualViewport.addEventListener('scroll', medir); }
+medir(); on(window, 'resize', medir);
+if(window.visualViewport){ on(visualViewport, 'resize', medir); on(visualViewport, 'scroll', medir); }
 sumar(C.mensajes); pintar(true);
 // Las fotos cargan después: si el usuario estaba abajo, seguir abajo cuando crecen.
 caja.addEventListener('load', function(ev){ if(ev.target.tagName === 'IMG' && caja.scrollHeight - caja.scrollTop - caja.clientHeight < 400) caja.scrollTop = caja.scrollHeight; }, true);
@@ -1374,8 +1565,8 @@ function sondear(){ if(sondeando || document.visibilityState !== 'visible') retu
     var antes = JSON.stringify(lect); lect = j.lecturas || lect; var n = sumar(j.mensajes); if(n || JSON.stringify(lect) !== antes) pintar(false); })
     .catch(function(){ sondeando = false; }); }
 var tm = setInterval(sondear, 4500);
-document.addEventListener('visibilitychange', function(){ if(document.visibilityState === 'visible') sondear(); });
-window.addEventListener('focus', sondear);
+on(document, 'visibilitychange', function(){ if(document.visibilityState === 'visible') sondear(); });
+on(window, 'focus', sondear);
 // ── Enviar texto (Enter envía, Shift+Enter salta de línea) ──
 var ta = $('mjTexto');
 function ajustar(){ if(!ta) return; ta.style.height = 'auto'; ta.style.height = Math.min(140, ta.scrollHeight) + 'px'; $('mjEnv').disabled = !ta.value.trim(); }
@@ -1405,31 +1596,33 @@ if($('mjArchivo')) $('mjArchivo').onchange = function(){ var f = this.files && t
 // ── Menú del encabezado ──
 if($('mjOpc')) $('mjOpc').addEventListener('click', function(ev){ ev.preventDefault(); ev.stopPropagation();
   var menu = $('mjMenu'), d = C.estado; window.MJ_MENU_K = C.k;
-  menu.innerHTML = (C.grupo ? "<button data-x='info'>ℹ️ Info del grupo</button>" : '')
-    + (d.archivado ? '' : "<button data-a='" + (d.fijado ? 'desfijar' : 'fijar') + "'>📌 " + (d.fijado ? 'Desfijar' : 'Fijar chat') + "</button>")
-    + "<button data-a='" + (d.archivado ? 'desarchivar' : 'archivar') + "'>🗄️ " + (d.archivado ? 'Desarchivar' : 'Archivar chat') + "</button>"
-    + "<button data-a='" + (d.silenciado ? 'activar' : 'silenciar') + "'>" + (d.silenciado ? '🔔 Activar avisos' : '🔕 Silenciar') + "</button>"
-    + "<button class='mal' data-a='eliminar'>🗑 Eliminar chat</button>";
+  menu.innerHTML = (C.grupo ? "<button data-x='info'><i class=jgi-usuarios></i> Info del grupo</button>" : '')
+    + (d.archivado ? '' : "<button data-a='" + (d.fijado ? 'desfijar' : 'fijar') + "'><i class=jgi-fijar></i> " + (d.fijado ? 'Desfijar' : 'Fijar chat') + "</button>")
+    + "<button data-a='" + (d.archivado ? 'desarchivar' : 'archivar') + "'><i class=jgi-archivo></i> " + (d.archivado ? 'Desarchivar' : 'Archivar chat') + "</button>"
+    + "<button data-a='" + (d.silenciado ? 'activar' : 'silenciar') + "'>" + (d.silenciado ? '<i class=jgi-campana></i> Activar avisos' : '<i class=jgi-silencio></i> Silenciar') + "</button>"
+    + "<button class='mal' data-a='eliminar'><i class=jgi-basura></i> Eliminar chat</button>";
   var r = this.getBoundingClientRect(); menu.classList.add('open'); menu.style.left = Math.max(8, r.right - menu.offsetWidth) + 'px'; menu.style.top = (r.bottom + 4) + 'px'; });
-document.addEventListener('click', function(ev){ var menu = $('mjMenu'); if(!menu || !window.MJ_MENU_K) return; var b = ev.target.closest('#mjMenu [data-a], #mjMenu [data-x]');
+on(document, 'click', function(ev){ var menu = $('mjMenu'); if(!menu || !window.MJ_MENU_K) return; var b = ev.target.closest('#mjMenu [data-a], #mjMenu [data-x]');
   if(!b){ if(!ev.target.closest('#mjMenu')){ menu.classList.remove('open'); window.MJ_MENU_K = null; } return; }
   ev.stopImmediatePropagation(); menu.classList.remove('open'); window.MJ_MENU_K = null;
   if(b.dataset.x === 'info'){ pcgIr('/mensajes/grupo/' + encodeURIComponent(C.grupo)); return; }
   var acc = b.dataset.a, go = acc === 'eliminar' ? pcgConfirmar({titulo: '¿Eliminar este chat?', mensaje: 'Se quita de tu bandeja (no se borra para la otra persona). Si te vuelven a escribir, reaparece.', confirmar: 'Eliminar', destructivo: true}) : Promise.resolve(true);
-  go.then(function(ok){ if(!ok) return; mjAccion(C.k, acc).then(function(j){ if(!j) return; if(acc === 'eliminar') pcgIr('/mensajes', 'Un momento…'); else pcgRecargar(); }); }); }, true);
-})();
+  go.then(function(ok){ if(!ok) return; mjAccion(C.k, acc).then(function(j){ if(!j) return; if(acc === 'eliminar') pcgIr('/mensajes', 'Un momento…'); else mjTrasAccion(C.k, acc); }); }); }, true);
+return function(){ clearInterval(tm); offs.forEach(function(f){ try { f(); } catch(e){} }); offs = []; };
+};
+if(window.MJC) window.mjChatCerrar = window.mjChat(window.MJC);
 </script>
 """
 
 
 def _cabecera_chat(conv: dict, tit: dict) -> str:
     foto = (f"<img class='mj-av sm' src='{e(tit['foto'])}' alt='' referrerpolicy='no-referrer'>" if tit["foto"]
-            else f"<span class='mj-av sm'>{'👥' if tit['grupo'] else e((tit['titulo'].strip() or '?')[:1].upper())}</span>")
+            else f"<span class='mj-av sm'>{_ic('usuarios') if tit['grupo'] else e((tit['titulo'].strip() or '?')[:1].upper())}</span>")
     who_href = f"/mensajes/grupo/{quote(tit['grupo'], safe='')}" if tit["grupo"] else "#"
-    return ("<div class='mj-cab'><a class='vol' href='/mensajes' aria-label='Volver'>‹</a>"
-            f"<a class='who' href='{who_href}'" + ("" if tit["grupo"] else " onclick='return false'") + f">{foto}"
-            f"<span style='min-width:0'><b>{e(tit['titulo'])}</b><small>{e(tit['sub'])}</small></span></a>"
-            "<button type='button' class='ib' onclick='mjLlamadas()' title='Llamar' aria-label='Llamar'>📞</button>"
+    return ("<div class='mj-cab'><a class='vol' href='/mensajes' aria-label='Volver a Mensajes'>‹</a>"
+            f"<a class='who' href='{who_href}'" + ("" if tit["grupo"] else " data-mj-nada='1'") + f">{foto}"
+            f"<span style='min-width:0'><h1 class='mj-h1'><b>{e(tit['titulo'])}</b></h1><small>{e(tit['sub'])}</small></span></a>"
+            f"<button type='button' class='ib' data-mj-llamar='1' title='Llamar' aria-label='Llamar'>{_ic('telefono')}</button>"
             "<button type='button' class='ib' id='mjOpc' title='Opciones' aria-label='Opciones'>⋯</button></div>")
 
 
@@ -1457,7 +1650,7 @@ def pagina_nuevo(request: Request, cancha: str = "", academia: str = "", persona
     filas.sort()
     cuerpo = (_CSS + "<div class='mj-panel'><div class='mj-top'><h1>Nuevo chat</h1><div class='acc'>"
               "<a class='btn sec' href='/mensajes'>‹ Mensajes</a></div></div>"
-              "<a class='mj-per' href='/mensajes/grupo/nuevo'><span class='mj-av'>👥</span><span class='cuerpo'><b>Nuevo grupo</b>"
+              f"<a class='mj-per' href='/mensajes/grupo/nuevo'><span class='mj-av'>{_ic('usuarios')}</span><span class='cuerpo'><b>Nuevo grupo</b>"
               "<small>Chatea con varios jugadores a la vez</small></span></a>"
               "<div class='mj-busca' style='margin-top:12px'><input id='mjQ' type='search' placeholder='Busca por nombre o correo' autocomplete='off' aria-label='Buscar jugadores'></div>"
               "<div class='mj-res' id='mjRes'></div>"
@@ -1540,7 +1733,7 @@ def _abrir_con(ses: dict, yo: str, cancha: str = "", academia: str = "", persona
 
 
 def _todas(yo: str) -> list[dict]:
-    b = bandeja(yo, marcar=False)
+    b = bandeja(yo, marcar=False, solo_hilos=True)
     return b["filas"] + b["archivadas"]
 
 
@@ -1561,7 +1754,7 @@ def pagina_nuevo_grupo(request: Request):
                   for n, c in sugeridos)
     cuerpo = (_CSS + "<div class='mj-panel'><div class='mj-top'><h1>Nuevo grupo</h1><div class='acc'><a class='btn sec' href='/mensajes'>‹ Mensajes</a></div></div>"
               "<div class='panel'><label style='font-weight:700;font-size:14px'>Nombre del grupo</label>"
-              "<input id='mjGNom' maxlength='60' placeholder='Ej.: Pichanga de los jueves' style='margin-top:6px'>"
+              "<input id='mjGNom' aria-label='Nombre del grupo' maxlength='60' placeholder='Ej.: Pichanga de los jueves' style='margin-top:6px'>"
               "<div class='mj-sec'>Miembros <span id='mjGCnt'></span></div><div class='mj-elegidos' id='mjGEl'></div>"
               "<div class='mj-busca'><input id='mjQ' type='search' placeholder='Busca por nombre o correo para agregar' autocomplete='off' aria-label='Buscar miembros'></div>"
               "<div class='mj-res' id='mjRes'></div>"
@@ -1627,17 +1820,17 @@ def pagina_info_grupo(request: Request, grupo_id: str):
     cuerpo = (_CSS + "<div class='mj-panel'><div class='mj-top'><h1>Info del grupo</h1><div class='acc'>"
               f"<a class='btn sec' href='/mensajes/{quote(k, safe='')}'>‹ Volver al chat</a></div></div>"
               "<div class='panel'><div class='mj-gfoto'>" + _av_html(g["nombre"], g["foto"]).replace("class='mj-av'", "class='mj-av' id='mjGFoto'")
-              + "<button type='button' class='btn sec' id='mjGCam' style='padding:8px 14px;font-size:14px'>📷 Cambiar foto</button>"
+              + f"<button type='button' class='btn sec' id='mjGCam' style='padding:8px 14px;font-size:14px'>{_ic('camara')} Cambiar foto</button>"
               "<input type='file' id='mjGArch' accept='image/*' hidden></div>"
               f"<label style='font-weight:700;font-size:14px'>Nombre del grupo</label><div style='display:flex;gap:8px;margin-top:6px'>"
-              f"<input id='mjGNom' maxlength='60' value='{e(g['nombre'])}'><button type='button' class='btn' id='mjGGuardar'>Guardar</button></div>"
+              f"<input id='mjGNom' aria-label='Nombre del grupo' maxlength='60' value='{e(g['nombre'])}'><button type='button' class='btn' id='mjGGuardar'>Guardar</button></div>"
               f"<div class='mj-sec'>{len(g['miembros'])} integrantes</div><div class='mj-res'>" + "".join(x for _, _, x in miembros) + "</div>"
               "<div class='mj-sec'>Añadir integrante</div>"
               "<div class='mj-busca'><input id='mjQ' type='search' placeholder='Busca por nombre o correo' autocomplete='off' aria-label='Buscar integrante'></div>"
               "<div class='mj-res' id='mjRes'></div>" + (f"<div class='mj-res'>{cand}</div>" if cand else "")
-              + "<div class='acciones' style='margin-top:18px'><button type='button' class='btn sec' id='mjGLlamar' onclick='mjLlamadas()'>📹 Llamada grupal (en la app)</button>"
-              "<button type='button' class='btn sec' id='mjGSalir' style='color:var(--rojo)'>🚪 Salir del grupo</button></div></div></div>"
-              f"<script>window.MJG = {json.dumps(cfg)};</script>" + _JS_COMUN + _JS_BUSCAR.replace("__MODO__", "grupo") + _JS_GRUPO_INFO)
+              + f"<div class='acciones' style='margin-top:18px'><button type='button' class='btn sec' id='mjGLlamar' data-mj-llamar='1'>{_ic('video')} Llamada grupal (en la app)</button>"
+              f"<button type='button' class='btn sec' id='mjGSalir' style='color:var(--rojo)'>{_ic('salir')} Salir del grupo</button></div></div></div>"
+              f"<script>window.MJG = {ui.json_js(cfg)};</script>" + _JS_COMUN + _JS_BUSCAR.replace("__MODO__", "grupo") + _JS_GRUPO_INFO)
     return ui.shell("Info del grupo", cuerpo, sesion=ses, titulo_tab=f"{g['nombre'] or 'Grupo'} · {MARCA}", pantalla="mensajes")
 
 
@@ -1670,6 +1863,48 @@ $('mjGArch').onchange = function(){ var f = this.files && this.files[0]; this.va
 """
 
 
+def _lista_lateral(b: dict, activa: set | None = None, nivel: str = "h1") -> str:
+    """Columna izquierda de la bandeja de dos columnas: título y accesos + buscador,
+    filtros y chats. [nivel] = "h2" cuando el <h1> de la página es el del chat abierto."""
+    return "<aside class='mj-lista'>" + _cabecera_bandeja(nivel) + _lista_html(b, activa=activa) + "</aside>"
+
+
+def _panel_chat(conv: dict, yo: str, h1: bool = True) -> dict:
+    """Panel de UNA conversación (cabecera + mensajes + compositor) y su configuración
+    para `mjChat(cfg)`. Lo usan la página `/mensajes/{clave}` y la carga en sitio de la
+    bandeja de dos columnas (`GET /web/mensajes/panel`). Marca el chat como leído."""
+    hilos = conv["hilos"]
+    k = clave_de(hilos)
+    mm = mensajes_de(hilos)
+    marcar_leido(hilos, yo)
+    # La bandeja (barra izquierda) ANTES del encabezado: lee la agenda, los
+    # perfiles y los locales que el encabezado necesita (memoria de la request),
+    # y los entregados se marcan al final, en una sola escritura.
+    b = bandeja(yo, marcar=False)
+    tit = _titulo_conv(conv, yo)
+    marcar_entregados(b.get("entregar") or [], yo)
+    fila = next((f for f in b["filas"] + b["archivadas"] if set(f["hilos"]) & set(hilos)), None)
+    estado = {"fijado": bool(fila and fila.get("fijado")), "archivado": bool(fila and fila.get("archivado")),
+              "silenciado": bool(fila and fila.get("silenciado"))}
+    puede = not tit["bloqueado"]
+    vacio = ("Escríbele tus dudas de horarios, precios o disponibilidad." if conv["principal"].get("negocio")
+             else ("Saluda al grupo" if tit["grupo"] else "Aún no hay mensajes. ¡Saluda!"))
+    cfg = {"k": k, "titulo": tit["titulo"], "grupo": tit["grupo"], "mensajes": _msgs_para(mm, hilos, yo),
+           "lecturas": _lecturas_para(hilos, yo, conv["principal"]["tipo"]), "hayMas": len(mm) >= LIMITE, "limite": LIMITE,
+           "subida": almacen.disponible(), "max": TEXTO_MAX, "estado": estado, "puedeEscribir": puede, "vacio": vacio}
+    comp = ("<div class='mj-comp'><div class='mj-cit' id='mjCit'><div id='mjCitT'></div><button type='button' id='mjCitX' aria-label='Quitar cita'>✕</button></div>"
+            f"<div class='mj-fila2'><button type='button' class='ib' id='mjClip' title='Enviar foto' aria-label='Enviar foto'>{_ic('camara')}</button>"
+            "<input type='file' id='mjArchivo' accept='image/*' hidden>"
+            f"<textarea id='mjTexto' rows='1' maxlength='{TEXTO_MAX}' placeholder='Escribe un mensaje' aria-label='Mensaje'></textarea>"
+            "<button type='button' class='ib env' id='mjEnv' aria-label='Enviar' disabled>➤</button></div></div>") if puede else (
+            "<div class='mj-bloq'>Bloqueaste a este contacto. Para volver a escribirle, desbloquéalo desde la app.</div>")
+    cab = _cabecera_chat(conv, tit)
+    if not h1:   # dentro de la bandeja ya hay un <h1> ("Mensajes"): aquí el título baja a <h2>
+        cab = re.sub(r"<h1(\s[^>]*)?>", lambda m: "<h2" + (m.group(1) or "") + ">", cab).replace("</h1>", "</h2>")
+    chat = "<section class='mj-chat'>" + cab + "<div class='mj-msgs' id='mjMsgs'></div>" + comp + "</section>"
+    return {"html": chat, "cfg": cfg, "tit": tit, "bandeja": b, "abierta": fila_json(fila)["k"] if fila else "", "k": k}
+
+
 @router.get("/mensajes/{clave}", response_class=HTMLResponse)
 def pagina_chat(request: Request, clave: str):
     """Chat = `chat_screen.dart` (en escritorio, con la bandeja a la izquierda)."""
@@ -1683,40 +1918,37 @@ def pagina_chat(request: Request, clave: str):
                   "<p class='sub'>Este chat no existe o no eres parte de él.</p><div class='acciones' style='justify-content:center'>"
                   "<a class='btn' href='/mensajes'>Ir a Mensajes</a></div></div>")
         return ui.shell("Mensajes", cuerpo, sesion=ses, titulo_tab=f"Mensajes · {MARCA}", pantalla="mensajes")
-    hilos = conv["hilos"]
-    k = clave_de(hilos)
-    tit = _titulo_conv(conv, yo)
-    mm = mensajes_de(hilos)
-    marcar_leido(hilos, yo)
-    b = bandeja(yo)
-    fila = next((f for f in b["filas"] + b["archivadas"] if set(f["hilos"]) & set(hilos)), None)
-    estado = {"fijado": bool(fila and fila.get("fijado")), "archivado": bool(fila and fila.get("archivado")),
-              "silenciado": bool(fila and fila.get("silenciado"))}
-    puede = not tit["bloqueado"]
-    vacio = ("Escríbele tus dudas de horarios, precios o disponibilidad." if conv["principal"].get("negocio")
-             else ("Saluda al grupo 👋" if tit["grupo"] else "Aún no hay mensajes. ¡Saluda!"))
-    cfg = {"k": k, "titulo": tit["titulo"], "grupo": tit["grupo"], "mensajes": _msgs_para(mm, hilos, yo),
-           "lecturas": _lecturas_para(hilos, yo, conv["principal"]["tipo"]), "hayMas": len(mm) >= LIMITE, "limite": LIMITE,
-           "subida": almacen.disponible(), "max": TEXTO_MAX, "estado": estado, "puedeEscribir": puede, "vacio": vacio}
-    comp = ("<div class='mj-comp'><div class='mj-cit' id='mjCit'><div id='mjCitT'></div><button type='button' id='mjCitX' aria-label='Quitar cita'>✕</button></div>"
-            "<div class='mj-fila2'><button type='button' class='ib' id='mjClip' title='Enviar foto' aria-label='Enviar foto'>📷</button>"
-            "<input type='file' id='mjArchivo' accept='image/*' hidden>"
-            f"<textarea id='mjTexto' rows='1' maxlength='{TEXTO_MAX}' placeholder='Escribe un mensaje' aria-label='Mensaje'></textarea>"
-            "<button type='button' class='ib env' id='mjEnv' aria-label='Enviar' disabled>➤</button></div></div>") if puede else (
-            "<div class='mj-bloq'>Bloqueaste a este contacto. Para volver a escribirle, desbloquéalo desde la app.</div>")
-    chat = ("<section class='mj-chat'>" + _cabecera_chat(conv, tit) + "<div class='mj-msgs' id='mjMsgs'></div>" + comp + "</section>")
-    lista = ("<aside class='mj-lista' style='padding:12px'>" + _lista_html(b, activa=set(hilos)) + "</aside>")
+    p = _panel_chat(conv, yo)
+    b, tit = p["bandeja"], p["tit"]
+    lista = _lista_lateral(b, activa=set(conv["hilos"]), nivel="h2")
     cfg_b = {"cache": _clave_cache(yo), "inicial": {"ok": True, "filas": [fila_json(f) for f in b["filas"]],
-                                                     "archivadas": [fila_json(f) for f in b["archivadas"]]}, "fresca": True, "cada": 15000}
-    cuerpo = (_CSS + "<div class='mj dos'>" + lista + chat + "</div>"
-              + f"<script>window.MJ = {json.dumps(cfg_b, ensure_ascii=False)}; window.MJC = {json.dumps(cfg, ensure_ascii=False)}; "
-              + f"window.MJ_ABIERTA = {json.dumps(fila_json(fila)['k'] if fila else '')};</script>"
+                                                     "archivadas": [fila_json(f) for f in b["archivadas"]]},
+             "fresca": True, "cada": 15000, "split": True}
+    cuerpo = (_CSS + "<div class='mj dos'>" + lista + f"<div class='mj-der' id='mjPanel'>{p['html']}</div></div>"
+              + f"<script>window.MJ = {ui.json_js(cfg_b, ensure_ascii=False)}; window.MJC = {ui.json_js(p['cfg'], ensure_ascii=False)}; "
+              + f"window.MJ_ABIERTA = {ui.json_js(p['abierta'])};</script>"
               + _JS_COMUN + _JS_BANDEJA + _JS_CHAT)
     return ui.shell(tit["titulo"], cuerpo, sesion=ses, titulo_tab=f"{tit['titulo']} · Mensajes · {MARCA}",
-                    pantalla="chat")
+                    pantalla="chat", ancho=True)
 
 
 # ═══════════════════════════ Endpoints JSON ══════════════════════════════════
+
+@router.get("/web/mensajes/panel")
+def api_panel(request: Request, k: str = "") -> JSONResponse:
+    """Conversación lista para pintarse en la columna derecha de la bandeja (sin recargar)."""
+    ses, err = _ses_o_401(request)
+    if err:
+        return err
+    yo = _low(ses["email"])
+    conv = conversacion(k, yo)
+    if not conv:
+        return JSONResponse({"ok": False, "error": "sin_acceso", "mensaje": "Este chat no existe o ya no eres parte de él."}, status_code=404)
+    p = _panel_chat(conv, yo, h1=False)
+    olvidar_badge(yo)
+    return JSONResponse({"ok": True, "k": p["k"], "abierta": p["abierta"], "html": p["html"], "cfg": p["cfg"],
+                         "titulo": p["tit"]["titulo"]}, headers={"Cache-Control": "no-store"})
+
 
 @router.get("/web/mensajes/bandeja")
 def api_bandeja(request: Request) -> JSONResponse:

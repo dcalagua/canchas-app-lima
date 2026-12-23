@@ -249,13 +249,13 @@ def test_pagina_juega_ya_con_partner_y_avisos(monkeypatch, jy):
     monkeypatch.setattr(JP, "partidos_desde", lambda h: ps)
     cli = _cli(monkeypatch)
     html = cli.get("/partidos").text
-    assert "Juega ya" in html and "Busco partner" in html and "Organizo un partido" in html
+    assert "Juega ya" in html and "Busco partner" in html and "Organizar partido" in html
     assert "p_1760000000000001" in html and "p_1760000000000002" not in html            # pestaña Partidos
-    assert "✅ Cancha ya reservada" in html and "Nivel ⚡ Intermedio" in html
+    assert "Cancha ya reservada" in html and "Nivel Intermedio" in html and "✅ Cancha" not in html
     assert "data-lat='-12.1'" in html and "Avísame partidos cerca" in html
     html = cli.get("/partidos?tab=partner").text
     assert "p_1760000000000002" in html and "p_1760000000000001" not in html
-    assert "Jugadores disponibles cerca" in html and "🎾 Juego contigo" in html
+    assert "Jugadores disponibles cerca" in html and "Juego contigo" in html
     assert '"misNiveles": {"tenis": "avanzado"}' in html
     assert "class='chip sel' data-fdep='tenis'" in html                                  # partner arranca en tenis
     assert "class='chip sel' data-fcu='hoy'" in html                                      # y en "Hoy"

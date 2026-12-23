@@ -24,7 +24,7 @@ def _cli(monkeypatch, email="ana@gmail.com", nombre="Ana Pérez"):
 
 def _mio(html: str) -> str:
     """Solo el contenido de estas páginas (sin la cabecera/pie compartidos)."""
-    return html.split("class='lg-wrap'", 1)[1].split("</main>", 1)[0]
+    return html.split("class='lg-wrap", 1)[1].split("</main>", 1)[0]
 
 
 def _sin_popups_nativos(txt: str) -> bool:

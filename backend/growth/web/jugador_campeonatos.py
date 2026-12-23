@@ -51,6 +51,7 @@ from web import campeonatos_logica as L
 from web import datos, sesion, ui
 from web.anfitrion_campeonatos import _EMOJI, _NOMBRE, _estado_pill, _fecha_hora_corta, _moneda, _pais
 from web.ui import e
+from web.jugador_ui import ic as _ic, ic_deporte as _ic_dep  # íconos de línea (rediseño v3)
 from config import MARCA  # noqa: E402 — nombre y dominio de marca (un solo lugar)
 
 router = APIRouter(tags=["web-jugador-campeonatos"])
@@ -150,7 +151,7 @@ def _leer_token_doc(tok, email: str, cid: str, para: str) -> dict | None:
         return None
     cuerpo, firma = tok.rsplit(".", 1)
     import hmac
-    if not hmac.compare_digest(sesion._firmar(("doc:" + cuerpo).encode()), firma):
+    if not sesion.firma_valida(("doc:" + cuerpo).encode(), firma):
         return None
     try:
         d = json.loads(base64.urlsafe_b64decode(cuerpo + "=" * (-len(cuerpo) % 4)).decode())
@@ -419,8 +420,8 @@ def inscribir(request: Request, cid: str, b: dict | None = Body(None)) -> JSONRe
                                   edad=(info.get("edad") if c.get("exigeDni") else edad_hijo) if hijo else None, whatsapp=wa)
         return True, {"ok": True, "participante_id": p["id"], "cobrado_centimos": cuota,
                       "saldo_centimos": stores.saldo_centimos(email),
-                      "mensaje": (f"Inscribiste a \"{nombre_p}\" en {c.get('nombre')}. 🏆" if hijo
-                                  else f"Te inscribiste en {c.get('nombre')}. 🏆")}
+                      "mensaje": (f"Inscribiste a \"{nombre_p}\" en {c.get('nombre')}." if hijo
+                                  else f"Te inscribiste en {c.get('nombre')}.")}
 
     return _resp(*_mutar(cid, email, fn))
 
@@ -519,7 +520,7 @@ def unirme_equipo(request: Request, cid: str, b: dict | None = Body(None)) -> JS
         if cap and cap != email:
             _aviso(cap, "Nuevo jugador en tu equipo ⚽", f"{yo_nombre} se unió a \"{eq.get('nombre')}\".")
         return True, {"ok": True, "equipo_id": eq["id"], "aporte_centimos": cent or 0,
-                      "saldo_centimos": stores.saldo_centimos(email), "mensaje": f"Te uniste a \"{eq.get('nombre')}\". 🎽"}
+                      "saldo_centimos": stores.saldo_centimos(email), "mensaje": f"Te uniste a \"{eq.get('nombre')}\"."}
 
     return _resp(*_mutar(cid, email, fn))
 
@@ -550,7 +551,7 @@ def completar_pozo(request: Request, cid: str, equipo_id: str) -> JSONResponse:
             return False, {"ok": True, "ya": True, "mensaje": f"\"{eq.get('nombre')}\" ya tiene el pozo completo."}
         L.registrar_aporte(eq, email, cent)
         return True, {"ok": True, "aporte_centimos": cent, "saldo_centimos": stores.saldo_centimos(email),
-                      "mensaje": f"\"{eq.get('nombre')}\" quedó inscrito. 🏆"}
+                      "mensaje": f"\"{eq.get('nombre')}\" quedó inscrito."}
 
     return _resp(*_mutar(cid, email, fn))
 
@@ -584,12 +585,12 @@ _CSS = """
 .tn .barra{height:8px;background:var(--gris);border-radius:99px;overflow:hidden;margin:8px 0 4px}
 .tn .barra i{display:block;height:100%;background:var(--esmeralda)}
 .tn .ros{list-style:none;padding:0;margin:8px 0 0;font-size:13.5px}
-.tn .ros li{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px solid #F1F3F2}
+.tn .ros li{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px solid #F6F8FC}
 .tn .ros li span:first-child{min-width:0;overflow-wrap:anywhere}
 .tn .pg{color:var(--ok-fg);font-weight:700;font-size:12px;white-space:nowrap}
-.tn .np{color:#B25E0A;font-weight:700;font-size:12px;white-space:nowrap}
-.tn .motivo{background:#F4F7FA;border-radius:12px;padding:10px;color:var(--tenue);font-size:13px;margin-top:10px}
-.tn .doc{background:#F4F7FA;border-radius:14px;padding:12px 14px;margin-top:12px}
+.tn .np{color:#9A4F08;font-weight:700;font-size:12px;white-space:nowrap}
+.tn .motivo{background:#F6F8FC;border-radius:12px;padding:10px;color:var(--tenue);font-size:13px;margin-top:10px}
+.tn .doc{background:#F6F8FC;border-radius:14px;padding:12px 14px;margin-top:12px}
 .tn .doc.ok{background:var(--ok-bg);color:var(--ok-fg);font-weight:700}
 .tn .cod{font-size:26px;font-weight:900;letter-spacing:4px;color:var(--teal)}
 .tn .saldo{font-size:13.5px;color:var(--tenue);margin-top:6px}
@@ -598,32 +599,34 @@ _CSS = """
 
 def _chips_info(c: dict) -> str:
     dep = str(c.get("deporte") or "")
-    out = [f"{_EMOJI.get(dep, '🏆')} {_NOMBRE.get(dep, dep.capitalize())}", L.FORMATOS[L.formato_de(c)]]
+    # Cada chip es un texto o (ícono de línea, texto): el texto se escapa, el ícono no.
+    out: list = [(_ic_dep(dep, 15, "trofeo"), _NOMBRE.get(dep, dep.capitalize())), L.FORMATOS[L.formato_de(c)]]
     if c.get("categoria"):
         out.append(str(c["categoria"]))
     if c.get("fechas"):
-        out.append(f"📅 {c['fechas']}")
+        out.append((_ic("calendario", 15), str(c["fechas"])))
     if c.get("sede"):
-        out.append(f"📍 {c['sede']}")
+        out.append((_ic("pin", 15), str(c["sede"])))
     costo = float(c.get("costoInscripcion") or 0)
     if costo > 0:
         cents = int(round(costo * 100))
         if L.tiene_cuota_por_equipo(c):
             out.append(f"Inscripción {_monto(c, cents)} por equipo")
             if L.cupo_reparto(c) > 0:
-                out.append(f"👥 {_monto(c, L.cuota_jugador_centimos(c))} por jugador (hasta {L.cupo_reparto(c)})")
+                out.append((_ic("usuarios", 15), f"{_monto(c, L.cuota_jugador_centimos(c))} por jugador (hasta {L.cupo_reparto(c)})"))
         else:
             out.append(f"Inscripción {_monto(c, cents)}")
     else:
         out.append("Inscripción gratis")
     if c.get("inscripcionHasta"):
-        out.append(f"🗓️ Cierre inscrip.: {_fecha_hora_corta(c['inscripcionHasta'])}")
+        out.append((_ic("reloj", 15), f"Cierre inscrip.: {_fecha_hora_corta(c['inscripcionHasta'])}"))
     if c.get("exigeDni"):
-        out.append(f"🪪 Exige {_DOC.get(_pais(c), ('DNI', 8))[0]}")
+        out.append((_ic("identidad", 15), f"Exige {_DOC.get(_pais(c), ('DNI', 8))[0]}"))
     mn, mx = _rango_edad(c) if c.get("exigeDni") else (None, None)
     if mn is not None or mx is not None:
-        out.append("🎂 " + (f"desde {mn}" if mn is not None else "") + (f" hasta {mx} años" if mx is not None else ""))
-    return "<div class='chs'>" + "".join(f"<span>{e(x.strip())}</span>" for x in out) + "</div>"
+        out.append((_ic("pastel", 15), (f"desde {mn}" if mn is not None else "") + (f" hasta {mx} años" if mx is not None else "")))
+    return "<div class='chs'>" + "".join(
+        (f"<span>{x[0]} {e(x[1].strip())}</span>" if isinstance(x, tuple) else f"<span>{e(x.strip())}</span>") for x in out) + "</div>"
 
 
 def _bloque_doc(c: dict, para: str) -> str:
@@ -631,15 +634,15 @@ def _bloque_doc(c: dict, para: str) -> str:
     pais = _pais(c)
     doc, largo = _DOC.get(pais, ("DNI", 8))
     mn, mx = _rango_edad(c)
-    fecha = ("<label class='l'>🎂 Fecha de nacimiento</label><input type='date' data-doc-nac>"
+    fecha = (f"<label class='l'>{_ic('pastel')} Fecha de nacimiento</label><input type='date' aria-label='Fecha de nacimiento' data-doc-nac>"
              if pais == "BO" and (mn is not None or mx is not None) else "")
     quien = f"el {doc} de tu hijo(a)" if para == "hijo" else f"tu {doc}"
     nota = ("Lo validamos contra el registro oficial: nombre y edad vienen de ahí." if pais != "BO"
             else "En Bolivia el CI es declarado (no hay registro en línea).")
-    return (f"<div class='doc' data-doc='{para}'><b>🪪 Este campeonato exige {e(doc)}</b>"
+    return (f"<div class='doc' data-doc='{para}'><b>{_ic('identidad')} Este campeonato exige {e(doc)}</b>"
             f"<p class='sub' style='margin:4px 0 0'>Ingresa {e(quien)}. {e(nota)}</p>"
             f"<label class='l'>Número de {e(doc)}</label><input type='text' inputmode='{'text' if pais == 'BO' else 'numeric'}' "
-            f"maxlength='{largo or 15}' autocomplete='off' data-doc-num placeholder='{(str(largo) + ' dígitos') if largo else e(doc)}'>{fecha}"
+            f"maxlength='{largo or 15}' autocomplete='off' aria-label='Número de {e(doc)}' data-doc-num placeholder='{(str(largo) + ' dígitos') if largo else e(doc)}'>{fecha}"
             "<div class='err' data-doc-err></div></div>")
 
 
@@ -668,7 +671,7 @@ def _equipo_html(c: dict, eq: dict, email: str, es_dueno: bool, invitado: bool =
         cuota_eq = L.cuota_equipo_centimos(c)
         llevado = L.pozo_centimos(eq)
         pct = 100 if cuota_eq <= 0 else min(100, round(llevado * 100 / cuota_eq))
-        estado = ("✅ Inscrito: pozo completo" if L.pozo_completo(c, eq)
+        estado = ("Inscrito: pozo completo" if L.pozo_completo(c, eq)
                   else f"Llevan {_monto(c, llevado)} de {_monto(c, cuota_eq)} · faltan {_monto(c, L.faltante_pozo(c, eq))}")
         pozo = f"<div class='barra'><i style='width:{pct}%'></i></div><div class='sub' style='font-size:13px'>{e(estado)}</div>"
     filas = "".join(
@@ -686,7 +689,7 @@ def _equipo_html(c: dict, eq: dict, email: str, es_dueno: bool, invitado: bool =
     if cuota and not L.pozo_completo(c, eq) and (soy_cap or soy_del):
         falta = L.faltante_pozo(c, eq)
         botones += (f"<button type='button' class='btn sec' data-completar='{e(eq['id'])}' data-nombre='{e(eq.get('nombre') or '')}' "
-                    f"data-falta='{falta}'>💰 Completar {e(_monto(c, falta))}</button>")
+                    f"data-falta='{falta}'>{_ic('billete')} Completar {e(_monto(c, falta))}</button>")
     cod = ""
     if soy_cap and eq.get("codigo"):
         cod = (f"<div class='sub' style='margin-top:8px'>Código para tus jugadores: <b style='letter-spacing:2px'>{e(eq['codigo'])}</b> · "
@@ -711,7 +714,7 @@ def pagina_torneo(request: Request, cid: str, equipo: str = "") -> HTMLResponse:
     email = ses["email"].lower()
     c = datos.campeonato(cid)
     if c is None:
-        cuerpo = ("<div class='panel' style='max-width:520px;margin:40px auto;text-align:center'><div style='font-size:46px'>🏆</div>"
+        cuerpo = (f"<div class='panel' style='max-width:520px;margin:40px auto;text-align:center'><div style='font-size:46px'>{_ic('trofeo')}</div>"
                   "<h1 style='font-size:22px'>Campeonato no encontrado</h1><p class='sub'>Este campeonato no existe o fue eliminado.</p>"
                   "<a class='btn' href='/anfitrion/campeonatos'>Mis campeonatos</a></div>")
         resp = ui.shell("Campeonato", cuerpo, sesion=ses)
@@ -728,9 +731,9 @@ def pagina_torneo(request: Request, cid: str, equipo: str = "") -> HTMLResponse:
     nombre_del_dni = bool(c.get("exigeDni")) and pais in ("PE", "EC")
     pub = f"/c/{urllib.parse.quote(cid)}" + (f"?equipo={urllib.parse.quote(equipo[:16])}" if equipo else "")
     partes = [f"<a class='anf-back' href='/anfitrion/campeonatos' style='text-decoration:none;color:var(--tenue);font-weight:700'>‹ Mis campeonatos</a>",
-              f"<div style='margin-top:10px'>{_estado_pill(c)}</div><h1>🏆 {e(c.get('nombre') or 'Campeonato')}</h1>",
+              f"<div style='margin-top:10px'>{_estado_pill(c)}</div><h1>{_ic('trofeo')} {e(c.get('nombre') or 'Campeonato')}</h1>",
               _chips_info(c),
-              f"<div class='saldo'>👛 Tu saldo {MARCA}: <b>{e(_monto(c, saldo))}</b> · <a href='/mi-billetera#recargar'>Recargar</a> · "
+              f"<div class='saldo'>{_ic('billetera')} Tu saldo {MARCA}: <b>{e(_monto(c, saldo))}</b> · <a href='/mi-billetera#recargar'>Recargar</a> · "
               f"<a href='{pub}'>Ver la página del torneo</a></div>"]
     if es_dueno:
         partes.append(f"<div class='card'><h2>Eres el organizador</h2><p class='sub'>Administra participantes, fixture y resultados desde Mis campeonatos. "
@@ -738,10 +741,10 @@ def pagina_torneo(request: Request, cid: str, equipo: str = "") -> HTMLResponse:
     # Ya inscrito (yo, mis hijos, mi equipo o un plantel donde juego).
     if mias and not es_dueno:
         lineas = "".join(
-            f"<li>{'⚽ ' if L.es_equipo(p) else '🎽 '}{e(p.get('nombre') or '')}"
+            f"<li>{_ic('usuarios' if L.es_equipo(p) else 'usuario', 16)} {e(p.get('nombre') or '')}"
             f"{' (tu hijo/a)' if L.es_menor(p) else ''}{' · capitán' if str(p.get('capitanEmail') or '').lower() == email else ''}</li>"
             for p in mias)
-        partes.append(f"<div class='card ok'><h2>✅ Ya estás inscrito</h2><ul style='margin:6px 0 0 18px;padding:0'>{lineas}</ul></div>")
+        partes.append(f"<div class='card ok'><h2>{_ic('check')} Ya estás inscrito</h2><ul style='margin:6px 0 0 18px;padding:0'>{lineas}</ul></div>")
     doc_yo = bool(c.get("exigeDni")) and not verificado
     # ── Individual ──
     if not futbol and puede_ins and (not mias or solo_hijos):
@@ -749,7 +752,7 @@ def pagina_torneo(request: Request, cid: str, equipo: str = "") -> HTMLResponse:
         boton = f"Inscribirme · {_monto(c, costo)}" if costo > 0 else "Inscribirme"
         hijo_fijo = bool(mias)  # ya me inscribí yo o inscribí hijos → solo otro hijo
         campo_nombre = ("" if nombre_del_dni else
-                        "<label class='l'>Nombre del alumno (niño/a)</label><input type='text' maxlength='80' data-f='nombre' autocomplete='off'>")
+                        "<label class='l'>Nombre del alumno (niño/a)</label><input type='text' maxlength='80' aria-label='Nombre del alumno' data-f='nombre' autocomplete='off'>")
         partes.append(
             f"<div class='card' id='insc'><h2>{'Inscribir a otro hijo(a)' if hijo_fijo else 'Inscribirme'}</h2>"
             f"<p class='sub'>Se paga de tu saldo {MARCA}, como en la app. El organizador recibe tu inscripción al instante.</p>"
@@ -757,8 +760,8 @@ def pagina_torneo(request: Request, cid: str, equipo: str = "") -> HTMLResponse:
             f"<button type='button' data-q='yo' class='{'' if hijo_fijo else 'sel'}'{' disabled' if hijo_fijo else ''}>Yo</button>"
             f"<button type='button' data-q='hijo' class='{'sel' if hijo_fijo else ''}'>Mi hijo(a)</button></div>"
             f"<div data-hijo style='display:{'block' if hijo_fijo else 'none'}'>{campo_nombre}"
-            + ("" if c.get("exigeDni") else "<label class='l'>Edad (opcional)</label><input type='text' inputmode='numeric' maxlength='2' data-f='edad' autocomplete='off'>")
-            + f"<label class='l'>Tu WhatsApp (apoderado)</label><input type='tel' maxlength='15' data-f='whatsapp' inputmode='tel'>"
+            + ("" if c.get("exigeDni") else "<label class='l'>Edad (opcional)</label><input type='text' inputmode='numeric' maxlength='2' aria-label='Edad (opcional)' data-f='edad' autocomplete='off'>")
+            + f"<label class='l'>Tu WhatsApp (apoderado)</label><input type='tel' maxlength='15' aria-label='Tu WhatsApp (apoderado)' data-f='whatsapp' inputmode='tel'>"
             "<label class='chk'><input type='checkbox' data-f='consiente'> <span>Soy el apoderado y autorizo el registro del menor.</span></label>"
             + (_bloque_doc(c, "hijo") if c.get("exigeDni") else "") + "</div>"
             + (f"<div data-yo style='display:{'none' if hijo_fijo else 'block'}'>{_bloque_doc(c, 'yo')}</div>" if doc_yo else "")
@@ -767,7 +770,7 @@ def pagina_torneo(request: Request, cid: str, equipo: str = "") -> HTMLResponse:
     invitado = L.equipo_por_codigo(c, equipo) if (futbol and equipo) else None
     if futbol:
         if equipo and invitado is None:
-            partes.append("<div class='card'><p class='sub' style='color:#B25E0A;margin:0'>El código de equipo del enlace ya no es válido: pídele a tu capitán el enlace actualizado.</p></div>")
+            partes.append("<div class='card'><p class='sub' style='color:#9A4F08;margin:0'>El código de equipo del enlace ya no es válido: pídele a tu capitán el enlace actualizado.</p></div>")
         if invitado is not None:
             partes.append("<div class='card invita'><h2>Te invitaron al equipo «" + e(invitado.get("nombre") or "") + "»</h2>"
                           f"<div class='eqs' style='grid-template-columns:1fr'>{_equipo_html(c, invitado, email, es_dueno, invitado=True)}</div></div>")
@@ -777,11 +780,11 @@ def pagina_torneo(request: Request, cid: str, equipo: str = "") -> HTMLResponse:
             parte = L.aporte_siguiente(c, None)
             txt = f"Crear mi equipo · pones {_monto(c, parte)}" if parte > 0 else "Crear mi equipo"
             partes.append(
-                "<div class='card'><h2>⚽ Crear mi equipo</h2>"
+                f"<div class='card'><h2>{_ic('futbol')} Crear mi equipo</h2>"
                 + ("<p class='sub'>Como capitán pones tu parte del pozo de tu saldo; tus jugadores ponen la suya al entrar con tu código "
                    "y el equipo queda inscrito cuando el pozo se completa.</p>" if parte > 0 else
                    "<p class='sub'>Recibirás un código para que tus jugadores se unan al plantel.</p>")
-                + "<label class='l'>Nombre del equipo</label><input type='text' maxlength='60' id='eqNombre' placeholder='Los Tigres FC' autocomplete='off'>"
+                + "<label class='l'>Nombre del equipo</label><input type='text' maxlength='60' id='eqNombre' aria-label='Nombre del equipo' placeholder='Los Tigres FC' autocomplete='off'>"
                 f"<div class='err' id='eqErr'></div><div class='acc'><button type='button' class='btn lg' id='btnCrear' data-parte='{parte}'>{e(txt)}</button></div></div>")
         if not es_dueno and not mias and L.plantel_abierto(c):
             nota = ("" if puede_ins else
@@ -789,7 +792,7 @@ def pagina_torneo(request: Request, cid: str, equipo: str = "") -> HTMLResponse:
                     + "aún puedes unirte al plantel de un equipo: toca el equipo o usa el código de tu capitán.")
             partes.append("<div class='card'><h2>Unirme a un equipo</h2>"
                           + (f"<p class='sub'>{e(nota)}</p>" if nota else "<p class='sub'>¿Tu capitán te pasó un código? Escríbelo aquí.</p>")
-                          + "<div style='display:flex;gap:8px;flex-wrap:wrap;margin-top:8px'><input type='text' id='codEq' maxlength='12' placeholder='Ej.: 4KZ9AB' "
+                          + "<div style='display:flex;gap:8px;flex-wrap:wrap;margin-top:8px'><input type='text' id='codEq' maxlength='12' aria-label='Código del equipo' placeholder='Ej.: 4KZ9AB' "
                           "style='flex:1 1 160px;min-width:0;text-transform:uppercase;letter-spacing:.12em;font-weight:800' autocomplete='off'>"
                           "<button type='button' class='btn' id='btnCod' style='flex:0 0 auto'>Unirme</button></div><div class='err' id='codErr'></div></div>")
         elif not es_dueno and not mias and not puede_ins:
@@ -809,7 +812,7 @@ def pagina_torneo(request: Request, cid: str, equipo: str = "") -> HTMLResponse:
            "costo": int(round(float(c.get("costoInscripcion") or 0) * 100)), "cuota": L.tiene_cuota_por_equipo(c),
            "cuotaEquipo": L.cuota_equipo_centimos(c), "cuotaJugador": L.cuota_jugador_centimos(c) if L.tiene_cuota_por_equipo(c) else 0}
     cuerpo = (f"<style>{_CSS}</style><div class='tn'>" + "".join(partes) + "</div>"
-              "<script>window.TN=" + json.dumps(cfg).replace("<", "\\u003c") + ";</script><script>" + _JS + "</script>")
+              "<script>window.TN=" + ui.json_js(cfg).replace("<", "\\u003c") + ";</script><script>" + _JS + "</script>")
     return ui.shell(str(c.get("nombre") or "Campeonato"), cuerpo, sesion=ses, titulo_tab=f"{c.get('nombre') or 'Campeonato'} · Inscripción · {MARCA}")
 
 
@@ -826,7 +829,7 @@ function fallo(j, errEl){ if(j && j._st === 401){ pcgIr('/entrar?volver=' + enco
   if(j && j.falta_saldo){ sinSaldo(j); return; }
   var m = (j && j.mensaje) || 'No se pudo completar. Revisa tu conexión e inténtalo de nuevo.';
   if(errEl) errEl.textContent = m;
-  pcgAvisar({titulo: 'No se pudo', mensaje: m, icono: j && j.error === 'moneda_distinta' ? '💱' : '⚠️'}); }
+  pcgAvisar({titulo: 'No se pudo', mensaje: m, icono: j && j.error === 'moneda_distinta' ? '' : ''}); }
 function exito(j, titulo){ pcgCargando(false); return pcgAvisar({titulo: titulo || '¡Listo!', mensaje: j.mensaje || 'Listo.', icono: '🏆', confirmar: 'Ver mi inscripción'})
   .then(function(){ pcgRecargar('Actualizando…'); }); }
 // Documento (exigeDni): valida contra el registro y confirma el nombre.
@@ -841,11 +844,11 @@ function documento(para){ if(tok[para]) return Promise.resolve(tok[para]);
     pcgCargando(false);
     if(!j.ok){ err.textContent = j.mensaje || 'No se pudo verificar.'; return null; }
     var conf = j.nombre ? pcgConfirmar({titulo: para === 'hijo' ? '¿Es tu hijo(a)?' : '¿Eres tú?', icono: '🪪',
-        html: "<p class='sub' style='margin:0 0 8px'>El registro dice:</p><div style='background:#E6F4EA;border-radius:14px;padding:12px;text-align:left'><b>" + esc(j.nombre) + "</b>" +
-              (j.edad != null ? "<div style='font-size:13px;color:#5F6F7A'>" + j.edad + " años</div>" : '') + "</div>",
+        html: "<p class='sub' style='margin:0 0 8px'>El registro dice:</p><div style='background:#F3F5FF;border-radius:14px;padding:12px;text-align:left'><b>" + esc(j.nombre) + "</b>" +
+              (j.edad != null ? "<div style='font-size:13px;color:#5A6278'>" + j.edad + " años</div>" : '') + "</div>",
         confirmar: para === 'hijo' ? 'Sí, es él/ella' : 'Sí, soy yo', cancelar: 'No, corregir'}) : Promise.resolve(true);
     return conf.then(function(ok){ if(!ok){ num.value = ''; num.focus(); return null; }
-      tok[para] = j.token; box.classList.add('ok'); box.innerHTML = '✅ Documento verificado' + (j.nombre ? ': ' + esc(j.nombre) : '') + (j.edad != null ? ' · ' + j.edad + ' años' : '');
+      tok[para] = j.token; box.classList.add('ok'); box.innerHTML = 'Documento verificado' + (j.nombre ? ': ' + esc(j.nombre) : '') + (j.edad != null ? ' · ' + j.edad + ' años' : '');
       if(para === 'hijo' && j.nombre) box.dataset.nombre = j.nombre;
       return j.token; });
   }).catch(function(){ pcgCargando(false); err.textContent = 'No pudimos conectar. Revisa tu conexión.'; return null; }); }
@@ -868,7 +871,7 @@ if(bi) bi.addEventListener('click', function(){
     var conf = costo > 0 ? pcgConfirmar({titulo: 'Inscribirme · ' + C.nombre, icono: '🏆', mensaje: 'La inscripción cuesta ' + fmt(costo) + ' y se paga de tu saldo ⟦MARCA⟧ (tienes ' + fmt(C.saldo) + ').', confirmar: 'Pagar ' + fmt(costo) + ' e inscribirme', cancelar: 'Cancelar'}) : Promise.resolve(true);
     conf.then(function(ok){ if(!ok) return; pcgCargando('Procesando tu inscripción…'); bi.disabled = true;
       post('/web/torneo/' + encodeURIComponent(C.id) + '/inscribir', {quien: quien, nombre: nombre, edad: edad, whatsapp: wa, consiente: cons, doc_token: t || tok[quien] || ''})
-        .then(function(j){ bi.disabled = false; if(j.ok) return exito(j, '¡Inscrito! 🏆'); pcgCargando(false); fallo(j, err); })
+        .then(function(j){ bi.disabled = false; if(j.ok) return exito(j, '¡Inscrito!'); pcgCargando(false); fallo(j, err); })
         .catch(function(){ bi.disabled = false; pcgCargando(false); fallo(null, err); }); }); }); });
 // ── Fútbol: crear equipo ──
 var bc = $('btnCrear');
@@ -880,7 +883,7 @@ if(bc) bc.addEventListener('click', function(){ var err = $('eqErr'); err.textCo
       post('/web/torneo/' + encodeURIComponent(C.id) + '/equipo/crear', {nombre: n, doc_token: t || tok.yo || ''}).then(function(j){ bc.disabled = false; pcgCargando(false);
         if(!j.ok) return fallo(j, err);
         var url = location.origin + '/torneo/' + encodeURIComponent(C.id) + '?equipo=' + encodeURIComponent(j.codigo || '');
-        pcgAvisar({titulo: '¡Equipo creado! ⚽', icono: '🏆', confirmar: 'Listo', html: "<p class='sub'>Comparte este código con tus jugadores para que se unan a tu equipo:</p><div style='font-size:30px;font-weight:900;letter-spacing:4px;color:#067A38;margin:8px 0'>" + esc(j.codigo) + "</div><p class='sub' style='overflow-wrap:anywhere'>" + esc(url) + "</p>"})
+        pcgAvisar({titulo: '¡Equipo creado!', icono: '🏆', confirmar: 'Listo', html: "<p class='sub'>Comparte este código con tus jugadores para que se unan a tu equipo:</p><div style='font-size:30px;font-weight:900;letter-spacing:4px;color:#2442C4;margin:8px 0'>" + esc(j.codigo) + "</div><p class='sub' style='overflow-wrap:anywhere'>" + esc(url) + "</p>"})
           .then(function(){ pcgRecargar('Actualizando…'); });
       }).catch(function(){ bc.disabled = false; pcgCargando(false); fallo(null, err); }); }); }); });
 // ── Fútbol: unirme (código o tocando el equipo) ──
@@ -889,7 +892,7 @@ function unirme(body, nombre, parte, pozo, errEl){
     var msg = parte < 0 ? (C.cuota ? 'Si al equipo le falta pozo, pones tu parte (hasta ' + fmt(C.cuotaJugador) + ') de tu saldo ⟦MARCA⟧ (tienes ' + fmt(C.saldo) + '). Quedas en el plantel con tu cuenta.' : 'Quedarás en el plantel con tu cuenta y tu capitán recibirá el aviso.') : C.cuota ? (parte > 0 ? 'Pones tu parte: ' + fmt(parte) + ' de tu saldo (el equipo lleva ' + fmt(pozo) + ' de ' + fmt(C.cuotaEquipo) + '; tienes ' + fmt(C.saldo) + '). Quedas en el plantel con tu cuenta.' : 'El pozo del equipo ya está completo: entras sin pagar.') : 'Quedarás en el plantel con tu cuenta y tu capitán recibirá el aviso.';
     pcgConfirmar({titulo: nombre ? 'Unirme a «' + nombre + '»' : 'Unirme al equipo', icono: '🎽', mensaje: msg, confirmar: parte > 0 ? 'Pagar ' + fmt(parte) + ' y unirme' : (parte < 0 && C.cuota ? 'Unirme y pagar mi parte' : 'Unirme'), cancelar: 'Cancelar'}).then(function(ok){
       if(!ok) return; pcgCargando(parte !== 0 && C.cuota ? 'Poniendo tu parte…' : 'Uniéndote…'); body.doc_token = t || tok.yo || '';
-      post('/web/torneo/' + encodeURIComponent(C.id) + '/equipo/unirme', body).then(function(j){ if(j.ok) return exito(j, '¡Te uniste! 🎽'); pcgCargando(false); fallo(j, errEl); })
+      post('/web/torneo/' + encodeURIComponent(C.id) + '/equipo/unirme', body).then(function(j){ if(j.ok) return exito(j, '¡Te uniste!'); pcgCargando(false); fallo(j, errEl); })
         .catch(function(){ pcgCargando(false); fallo(null, errEl); }); }); }); }
 document.addEventListener('click', function(ev){
   var u = ev.target.closest('[data-unirme]'); if(u){ unirme({equipo_id: u.dataset.unirme}, u.dataset.nombre, Number(u.dataset.parte || 0), Number(u.dataset.pozo || 0)); return; }
@@ -897,7 +900,7 @@ document.addEventListener('click', function(ev){
   if(k){ var falta = Number(k.dataset.falta || 0);
     pcgConfirmar({titulo: 'Completar el pozo', icono: '💰', mensaje: 'Pones los ' + fmt(falta) + ' que faltan de tu saldo (tienes ' + fmt(C.saldo) + ') y «' + k.dataset.nombre + '» queda inscrito.', confirmar: 'Pagar ' + fmt(falta), cancelar: 'Cancelar'}).then(function(ok){
       if(!ok) return; pcgCargando('Completando el pozo…');
-      post('/web/torneo/' + encodeURIComponent(C.id) + '/equipo/' + encodeURIComponent(k.dataset.completar) + '/completar', {}).then(function(j){ if(j.ok) return exito(j, '¡Pozo completo! 🏆'); pcgCargando(false); fallo(j); })
+      post('/web/torneo/' + encodeURIComponent(C.id) + '/equipo/' + encodeURIComponent(k.dataset.completar) + '/completar', {}).then(function(j){ if(j.ok) return exito(j, '¡Pozo completo!'); pcgCargando(false); fallo(j); })
         .catch(function(){ pcgCargando(false); fallo(null); }); }); return; }
   var cp = ev.target.closest('[data-copiar]');
   if(cp){ ev.preventDefault(); var url = location.origin + cp.getAttribute('href'); (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(function(){ pcgToast('Enlace copiado'); }, function(){ pcgAvisar({titulo: 'Enlace de tu equipo', mensaje: url}); }); }

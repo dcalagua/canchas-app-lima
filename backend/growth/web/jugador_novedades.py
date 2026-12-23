@@ -75,6 +75,7 @@ from web import almacen, sesion, ui
 from web.jugador_liga import email_de_ref, perfiles, ref_de, sin_sesion
 from web.jugador_mensajes import agenda_de, hilo_directo, insertar_mensaje
 from web.ui import e
+from web.jugador_ui import ic as _ic  # íconos de línea (rediseño v3)
 from config import MARCA  # noqa: E402 — nombre y dominio de marca (un solo lugar)
 
 router = APIRouter()
@@ -743,44 +744,47 @@ def datos_canal(c: dict, yo: str) -> dict:
 
 _CSS = """<style>
 .nv-wrap{max-width:720px;margin:6px auto 70px;min-width:0}
+.nv-wrap.ancha{max-width:1000px}
+@media(min-width:960px){.nv-dos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 24px;align-items:start}}
 .nv-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:6px 0 10px}
 .nv-top h1{font-size:28px;margin:0;letter-spacing:-.3px}
 .nv-card{background:#fff;border-radius:18px;box-shadow:0 6px 20px rgba(0,0,0,.07);padding:6px 4px;margin:0 0 14px;min-width:0}
 .nv-sec{display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:800;font-size:17px;margin:20px 4px 8px}
 .nv-sec a{font-size:14px;color:var(--esmeralda);text-decoration:none;font-weight:700}
 .nv-fila{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:14px;cursor:pointer;text-decoration:none;color:inherit;min-width:0;background:none;border:0;width:100%;font:inherit;text-align:left}
-.nv-fila:hover{background:#F7F7F7}
+.nv-fila.lk{position:relative}.nv-fila.lk>a{color:inherit;text-decoration:none}.nv-fila.lk>a::after{content:'';position:absolute;inset:0;border-radius:14px}.nv-fila.lk>button{position:relative;z-index:1}
+.nv-fila:hover{background:#F6F8FC}
 .nv-fila .tx{flex:1;min-width:0}
 .nv-fila .tx b{display:block;font-size:15.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.nv-fila .tx small{display:block;color:#6a6a6a;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.nv-fila .der{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:none;color:#6a6a6a;font-size:12.5px}
-.nv-badge{background:var(--esmeralda);color:#fff;border-radius:999px;font-size:11.5px;font-weight:800;padding:2px 7px;min-width:20px;text-align:center}
-.nv-aro{position:relative;width:58px;height:58px;border-radius:50%;flex:none;padding:3px;background:#C7CDD4}
-.nv-aro.nuevo{background:conic-gradient(#7CB518,#0B8A3E,#7CB518)}
+.nv-fila .tx small{display:block;color:#5A6278;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nv-fila .der{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:none;color:#5A6278;font-size:12.5px}
+.nv-badge{background:var(--esmeralda);color:#fff;border-radius:999px;font-size:12px;font-weight:800;padding:2px 7px;min-width:20px;text-align:center}
+.nv-aro{position:relative;width:58px;height:58px;border-radius:50%;flex:none;padding:3px;background:#CFD7EC}
+.nv-aro.nuevo{background:#3056ED}
 .nv-aro.mio{background:none;padding:0}
-.nv-aro .in{width:100%;height:100%;border-radius:50%;border:2.5px solid #fff;overflow:hidden;background:#0E8F67;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:20px}
+.nv-aro .in{width:100%;height:100%;border-radius:50%;border:2.5px solid #fff;overflow:hidden;background:#3056ED;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:20px}
 .nv-aro .in img,.nv-aro .in video{width:100%;height:100%;object-fit:cover}
-.nv-aro .in .txt{font-size:9px;padding:4px;text-align:center;line-height:1.1;overflow:hidden}
+.nv-aro .in .txt{font-size:12px;padding:4px;text-align:center;line-height:1.1;overflow:hidden}
 .nv-aro .mas{position:absolute;right:-2px;bottom:-2px;width:22px;height:22px;border-radius:50%;background:var(--esmeralda);color:#fff;border:2px solid #fff;font-size:15px;font-weight:800;display:flex;align-items:center;justify-content:center;line-height:1}
-.nv-av{width:52px;height:52px;border-radius:50%;object-fit:cover;flex:none;display:inline-flex;align-items:center;justify-content:center;background:#EAF7EF;font-size:24px;overflow:hidden}
+.nv-av{width:52px;height:52px;border-radius:50%;object-fit:cover;flex:none;display:inline-flex;align-items:center;justify-content:center;background:#F3F5FF;color:#3056ED;font-size:24px;overflow:hidden}
 .nv-av img{width:100%;height:100%;object-fit:cover}
-.nv-vacio{text-align:center;color:#6a6a6a;padding:26px 16px;font-size:14.5px}
+.nv-vacio{text-align:center;color:#5A6278;padding:26px 16px;font-size:14.5px}
 .nv-vacio .em{font-size:48px;display:block;margin-bottom:6px}
-.nv-fab{position:fixed;right:max(18px,env(safe-area-inset-right));bottom:max(22px,env(safe-area-inset-bottom));z-index:40;border:0;border-radius:18px;background:var(--esmeralda);color:#fff;font:inherit;font-weight:800;font-size:15px;padding:15px 18px;box-shadow:0 8px 22px rgba(11,138,62,.35);cursor:pointer}
-.nv-opc{display:flex;align-items:center;gap:12px;width:100%;border:1px solid #E4E4E4;background:#fff;border-radius:14px;padding:12px;margin:0 0 8px;font:inherit;cursor:pointer;text-align:left;text-decoration:none;color:inherit}
-.nv-opc .em{font-size:24px;flex:none}.nv-opc b{display:block}.nv-opc small{color:#6a6a6a}
-.nv-buscar{width:100%;border:1px solid #E4E4E4;border-radius:999px;padding:11px 16px;font:inherit;font-size:15px;background:#F7F7F7;margin:4px 0 6px}
-.nv-seguir{border:0;border-radius:999px;background:var(--tinte,#EAF7EF);color:var(--esmeralda);font:inherit;font-weight:800;font-size:13.5px;padding:8px 14px;cursor:pointer;flex:none}
-.nv-seguir.on{background:#F0F0F0;color:#6a6a6a}
+.nv-fab{position:fixed;right:max(18px,env(safe-area-inset-right));bottom:max(22px,env(safe-area-inset-bottom));z-index:40;border:0;border-radius:18px;background:var(--esmeralda);color:#fff;font:inherit;font-weight:800;font-size:15px;padding:15px 18px;box-shadow:0 8px 22px rgba(48,86,237,.35);cursor:pointer}
+.nv-opc{display:flex;align-items:center;gap:12px;width:100%;border:1px solid #E5E9F5;background:#fff;border-radius:14px;padding:12px;margin:0 0 8px;font:inherit;cursor:pointer;text-align:left;text-decoration:none;color:inherit}
+.nv-opc .em{font-size:24px;flex:none}.nv-opc b{display:block}.nv-opc small{color:#5A6278}
+.nv-buscar{width:100%;border:1px solid #E5E9F5;border-radius:999px;padding:11px 16px;font:inherit;font-size:15px;background:#F6F8FC;margin:4px 0 6px}
+.nv-seguir{border:0;border-radius:999px;background:var(--tinte);color:var(--esmeralda);font:inherit;font-weight:800;font-size:13.5px;padding:8px 14px;cursor:pointer;flex:none}
+.nv-seguir.on{background:#F6F8FC;color:#5A6278}
 /* Visor de historias (estado_viewer_screen) */
 .nv-visor{position:fixed;inset:0;z-index:90;background:#000;display:none;color:#fff;user-select:none;-webkit-user-select:none}
 .nv-visor.open{display:flex;align-items:center;justify-content:center}
-.nv-marco{position:relative;width:min(100vw,calc(100dvh * 9 / 16));height:100dvh;max-height:100dvh;overflow:hidden;background:#111}
+.nv-marco{position:relative;width:min(100vw,calc(100dvh * 9 / 16));height:100dvh;max-height:100dvh;overflow:hidden;background:#1B2140}
 .nv-barras{position:absolute;top:max(8px,env(safe-area-inset-top));left:8px;right:8px;display:flex;gap:4px;z-index:3}
 .nv-barras i{flex:1;height:3px;border-radius:3px;background:rgba(255,255,255,.35);overflow:hidden}
 .nv-barras i b{display:block;height:100%;width:0;background:#fff}
 .nv-cab{position:absolute;top:calc(max(8px,env(safe-area-inset-top)) + 12px);left:10px;right:10px;display:flex;align-items:center;gap:10px;z-index:3;min-width:0}
-.nv-cab .av{width:38px;height:38px;border-radius:50%;object-fit:cover;background:#0E8F67;display:flex;align-items:center;justify-content:center;font-weight:800;flex:none;overflow:hidden}
+.nv-cab .av{width:38px;height:38px;border-radius:50%;object-fit:cover;background:#3056ED;display:flex;align-items:center;justify-content:center;font-weight:800;flex:none;overflow:hidden}
 .nv-cab .av img{width:100%;height:100%;object-fit:cover}
 .nv-cab .q{flex:1;min-width:0}.nv-cab .q b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 3px rgba(0,0,0,.5)}
 .nv-cab .q small{opacity:.85;font-size:12.5px;text-shadow:0 1px 3px rgba(0,0,0,.5)}
@@ -799,36 +803,36 @@ _CSS = """<style>
 .nv-pieBar input::placeholder{color:rgba(255,255,255,.8)}
 .nv-pieBar button{border:0;border-radius:999px;background:var(--esmeralda);color:#fff;font:inherit;font-weight:800;padding:12px 16px;cursor:pointer;flex:none}
 .nv-pieBar .vistas{flex:1;background:none;text-align:center;font-weight:700}
-.nv-menu{position:absolute;right:10px;top:calc(max(8px,env(safe-area-inset-top)) + 56px);background:#fff;color:#222;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.35);padding:6px;z-index:5;display:none;min-width:210px}
+.nv-menu{position:absolute;right:10px;top:calc(max(8px,env(safe-area-inset-top)) + 56px);background:#fff;color:#1B2140;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.35);padding:6px;z-index:5;display:none;min-width:210px}
 .nv-menu.open{display:block}
 .nv-menu button,.nv-menu a{display:block;width:100%;text-align:left;border:0;background:none;padding:11px 12px;font:inherit;font-size:15px;border-radius:10px;cursor:pointer;color:inherit;text-decoration:none}
-.nv-menu button:hover,.nv-menu a:hover{background:#F2F2F2}
+.nv-menu button:hover,.nv-menu a:hover{background:#F6F8FC}
 .nv-lista-vistas{display:flex;flex-direction:column;gap:8px;text-align:left;max-height:50vh;overflow:auto}
 .nv-lista-vistas div{display:flex;align-items:center;gap:10px}
-.nv-lista-vistas .av{width:36px;height:36px;border-radius:50%;object-fit:cover;background:#0E8F67;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-weight:800;flex:none;overflow:hidden}
+.nv-lista-vistas .av{width:36px;height:36px;border-radius:50%;object-fit:cover;background:#3056ED;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-weight:800;flex:none;overflow:hidden}
 .nv-lista-vistas .av img{width:100%;height:100%;object-fit:cover}
-.nv-lista-vistas small{color:#6a6a6a;margin-left:auto}
+.nv-lista-vistas small{color:#5A6278;margin-left:auto}
 /* Composer */
 .nv-comp{border-radius:22px;min-height:min(62vh,560px);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:26px 18px;color:#fff;position:relative;transition:background .2s}
 .nv-comp textarea{width:100%;background:none;border:0;color:#fff;font:inherit;font-size:clamp(22px,5.5vw,30px);font-weight:700;text-align:center;resize:none;outline:none;min-height:160px}
 .nv-comp textarea::placeholder{color:rgba(255,255,255,.75)}
 .nv-cont{font-size:12.5px;opacity:.85;align-self:flex-end}
 .nv-fondos{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
-.nv-fondos button{width:36px;height:36px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1px #E4E4E4;cursor:pointer}
-.nv-fondos button.sel{box-shadow:0 0 0 2.5px #222}
-.nv-prev{background:#111;border-radius:22px;min-height:260px;display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative}
+.nv-fondos button{width:36px;height:36px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1px #E5E9F5;cursor:pointer}
+.nv-fondos button.sel{box-shadow:0 0 0 2.5px #1B2140}
+.nv-prev{background:#1B2140;border-radius:22px;min-height:260px;display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative}
 .nv-prev img,.nv-prev video{max-width:100%;max-height:70vh;display:block}
-.nv-campo{width:100%;border:1px solid #E4E4E4;border-radius:14px;padding:12px 14px;font:inherit;font-size:15px;margin:10px 0 4px;background:#fff}
+.nv-campo{width:100%;border:1px solid #E5E9F5;border-radius:14px;padding:12px 14px;font:inherit;font-size:15px;margin:10px 0 4px;background:#fff}
 textarea.nv-campo{min-height:88px;resize:vertical}
 .nv-lbl{font-weight:800;font-size:14px;margin:14px 0 2px;display:block}
-.nv-ayuda{color:#6a6a6a;font-size:13px;margin:4px 0}
+.nv-ayuda{color:#5A6278;font-size:13px;margin:4px 0}
 .nv-acc{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
 .nv-acc .btn{flex:1;min-width:min(180px,100%)}
-.nv-mus{display:flex;align-items:center;gap:10px;border:1px solid #E4E4E4;border-radius:14px;padding:8px 10px;background:#fff;margin:10px 0;min-width:0}
+.nv-mus{display:flex;align-items:center;gap:10px;border:1px solid #E5E9F5;border-radius:14px;padding:8px 10px;background:#fff;margin:10px 0;min-width:0}
 .nv-mus img{width:44px;height:44px;border-radius:8px;object-fit:cover;flex:none}
 .nv-mus .tx{flex:1;min-width:0}.nv-mus .tx b,.nv-mus .tx small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.nv-mus .tx small{color:#6a6a6a}
-.nv-mus button{border:0;background:#F2F2F2;border-radius:999px;padding:8px 12px;font:inherit;font-weight:700;cursor:pointer;flex:none}
+.nv-mus .tx small{color:#5A6278}
+.nv-mus button{border:0;background:#F6F8FC;border-radius:999px;padding:8px 12px;font:inherit;font-weight:700;cursor:pointer;flex:none}
 .nv-mlista{max-height:46vh;overflow:auto;text-align:left;margin-top:8px}
 .nv-mlista .nv-mus{cursor:pointer;margin:6px 0}
 .nv-rango{width:100%;margin:10px 0 2px}
@@ -836,23 +840,23 @@ textarea.nv-campo{min-height:88px;resize:vertical}
 .nv-canal-cab{text-align:center;padding:18px 14px 16px}
 .nv-canal-cab .nv-av{width:96px;height:96px;font-size:44px;margin:0 auto 8px;display:flex}
 .nv-canal-cab h1{font-size:24px;margin:4px 0;overflow-wrap:anywhere}
-.nv-canal-cab p{color:#6a6a6a;margin:6px 0;overflow-wrap:anywhere;white-space:pre-wrap}
-.nv-admin{display:inline-block;background:var(--tinte,#EAF7EF);color:var(--esmeralda);font-weight:800;border-radius:999px;padding:6px 12px;font-size:13px;margin-top:6px}
+.nv-canal-cab p{color:#5A6278;margin:6px 0;overflow-wrap:anywhere;white-space:pre-wrap}
+.nv-admin{display:inline-block;background:var(--tinte);color:var(--esmeralda);font-weight:800;border-radius:999px;padding:6px 12px;font-size:13px;margin-top:6px}
 .nv-post{background:#fff;border-radius:16px;box-shadow:0 2px 8px rgba(0,0,0,.05);padding:12px;margin:10px 0;min-width:0}
-.nv-post img,.nv-post video{width:100%;border-radius:12px;display:block;max-height:560px;object-fit:cover;background:#111}
+.nv-post img,.nv-post video{width:100%;border-radius:12px;display:block;max-height:560px;object-fit:cover;background:#1B2140}
 .nv-post .t{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 2px 4px;font-size:15px;line-height:1.45}
 .nv-post .t a{color:var(--esmeralda);font-weight:700;overflow-wrap:anywhere}
-.nv-post .pie{display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:#6a6a6a;font-size:12.5px;margin-top:6px}
+.nv-post .pie{display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:#5A6278;font-size:12.5px;margin-top:6px}
 .nv-post .pie .sp{flex:1}
-.nv-reac{border:1px solid #E4E4E4;background:#fff;border-radius:999px;padding:5px 10px;font:inherit;font-size:13px;cursor:pointer}
-.nv-reac.mia{background:var(--tinte,#EAF7EF);border-color:var(--esmeralda)}
+.nv-reac{border:1px solid #E5E9F5;background:#fff;border-radius:999px;padding:5px 10px;font:inherit;font-size:13px;cursor:pointer}
+.nv-reac.mia{background:var(--tinte);border-color:var(--esmeralda)}
 .nv-borrar{border:0;background:none;color:#C13515;font:inherit;font-weight:700;cursor:pointer;padding:5px 6px}
 .nv-emojis{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
-.nv-emojis button{font-size:28px;border:0;background:#F4F4F4;border-radius:14px;width:52px;height:52px;cursor:pointer}
-.nv-emojis button.sel{background:var(--tinte,#EAF7EF);box-shadow:inset 0 0 0 2px var(--esmeralda)}
-.nv-escribir{position:sticky;bottom:0;background:#fff;border-top:1px solid #EEE;padding:10px 0 max(10px,env(safe-area-inset-bottom));display:flex;gap:8px;align-items:flex-end;z-index:5}
-.nv-escribir textarea{flex:1;min-width:0;border:1px solid #E4E4E4;border-radius:18px;padding:11px 14px;font:inherit;font-size:15px;resize:none;max-height:140px;min-height:46px}
-.nv-escribir .ico{border:0;background:#F2F2F2;border-radius:50%;width:44px;height:44px;font-size:20px;cursor:pointer;flex:none}
+.nv-emojis button{font-size:28px;border:0;background:#F6F8FC;border-radius:14px;width:52px;height:52px;cursor:pointer}
+.nv-emojis button.sel{background:var(--tinte);box-shadow:inset 0 0 0 2px var(--esmeralda)}
+.nv-escribir{position:sticky;bottom:0;background:#fff;border-top:1px solid #E5E9F5;padding:10px 0 max(10px,env(safe-area-inset-bottom));display:flex;gap:8px;align-items:flex-end;z-index:5}
+.nv-escribir textarea{flex:1;min-width:0;border:1px solid #E5E9F5;border-radius:18px;padding:11px 14px;font:inherit;font-size:15px;resize:none;max-height:140px;min-height:46px}
+.nv-escribir .ico{border:0;background:#F6F8FC;border-radius:50%;width:44px;height:44px;font-size:20px;cursor:pointer;flex:none}
 .nv-escribir .env{border:0;background:var(--esmeralda);color:#fff;border-radius:999px;height:44px;padding:0 16px;font:inherit;font-weight:800;cursor:pointer;flex:none}
 .nv-foto-edit{display:flex;align-items:center;gap:14px;margin:6px 0 4px}
 .nv-foto-edit .nv-av{width:84px;height:84px;font-size:38px;cursor:pointer}
@@ -893,7 +897,7 @@ _JS_COMUN = r"""<script>
 
 def _js(obj) -> str:
     """JSON seguro dentro de <script> (sin cerrar la etiqueta)."""
-    return json.dumps(obj, ensure_ascii=False).replace("</", "<\\/")
+    return ui.json_js(obj, ensure_ascii=False).replace("</", "<\\/")
 
 
 def _sin_login(request: Request, ruta: str, titulo: str, que: str) -> HTMLResponse:
@@ -925,21 +929,21 @@ _JS_NOVEDADES = r"""<script>
     var ult = mi.items[mi.items.length - 1];
     var vistas = mi.items.reduce(function(s, i){ return s + (i.vistas || 0); }, 0);
     h += "<div class='nv-card'><button type='button' class='nv-fila' id='nvMiEstado'>" + aro(mi.nombre, mi.foto, ult, 'mio' + (ult ? ' nuevo' : ''))
-      + "<span class='tx'><b>Mi estado</b><small>" + (ult ? esc(U.hace(ult.creado)) + (vistas ? ' · 👁 Visto por ' + vistas : '') : 'Toca para añadir una novedad') + "</small></span>"
-      + (ult ? "<span class='der'><span class='nv-seguir' data-anadir='1'>＋ Añadir</span></span>" : '') + "</button></div>";
-    h += "<div class='nv-sec'><span>Canales</span><a href='/canales'>Explorar</a></div><div class='nv-card'>";
+      + "<span class='tx'><b>Mi estado</b><small>" + (ult ? esc(U.hace(ult.creado)) + (vistas ? ' · <i class=jgi-ojo></i> Visto por ' + vistas : '') : 'Toca para añadir una novedad') + "</small></span>"
+      + (ult ? "<span class='der'><span class='nv-seguir' data-anadir='1'>" + pcgIcono('mas', 14) + " Añadir</span></span>" : '') + "</button></div>";
+    h += "<div class='nv-dos'><div><div class='nv-sec'><span>Canales</span><a href='/canales'>Explorar</a></div><div class='nv-card'>";
     if(!d.canales.length){
-      h += "<a class='nv-fila' href='/canales'><span class='nv-av'>📢</span><span class='tx'><b>Sigue canales</b><small>Mantente al día o crea el tuyo para difundir</small></span></a>";
+      h += "<a class='nv-fila' href='/canales'><span class='nv-av'><i class=jgi-megafono></i></span><span class='tx'><b>Sigue canales</b><small>Mantente al día o crea el tuyo para difundir</small></span></a>";
     } else d.canales.forEach(function(c){ var n = noLeidos(c);
-      h += "<a class='nv-fila' href='/canales/" + encodeURIComponent(c.id) + "'>" + (c.foto ? "<span class='nv-av'><img src='" + esc(c.foto) + "' alt='' loading='lazy'></span>" : "<span class='nv-av'>📢</span>")
+      h += "<a class='nv-fila' href='/canales/" + encodeURIComponent(c.id) + "'>" + (c.foto ? "<span class='nv-av'><img src='" + esc(c.foto) + "' alt='' loading='lazy'></span>" : "<span class='nv-av'><i class=jgi-megafono></i></span>")
         + "<span class='tx'><b>" + esc(c.nombre) + (c.mio ? " <span style='color:var(--esmeralda)'>✓</span>" : '') + "</b><small>" + esc(c.ultima || ('Se creó el canal "' + c.nombre + '"')) + "</small></span>"
         + "<span class='der'><span>" + esc(U.hora(c.ultima_en || c.creado)) + "</span>" + (n ? "<span class='nv-badge'>" + (n > 999 ? '+999' : n) + "</span>" : '') + "</span></a>"; });
-    h += "</div><div class='nv-sec'><span>Actualizaciones recientes</span></div><div class='nv-card'>";
+    h += "</div></div><div><div class='nv-sec'><span>Actualizaciones recientes</span></div><div class='nv-card'>";
     if(!d.autores.length){
-      h += "<div class='nv-vacio'><span class='em'>🌅</span>" + (d.sin_contactos ? 'Aún no tienes contactos. Guarda contactos en la app (o chatea desde <a href="/mensajes">Mensajes</a>) y verás aquí sus historias.' : 'Aún no hay novedades de tus contactos. Cuando alguien que conoces publique una historia, aparecerá aquí.') + "</div>";
+      h += "<div class='nv-vacio'><span class='em'><i class=jgi-reloj></i></span>" + (d.sin_contactos ? 'Aún no tienes contactos. Guarda contactos en la app (o chatea desde <a href="/mensajes">Mensajes</a>) y verás aquí sus historias.' : 'Aún no hay novedades de tus contactos. Cuando alguien que conoces publique una historia, aparecerá aquí.') + "</div>";
     } else d.autores.forEach(function(a, i){ var u = a.items[a.items.length - 1];
       h += "<button type='button' class='nv-fila' data-autor='" + i + "'>" + aro(a.nombre, a.foto, u, noVisto(a) ? 'nuevo' : '') + "<span class='tx'><b>" + esc(a.nombre) + "</b><small>" + esc(U.hace(u.creado)) + "</small></span></button>"; });
-    h += "</div>";
+    h += "</div></div></div>";
     document.getElementById('nvLista').innerHTML = h;
   }
   document.addEventListener('click', function(ev){
@@ -949,9 +953,9 @@ _JS_NOVEDADES = r"""<script>
   });
   function menuAnadir(){
     pcgAvisar({titulo: 'Añadir a mi estado', icono: '✨', confirmar: 'Cerrar', html:
-      "<a class='nv-opc' href='/novedades/estado/nuevo?tipo=texto'><span class='em'>✍️</span><span><b>Escribir</b><small>Texto sobre un fondo de color</small></span></a>"
-      + "<a class='nv-opc' href='/novedades/estado/nuevo?tipo=foto'><span class='em'>📷</span><span><b>Foto</b><small>De tu galería o la cámara</small></span></a>"
-      + "<a class='nv-opc' href='/novedades/estado/nuevo?tipo=video'><span class='em'>🎥</span><span><b>Video</b><small>Hasta 30 segundos</small></span></a>"});
+      "<a class='nv-opc' href='/novedades/estado/nuevo?tipo=texto'><span class='em'><i class=jgi-escribir></i></span><span><b>Escribir</b><small>Texto sobre un fondo de color</small></span></a>"
+      + "<a class='nv-opc' href='/novedades/estado/nuevo?tipo=foto'><span class='em'><i class=jgi-camara></i></span><span><b>Foto</b><small>De tu galería o la cámara</small></span></a>"
+      + "<a class='nv-opc' href='/novedades/estado/nuevo?tipo=video'><span class='em'><i class=jgi-video></i></span><span><b>Video</b><small>Hasta 30 segundos</small></span></a>"});
   }
   window.NVMenuAnadir = menuAnadir;
   var fab = document.getElementById('nvFab'); if(fab) fab.onclick = menuAnadir;
@@ -976,7 +980,7 @@ _JS_VISOR = r"""<script>
   function marcar(it){ if(st.a.mio || it.visto) return; it.visto = true; U.post('/web/novedades/visto', {id: it.id}); }
   function mostrar(){
     cancelAnimationFrame(st.raf); audio.pause(); var it = item(); if(!it){ cerrar(); return; }
-    barras(); var L = $('nvLienzo'), dur = 5000; L.style.background = '#111';
+    barras(); var L = $('nvLienzo'), dur = 5000; L.style.background = '#1B2140';
     if(it.tipo === 'foto'){ L.innerHTML = "<img src='" + esc(it.media) + "' alt=''>"; }
     else if(it.tipo === 'video'){ L.innerHTML = "<video id='nvVid' src='" + esc(it.media) + "' playsinline autoplay" + (it.musica ? ' muted' : '') + "></video>"; dur = 0; }
     else { L.style.background = it.bg; L.innerHTML = "<div class='texto'>" + esc(it.texto) + "</div>"; }
@@ -985,10 +989,10 @@ _JS_VISOR = r"""<script>
     $('nvHace').textContent = U.hace(it.creado);
     var m = $('nvMusica');
     if(it.musica){ var mu = it.musica, url = mu.track || ('https://open.spotify.com/search/' + encodeURIComponent(mu.titulo + ' ' + mu.artista));
-      m.href = url; m.style.display = ''; m.innerHTML = (mu.art ? "<img src='" + esc(mu.art) + "' alt=''>" : '🎵') + "<span>🎵 " + esc(mu.titulo) + ' · ' + esc(mu.artista) + " · " + (mu.track ? 'Apple Music' : 'Spotify') + "</span>";
+      m.href = url; m.style.display = ''; m.innerHTML = (mu.art ? "<img src='" + esc(mu.art) + "' alt=''>" : '<i class=jgi-musica></i>') + "<span><i class=jgi-musica></i> " + esc(mu.titulo) + ' · ' + esc(mu.artista) + " · " + (mu.track ? 'Apple Music' : 'Spotify') + "</span>";
       audio.src = mu.preview; audio.currentTime = 0; audio.addEventListener('loadedmetadata', function f(){ audio.removeEventListener('loadedmetadata', f); try{ audio.currentTime = (mu.inicio || 0) / 1000; }catch(e){} }); audio.play().catch(function(){});
     } else { m.style.display = 'none'; audio.removeAttribute('src'); }
-    if(st.a.mio){ $('nvVistas').textContent = '👁 Visto por ' + (it.vistas || 0); }
+    if(st.a.mio){ $('nvVistas').textContent = 'Visto por ' + (it.vistas || 0); }
     st.dur = dur; st.trans = 0; st.t0 = performance.now(); st.pausa = false; marcar(it);
     var vid = $('nvVid');
     if(vid){ vid.onloadedmetadata = function(){ st.dur = Math.min(30000, Math.max(1000, (vid.duration || 5) * 1000)); st.t0 = performance.now() - vid.currentTime * 1000; };
@@ -1008,8 +1012,8 @@ _JS_VISOR = r"""<script>
   window.NVVisor = {abrir: function(a){ if(!a || !a.items.length) return; st.a = a; st.i = a.mio ? 0 : Math.max(0, a.items.findIndex(function(x){ return !x.visto; })); if(st.i < 0) st.i = 0;
     $('nvAv').innerHTML = a.foto ? "<img src='" + esc(a.foto) + "' alt='' referrerpolicy='no-referrer'>" : esc((String(a.nombre || '?')[0] || '?').toUpperCase());
     $('nvNom').textContent = a.mio ? 'Mi estado' : a.nombre; $('nvResp').style.display = a.mio ? 'none' : 'flex'; $('nvVistas').style.display = a.mio ? '' : 'none';
-    var mh = a.mio ? "<button type='button' data-m='vistas'>👁 Ver quién lo vio</button><button type='button' data-m='eliminar'>🗑 Eliminar</button>"
-      : "<a href='/mensajes/nuevo?persona=" + encodeURIComponent(a.ref) + "'>💬 Mensaje</a><button type='button' data-m='ocultar'>🙈 Ocultar sus historias</button><button type='button' data-m='reportar'>🚩 Reportar</button>";
+    var mh = a.mio ? "<button type='button' data-m='vistas'><i class=jgi-ojo></i> Ver quién lo vio</button><button type='button' data-m='eliminar'><i class=jgi-basura></i> Eliminar</button>"
+      : "<a href='/mensajes/nuevo?persona=" + encodeURIComponent(a.ref) + "'><i class=jgi-chat></i> Mensaje</a><button type='button' data-m='ocultar'><i class=jgi-ojo></i> Ocultar sus historias</button><button type='button' data-m='reportar'><i class=jgi-bandera></i> Reportar</button>";
     $('nvMenu').innerHTML = mh; V.classList.add('open'); document.body.style.overflow = 'hidden'; mostrar(); }};
   $('nvIzq').onclick = function(){ ant(); }; $('nvDer').onclick = function(){ sig(); };
   ['nvIzq', 'nvDer'].forEach(function(id){ var z = $(id), tm = 0;
@@ -1055,7 +1059,7 @@ _VISOR_HTML = ("<div class='nv-visor' id='nvVisor' aria-modal='true' role='dialo
                "<button type='button' class='nv-zona der' id='nvDer' aria-label='Siguiente'></button>"
                "<div class='nv-pie' id='nvPie' style='display:none'></div>"
                "<form class='nv-pieBar' id='nvRespForm'><span id='nvResp' style='display:flex;gap:8px;flex:1;min-width:0'>"
-               "<input id='nvRespTxt' maxlength='1000' placeholder='Responder…' autocomplete='off'><button type='submit'>Enviar</button></span>"
+               "<input id='nvRespTxt' aria-label='Responder a la historia' maxlength='1000' placeholder='Responder…' autocomplete='off'><button type='submit'>Enviar</button></span>"
                "<button type='button' class='vistas' id='nvVistas' style='display:none'></button></form>"
                "</div></div>")
 
@@ -1070,9 +1074,9 @@ def pagina_novedades(request: Request) -> HTMLResponse:
     _limpiar_en_segundo_plano(yo)
     d = datos_novedades(yo, ses)
     cfg = {"cache": _clave_cache(yo, "nov"), "inicial": d}
-    cuerpo = (_CSS + "<div class='nv-wrap'><div class='nv-top'><h1>Novedades</h1>"
-              "<a class='btn sec' href='/canales'>📢 Canales</a></div><div id='nvLista'></div></div>"
-              "<button type='button' class='nv-fab' id='nvFab' aria-label='Añadir a mi estado'>📷 Mi estado</button>"
+    cuerpo = (_CSS + "<div class='nv-wrap ancha'><div class='nv-top'><h1>Novedades</h1>"
+              f"<a class='btn sec' href='/canales'>{_ic('megafono')} Canales</a></div><div id='nvLista'></div></div>"
+              f"<button type='button' class='nv-fab' id='nvFab' aria-label='Añadir a mi estado'>{_ic('camara')} Mi estado</button>"
               + _VISOR_HTML
               + f"<script>window.NV_CFG = {_js(cfg)};</script>"
               + _JS_COMUN + _JS_NOVEDADES + _JS_VISOR)
@@ -1336,11 +1340,11 @@ _JS_COMPOSER = r"""<script>
 (function(){
   var U = window.NVU, C = window.NV_COMP, esc = U.esc, $ = function(id){ return document.getElementById(id); };
   var st = {bg: C.fondos[0], musica: null, blob: null, tipoBlob: '', listo: false};
-  function pintarMusica(){ var b = $('nvMusBox'); if(!st.musica){ b.innerHTML = "<button type='button' class='btn sec' id='nvMusBtn'>🎵 Añadir música</button>"; return; }
-    var m = st.musica; b.innerHTML = "<div class='nv-mus'>" + (m.art ? "<img src='" + esc(m.art) + "' alt=''>" : '') + "<span class='tx'><b>🎵 " + esc(m.titulo) + "</b><small>" + esc(m.artista) + " · desde el segundo " + Math.round((m.inicio || 0) / 1000) + "</small></span><button type='button' id='nvMusQuitar'>Quitar</button></div>"; }
+  function pintarMusica(){ var b = $('nvMusBox'); if(!st.musica){ b.innerHTML = "<button type='button' class='btn sec' id='nvMusBtn'><i class=jgi-musica></i> Añadir música</button>"; return; }
+    var m = st.musica; b.innerHTML = "<div class='nv-mus'>" + (m.art ? "<img src='" + esc(m.art) + "' alt=''>" : '') + "<span class='tx'><b><i class=jgi-musica></i> " + esc(m.titulo) + "</b><small>" + esc(m.artista) + " · desde el segundo " + Math.round((m.inicio || 0) / 1000) + "</small></span><button type='button' id='nvMusQuitar'>Quitar</button></div>"; }
   var audio = new Audio();
   async function elegirMusica(){
-    var h = "<input class='nv-buscar' id='nvMusQ' placeholder='Busca una canción o artista' autocomplete='off'><div class='nv-mlista' id='nvMusLista'><p class='nv-ayuda'>Cargando destacadas…</p></div>";
+    var h = "<input class='nv-buscar' id='nvMusQ' aria-label='Buscar una canción o artista' placeholder='Busca una canción o artista' autocomplete='off'><div class='nv-mlista' id='nvMusLista'><p class='nv-ayuda'>Cargando destacadas…</p></div>";
     var p = pcgAvisar({titulo: 'Música para tu estado', icono: '🎵', confirmar: 'Cerrar', html: h});
     var lista = [], tm = 0, elegida = null;
     function pintar(ls){ lista = ls; var el = $('nvMusLista'); if(!el) return; if(!ls.length){ el.innerHTML = "<p class='nv-ayuda'>No encontramos canciones.</p>"; return; }
@@ -1406,19 +1410,19 @@ def pagina_nuevo_estado(request: Request, tipo: str = "texto") -> HTMLResponse:
     tipo = tipo if tipo in ("texto", "foto", "video") else "texto"
     cfg = {"tipo": tipo, "fondos": FONDOS, "textoMax": TEXTO_MAX, "videoSeg": VIDEO_ESTADO_SEG, "videoMax": VIDEO_MAX}
     tabs = "".join(f"<a class='chip{' sel' if t == tipo else ''}' href='/novedades/estado/nuevo?tipo={t}'>{et}</a>"
-                   for t, et in (("texto", "✍️ Texto"), ("foto", "📷 Foto"), ("video", "🎥 Video")))
+                   for t, et in (("texto", f"{_ic('escribir')} Texto"), ("foto", f"{_ic('camara')} Foto"), ("video", f"{_ic('video')} Video")))
     if tipo == "texto":
         fondos = "".join(f"<button type='button' aria-label='Fondo {i + 1}' data-bg='{v}' style='background:{color_css(v)}'></button>"
                          for i, v in enumerate(FONDOS))
-        medio = (f"<div class='nv-comp' id='nvComp'><textarea id='nvTexto' maxlength='{TEXTO_MAX}' placeholder='Escribe un estado'></textarea>"
+        medio = (f"<div class='nv-comp' id='nvComp'><textarea id='nvTexto' aria-label='Texto del estado' maxlength='{TEXTO_MAX}' placeholder='Escribe un estado'></textarea>"
                  f"<span class='nv-cont' id='nvCont'>0/{TEXTO_MAX}</span></div>"
                  f"<span class='nv-lbl'>Fondo</span><div class='nv-fondos'>{fondos}</div>")
     else:
         acepta = "image/*" if tipo == "foto" else "video/mp4,video/quicktime,video/*"
         medio = (f"<input type='file' id='nvArchivo' accept='{acepta}' hidden>"
-                 f"<div class='nv-prev' id='nvPrev' style='cursor:pointer'><div class='nv-vacio' style='color:#ddd'><span class='em'>{'📷' if tipo == 'foto' else '🎥'}</span>"
+                 f"<div class='nv-prev' id='nvPrev' style='cursor:pointer'><div class='nv-vacio' style='color:#CFD7EC'><span class='em'>{_ic('camara') if tipo == 'foto' else _ic('video')}</span>"
                  f"{'Elige una foto de tu galería o tómala con la cámara' if tipo == 'foto' else f'Elige un video de hasta {VIDEO_ESTADO_SEG} segundos'}</div></div>"
-                 f"<div class='nv-acc'><button type='button' class='btn sec' id='nvElegir'>{'📷 Elegir foto' if tipo == 'foto' else '🎥 Elegir video'}</button></div>"
+                 f"<div class='nv-acc'><button type='button' class='btn sec' id='nvElegir'>{'Elegir foto' if tipo == 'foto' else 'Elegir video'}</button></div>"
                  f"<div id='nvPieBox' style='display:none'><label class='nv-lbl' for='nvPieTxt'>Añade un pie (opcional)</label>"
                  f"<input class='nv-campo' id='nvPieTxt' maxlength='{PIE_MAX}' placeholder='Escribe un pie…'></div>")
     cuerpo = (_CSS + "<div class='nv-wrap'><div class='nv-top'><h1>Nuevo estado</h1><a class='btn sec' href='/novedades'>Cancelar</a></div>"
@@ -1426,7 +1430,7 @@ def pagina_nuevo_estado(request: Request, tipo: str = "texto") -> HTMLResponse:
               "<div id='nvMusBox'></div>"
               "<p class='nv-ayuda'>Tu estado dura 24 horas y lo ven tus contactos.</p>"
               "<div class='nv-acc'><button type='button' class='btn lg' id='nvPublicar'>Publicar estado</button></div></div>"
-              + f"<script>window.NV_COMP = {json.dumps(cfg)};</script>" + _JS_COMUN + _JS_COMPOSER)
+              + f"<script>window.NV_COMP = {ui.json_js(cfg)};</script>" + _JS_COMUN + _JS_COMPOSER)
     return ui.shell("Nuevo estado", cuerpo, sesion=ses, titulo_tab=f"Nuevo estado · {MARCA}")
 
 
@@ -1436,13 +1440,13 @@ _JS_CANALES = r"""<script>
 (function(){
   var U = window.NVU, C = window.NV_CAN, esc = U.esc, q = '';
   function fila(c){ var sub = c.ultima || (c.seguidores + ' seguidores');
-    return "<a class='nv-fila' href='/canales/" + encodeURIComponent(c.id) + "'>" + (c.foto ? "<span class='nv-av'><img src='" + esc(c.foto) + "' alt='' loading='lazy'></span>" : "<span class='nv-av'>📢</span>")
-      + "<span class='tx'><b>" + esc(c.nombre) + (c.mio ? " <span style='color:var(--esmeralda)'>✓</span>" : '') + "</b><small>" + esc(sub) + "</small></span>"
-      + (c.mio ? '' : c.sigo ? "<span class='nv-seguir on'>Siguiendo</span>" : "<button type='button' class='nv-seguir' data-seguir='" + esc(c.id) + "'>Seguir</button>") + "</a>"; }
+    return "<div class='nv-fila lk'>" + (c.foto ? "<span class='nv-av'><img src='" + esc(c.foto) + "' alt='' loading='lazy'></span>" : "<span class='nv-av'><i class=jgi-megafono></i></span>")
+      + "<a class='tx' href='/canales/" + encodeURIComponent(c.id) + "'><b>" + esc(c.nombre) + (c.mio ? " <span style='color:var(--esmeralda)'>✓</span>" : '') + "</b><small>" + esc(sub) + "</small></a>"
+      + (c.mio ? '' : c.sigo ? "<span class='nv-seguir on'>Siguiendo</span>" : "<button type='button' class='nv-seguir' data-seguir='" + esc(c.id) + "'>Seguir</button>") + "</div>"; }
   function pintar(d){ window.NV_CAN_D = d; var ok = function(c){ return !q || (c.nombre + ' ' + c.descripcion).toLowerCase().indexOf(q) >= 0; };
     var mis = d.canales.filter(function(c){ return c.mio && ok(c); }), sigo = d.canales.filter(function(c){ return c.sigo && !c.mio && ok(c); }), desc = d.canales.filter(function(c){ return !c.sigo && !c.mio && ok(c); });
     var h = '';
-    if(!d.canales.length) h = "<div class='nv-card'><div class='nv-vacio'><span class='em'>📢</span>Aún no hay canales. Crea el primero para difundir novedades a tus seguidores.</div></div>";
+    if(!d.canales.length) h = "<div class='nv-card'><div class='nv-vacio'><span class='em'><i class=jgi-megafono></i></span>Aún no hay canales. Crea el primero para difundir novedades a tus seguidores.</div></div>";
     else if(!mis.length && !sigo.length && !desc.length) h = "<div class='nv-card'><div class='nv-vacio'>No hay canales que coincidan con «" + esc(q) + "».</div></div>";
     [['Mis canales', mis], ['Siguiendo', sigo], ['Descubrir canales', desc]].forEach(function(s){ if(!s[1].length) return; h += "<div class='nv-sec'><span>" + s[0] + "</span></div><div class='nv-card'>" + s[1].map(fila).join('') + "</div>"; });
     document.getElementById('nvCanales').innerHTML = h; }
@@ -1465,8 +1469,9 @@ def pagina_canales(request: Request) -> HTMLResponse:
         return _sin_login(request, "/canales", "Canales", "Seguir y crear canales")
     yo = _low(ses["email"])
     cfg = {"cache": _clave_cache(yo, "canales"), "inicial": datos_canales(yo)}
-    cuerpo = (_CSS + "<div class='nv-wrap'><div class='nv-top'><h1>Canales</h1><a class='btn' href='/canales/nuevo'>＋ Crear canal</a></div>"
-              "<input class='nv-buscar' id='nvBuscar' type='search' placeholder='Buscar' autocomplete='off'>"
+    cuerpo = (_CSS + "<div class='nv-wrap ancha'><div class='nv-top'><h1>Canales</h1>"
+              f"<a class='btn' href='/canales/nuevo'>{_ic('mas')} Crear canal</a></div>"
+              "<input class='nv-buscar' id='nvBuscar' type='search' aria-label='Buscar canales' placeholder='Buscar' autocomplete='off'>"
               "<div id='nvCanales'></div><p style='margin-top:18px'><a href='/novedades'>‹ Volver a Novedades</a></p></div>"
               + f"<script>window.NV_CAN = {_js(cfg)};</script>" + _JS_COMUN + _JS_CANALES)
     return ui.shell("Canales", cuerpo, sesion=ses, titulo_tab=f"Canales · {MARCA}")
@@ -1500,13 +1505,13 @@ _JS_FORM_CANAL = r"""<script>
 def _form_canal(ses: dict, c: dict | None) -> HTMLResponse:
     """`crear_canal_screen.dart` / `editar_canal_screen.dart`."""
     foto = (c or {}).get("foto_url") or ""
-    av = f"<img src='{e(foto)}' alt=''>" if foto else "📢"
+    av = f"<img src='{e(foto)}' alt=''>" if foto else f"{_ic('megafono')}"
     titulo = "Editar canal" if c else "Crear canal"
     cuerpo = (_CSS + f"<div class='nv-wrap' style='max-width:600px'><div class='nv-top'><h1>{titulo}</h1>"
               f"<a class='btn sec' href='{'/canales/' + quote(c['id']) if c else '/canales'}'>Cancelar</a></div><div class='panel'>"
               "<input type='file' id='nvFotoIn' accept='image/*' hidden>"
               f"<div class='nv-foto-edit'><span class='nv-av' id='nvFotoAv' role='button' aria-label='Foto del canal'>{av}</span>"
-              "<button type='button' class='btn sec' id='nvFotoBtn'>📷 Foto del canal</button></div>"
+              f"<button type='button' class='btn sec' id='nvFotoBtn'>{_ic('camara')} Foto del canal</button></div>"
               "<label class='nv-lbl' for='nvNombre'>Nombre del canal</label>"
               f"<input class='nv-campo' id='nvNombre' maxlength='{CANAL_NOMBRE_MAX}' placeholder='Ej. {MARCA} San Borja' value='{e((c or {}).get('nombre') or '')}'>"
               "<small class='nv-ayuda' id='nvNombreC' style='display:block;text-align:right'></small>"
@@ -1514,8 +1519,8 @@ def _form_canal(ses: dict, c: dict | None) -> HTMLResponse:
               f"<textarea class='nv-campo' id='nvDesc' maxlength='{CANAL_DESC_MAX}' placeholder='¿De qué trata tu canal?'>{e((c or {}).get('descripcion') or '')}</textarea>"
               "<small class='nv-ayuda' id='nvDescC' style='display:block;text-align:right'></small>"
               + ("" if c else "<p class='nv-ayuda'>Tú serás el administrador. Solo tú publicas; los seguidores ven tus novedades y pueden reaccionar.</p>")
-              + f"<div class='nv-acc'><button type='button' class='btn lg' id='nvGuardar'>{'Guardar cambios' if c else '📢 Crear canal'}</button></div></div></div>"
-              + f"<script>window.NV_FC = {json.dumps({'id': (c or {}).get('id') or ''})};</script>" + _JS_COMUN + _JS_FORM_CANAL)
+              + f"<div class='nv-acc'><button type='button' class='btn lg' id='nvGuardar'>{'Guardar cambios' if c else 'Crear canal'}</button></div></div></div>"
+              + f"<script>window.NV_FC = {ui.json_js({'id': (c or {}).get('id') or ''})};</script>" + _JS_COMUN + _JS_FORM_CANAL)
     return ui.shell(titulo, cuerpo, sesion=ses, titulo_tab=f"{titulo} · {MARCA}")
 
 
@@ -1617,17 +1622,17 @@ _JS_CANAL = r"""<script>
 (function(){
   var U = window.NVU, C = window.NV_CD, esc = U.esc, $ = function(id){ return document.getElementById(id); };
   var VISTO = C.cacheVisto, EMOJIS = C.emojis, D = null;
-  function cab(c){ var h = "<div class='nv-card nv-canal-cab'>" + (c.foto ? "<span class='nv-av'><img src='" + esc(c.foto) + "' alt=''></span>" : "<span class='nv-av'>📢</span>")
+  function cab(c){ var h = "<div class='nv-card nv-canal-cab'>" + (c.foto ? "<span class='nv-av'><img src='" + esc(c.foto) + "' alt=''></span>" : "<span class='nv-av'><i class=jgi-megafono></i></span>")
       + "<h1>" + esc(c.nombre) + "</h1><div class='nv-ayuda'>Canal · " + c.seguidores + " seguidor" + (c.seguidores === 1 ? '' : 'es') + "</div>" + (c.descripcion ? "<p>" + esc(c.descripcion) + "</p>" : '');
-    if(c.mio) h += "<span class='nv-admin'>Eres el administrador</span><div class='nv-acc' style='justify-content:center'><a class='btn sec' href='/canales/" + encodeURIComponent(c.id) + "/editar'>✏️ Editar canal</a></div>";
-    else h += "<div class='nv-acc' style='justify-content:center'><button type='button' class='btn" + (c.sigo ? ' sec' : '') + "' id='nvSeguir'>" + (c.sigo ? '✓ Siguiendo' : '＋ Seguir') + "</button></div>";
+    if(c.mio) h += "<span class='nv-admin'>Eres el administrador</span><div class='nv-acc' style='justify-content:center'><a class='btn sec' href='/canales/" + encodeURIComponent(c.id) + "/editar'><i class=jgi-lapiz></i> Editar canal</a></div>";
+    else h += "<div class='nv-acc' style='justify-content:center'><button type='button' class='btn" + (c.sigo ? ' sec' : '') + "' id='nvSeguir'>" + (c.sigo ? '✓ Siguiendo' : pcgIcono('mas', 16) + ' Seguir') + "</button></div>";
     return h + "</div>"; }
   function post(p){ var r = p.reacc, h = "<div class='nv-post' data-post='" + esc(p.id) + "'>";
     if(p.tipo === 'foto' && p.media) h += "<img src='" + esc(p.media) + "' alt='' loading='lazy'>";
     if(p.tipo === 'video' && p.media) h += "<video src='" + esc(p.media) + "#t=0.1' controls playsinline preload='metadata'></video>";
     if(p.texto) h += "<div class='t'>" + U.enlaces(p.texto) + "</div>";
     h += "<div class='pie'>" + (r.total ? "<span class='nv-reac" + (r.mia ? ' mia' : '') + "'>" + esc(r.emojis.join('')) + ' ' + r.total + "</span>" : '')
-      + "<button type='button' class='nv-reac" + (r.mia ? ' mia' : '') + "' data-reac='" + esc(p.id) + "' aria-label='Reaccionar'>" + (r.mia ? esc(r.mia) : '🙂 Reaccionar') + "</button><span class='sp'></span><span>" + esc(U.hora(p.creado)) + "</span>"
+      + "<button type='button' class='nv-reac" + (r.mia ? ' mia' : '') + "' data-reac='" + esc(p.id) + "' aria-label='Reaccionar'>" + (r.mia ? esc(r.mia) : '<i class=jgi-saludo></i> Reaccionar') + "</button><span class='sp'></span><span>" + esc(U.hora(p.creado)) + "</span>"
       + (D.canal.mio ? "<button type='button' class='nv-borrar' data-borrar='" + esc(p.id) + "'>Eliminar</button>" : '') + "</div></div>";
     return h; }
   function pintar(d){ D = d; var h = cab(d.canal);
@@ -1661,8 +1666,8 @@ _JS_CANAL = r"""<script>
         if(f.size > C.videoMax) return pcgAvisar({titulo: 'Video muy pesado', mensaje: 'Graba uno más corto.'}); blob = f; tipoB = f.type || 'video/mp4'; }
       else { try{ blob = await U.comprimir(f); tipoB = 'image/jpeg'; }catch(e){ return pcgAvisar({titulo: 'Foto no válida', mensaje: 'Elige una imagen JPG o PNG.'}); } }
       url = URL.createObjectURL(blob);
-      var h = (video ? "<video src='" + url + "' controls playsinline style='width:100%;max-height:50vh;border-radius:12px;background:#111'></video>" : "<img src='" + url + "' alt='' style='width:100%;max-height:50vh;object-fit:contain;border-radius:12px;background:#111'>")
-        + "<input class='nv-campo' id='nvCap' maxlength='1000' placeholder='Añade una descripción…'>";
+      var h = (video ? "<video src='" + url + "' controls playsinline style='width:100%;max-height:50vh;border-radius:12px;background:#1B2140'></video>" : "<img src='" + url + "' alt='' style='width:100%;max-height:50vh;object-fit:contain;border-radius:12px;background:#1B2140'>")
+        + "<input class='nv-campo' id='nvCap' aria-label='Descripción' maxlength='1000' placeholder='Añade una descripción…'>";
       var cap = '', pr = pcgConfirmar({titulo: video ? 'Publicar video' : 'Publicar foto', icono: video ? '🎥' : '📷', confirmar: 'Publicar', cancelar: 'Cancelar', html: h});
       var ci = $('nvCap'); ci.addEventListener('input', function(){ cap = ci.value; });
       if(!(await pr)) return; pcgCargando(video ? 'Subiendo tu video…' : 'Subiendo tu foto…');
@@ -1701,9 +1706,9 @@ def pagina_canal(request: Request, canal_id: str) -> HTMLResponse:
     escribir = ""
     if c["owner_email"] == yo:
         escribir = ("<div class='nv-escribir'><input type='file' id='nvPubFoto' accept='image/*' hidden><input type='file' id='nvPubVid' accept='video/mp4,video/quicktime,video/*' hidden>"
-                    "<button type='button' class='ico' id='nvBtnFoto' aria-label='Publicar foto'>📷</button>"
-                    "<button type='button' class='ico' id='nvBtnVid' aria-label='Publicar video'>🎥</button>"
-                    f"<textarea id='nvPubTxt' rows='1' maxlength='{POST_TEXTO_MAX}' placeholder='Escribe…'></textarea>"
+                    f"<button type='button' class='ico' id='nvBtnFoto' aria-label='Publicar foto'>{_ic('camara')}</button>"
+                    f"<button type='button' class='ico' id='nvBtnVid' aria-label='Publicar video'>{_ic('video')}</button>"
+                    f"<textarea id='nvPubTxt' aria-label='Texto de la publicación' rows='1' maxlength='{POST_TEXTO_MAX}' placeholder='Escribe…'></textarea>"
                     "<button type='button' class='env' id='nvPubEnv'>Publicar</button></div>")
     cuerpo = (_CSS + "<div class='nv-wrap'><p style='margin:0 0 8px'><a href='/canales'>‹ Canales</a></p><div id='nvCanal'></div>" + escribir + "</div>"
               + f"<script>window.NV_CD = {_js(cfg)};</script>" + _JS_COMUN + _JS_CANAL)

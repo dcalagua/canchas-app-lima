@@ -60,8 +60,9 @@ import empresa
 from db import pg
 from pagos import culqi
 from pagos.stock_productos import apartar_unidad, devolver_unidad  # noqa: F401 (tests los monkeypatchean aquí)
-from web import catalogos, datos, sesion, ui
+from web import catalogos, datos, miniaturas, sesion, ui
 from web.router import PLAY_URL, _moneda_de, _no_encontrada, _pago_web_disponible, _pasarela_web
+from web.jugador_ui import ic as _ic  # íconos de línea (rediseño v3)
 from config import MARCA  # noqa: E402 — nombre y dominio de marca (un solo lugar)
 
 router = APIRouter()
@@ -279,13 +280,25 @@ def _a_entrar(ruta: str) -> HTMLResponse:
     return HTMLResponse("", status_code=302, headers={"Location": f"/entrar?volver={quote(ruta, safe='')}"})
 
 
+# Ícono de línea por categoría (el emoji del catálogo sigue para la app y los textos).
+_IC_CAT = {"raquetas": "tenis", "pelotas": "futbol", "indumentaria": "etiqueta", "calzado": "etiqueta",
+           "accesorios": "bodega", "nutricion": "cafeteria", "otros": "paquete"}
+
+
 def _cat(clave: str) -> tuple[str, str]:
-    return catalogos.CATEGORIAS_PRODUCTO.get(clave or "otros", catalogos.CATEGORIAS_PRODUCTO["otros"])
+    """(nombre, ícono SVG) de la categoría."""
+    clave = clave if clave in catalogos.CATEGORIAS_PRODUCTO else "otros"
+    return catalogos.CATEGORIAS_PRODUCTO[clave][0], _ic(_IC_CAT.get(clave, "paquete"))
 
 
-def _foto_producto(p: dict, clase: str = "ph") -> str:
+def _foto_producto(p: dict, clase: str = "ph", grande: bool = False) -> str:
+    """Foto del producto como MINIATURA (`web/miniaturas.py`): la tarjeta del
+    feed pide ~480 px; la ficha (`grande`) ~960 px y con prioridad."""
     if (p.get("foto_url") or "").startswith("http"):
-        return f"<img src='{e(p['foto_url'])}' alt='{e(p.get('nombre'))}' loading='lazy'>"
+        if grande:
+            return miniaturas.img(p["foto_url"], p.get("nombre") or "", w=960,
+                                  sizes="(max-width: 600px) 100vw, 560px", prioridad=True)
+        return miniaturas.img(p["foto_url"], p.get("nombre") or "", sizes="(max-width: 560px) 46vw, 220px")
     return f"<span class='{clase}'>{_cat(p.get('categoria'))[1]}</span>"
 
 
@@ -301,24 +314,26 @@ def _stock_txt(p: dict) -> str:
 _CSS = """<style>
 .mk-h{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin:22px 0 6px}
 .mk-h h1{margin:0}.mk-h .acc{display:flex;gap:8px;flex-wrap:wrap}.mk-h .acc .btn{padding:10px 16px;font-size:14px}
-.mk-busca{position:relative;margin:14px 0 10px;max-width:640px}.mk-busca input{padding-left:42px;border-radius:999px;background:var(--gris);border-color:transparent}
+.mk-busca{position:relative;margin:14px 0 10px}.mk-busca input{padding-left:42px;border-radius:999px;background:var(--gris);border-color:transparent}
 .mk-busca span{position:absolute;left:15px;top:50%;transform:translateY(-50%);opacity:.6}
 .mk-cats{display:flex;gap:8px;overflow-x:auto;padding:4px 0 10px;scrollbar-width:none}.mk-cats::-webkit-scrollbar{display:none}
-.mk-cats .chip{flex:none}.mk-cats .chip.sel{background:var(--noche);color:#fff;border-color:var(--noche)}
-.mk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(170px,100%),1fr));gap:22px 16px;margin-top:10px}
+.mk-cats .chip{flex:none}.mk-cats .chip.sel{background:#E3E8FF;color:#2442C4;border-color:#3056ED}
+.mk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(220px,100%),1fr));gap:24px 20px;margin-top:10px}
 @media(max-width:560px){.mk-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 12px}}
 .mk-card{display:block;color:inherit;text-decoration:none;min-width:0}
 .mk-card .f{position:relative;aspect-ratio:1;border-radius:14px;overflow:hidden;background:var(--gris);display:flex;align-items:center;justify-content:center}
 .mk-card .f img{width:100%;height:100%;object-fit:cover;transition:transform .3s}.mk-card:hover .f img{transform:scale(1.03)}
-.mk-card .ph{font-size:46px}.mk-card .tag{position:absolute;left:10px;top:10px;background:#fff;border-radius:999px;padding:4px 9px;font-size:11.5px;font-weight:800;box-shadow:0 1px 4px rgba(0,0,0,.12)}
+.mk-card .ph{font-size:46px}.mk-card .tag{position:absolute;left:10px;top:10px;background:#fff;border-radius:999px;padding:4px 9px;font-size:12px;font-weight:800;box-shadow:0 1px 4px rgba(0,0,0,.12)}
 .mk-card .tag.agot{background:var(--bad-bg);color:var(--bad-fg)}
 .mk-card b.n{display:block;margin-top:9px;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mk-card .pr{font-weight:800;font-size:15px;margin-top:1px}.mk-card .vd{display:flex;gap:4px;align-items:center;color:var(--tenue);font-size:12.5px;margin-top:2px;min-width:0}
 .mk-card .vd span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.vok{color:var(--esmeralda);font-weight:800;flex:none}
-#mkGrid{padding-bottom:70px}.mk-vacio{text-align:center;padding:60px 16px;color:var(--tenue)}.mk-vacio .em{font-size:52px}.mk-vacio b{display:block;color:var(--noche);font-size:18px;margin-top:8px}
+#mkGrid{padding-bottom:70px}.mk-vacio{text-align:center;padding:60px 16px;color:var(--tenue)}.mk-vacio .em{font-size:52px}.mk-vacio .acciones{justify-content:center}.mk-vacio .acciones .btn{margin:0;flex:none}.mk-vacio b{display:block;color:var(--noche);font-size:18px;margin-top:8px}
 .mk-fab{position:fixed;right:20px;bottom:22px;z-index:25;box-shadow:var(--sombra2);border-radius:999px!important;padding:13px 20px!important}
 .mk-foto{aspect-ratio:1;border-radius:var(--r-lg);overflow:hidden;background:var(--gris);display:flex;align-items:center;justify-content:center;max-width:560px}
 .mk-foto img{width:100%;height:100%;object-fit:cover}.mk-foto .ph{font-size:80px}
+/* escritorio: foto, nombre, precio y vendedor se ven sin bajar */
+@media(min-width:901px){.mk-foto{aspect-ratio:4/3;max-height:440px;max-width:none;width:100%;border-radius:18px}}
 .mk-vend{display:flex;gap:12px;align-items:center;padding:14px 0;border-top:1px solid var(--trazo);border-bottom:1px solid var(--trazo);margin-top:18px}
 .mk-av{flex:none;width:46px;height:46px;border-radius:50%;background:var(--teal);color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center;overflow:hidden;font-size:18px}
 .mk-av img{width:100%;height:100%;object-fit:cover}
@@ -333,7 +348,7 @@ _CSS = """<style>
 .bono{background:#fff;border:1px solid var(--trazo);border-radius:16px;padding:16px;margin-bottom:12px;box-shadow:var(--sombra);min-width:0}
 .bono .cab{display:flex;gap:12px;align-items:center}.bono .ic{flex:none;width:44px;height:44px;border-radius:12px;background:var(--tinte);display:flex;align-items:center;justify-content:center;font-size:22px}
 .bono.sin .ic{background:var(--gris)}.bono .tx{flex:1;min-width:0}.bono .tx b{display:block;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.barra{height:8px;border-radius:8px;background:#EEF1EF;overflow:hidden;margin-top:12px}.barra i{display:block;height:100%;background:var(--teal);border-radius:8px}
+.barra{height:8px;border-radius:8px;background:#F6F8FC;overflow:hidden;margin-top:12px}.barra i{display:block;height:100%;background:var(--teal);border-radius:8px}
 .bono.sin .barra i{background:#B7C0C6}.bono .fila{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:8px;font-size:13.5px}
 .bono .fila b{color:var(--teal)}.bono.sin .fila b{color:var(--tenue)}
 .pack{display:flex;gap:12px;align-items:center;border:1px solid var(--trazo);border-radius:16px;padding:14px;margin-top:10px;background:#fff;min-width:0}
@@ -341,7 +356,7 @@ _CSS = """<style>
 .pack .tx{flex:1;min-width:0}.pack .tx b{display:block}.pack .btn{flex:none;padding:10px 14px;font-size:14px}
 .pack.sel{box-shadow:0 0 0 2px var(--esmeralda);border-color:transparent}
 .saldo{display:flex;gap:8px;align-items:center;background:var(--tinte);color:var(--teal);font-weight:800;border-radius:14px;padding:12px 14px;margin-top:12px}
-.mk-wrap{max-width:760px}
+.mk-wrap{max-width:960px;margin:0 auto}
 </style>"""
 
 
@@ -354,7 +369,7 @@ def _js_culqi(cfg: dict) -> str:
     from web import pago_hospedado as ph
     hosp = bool(cfg.get("pasarela")) and cfg.get("pasarela") != "culqi"
     return (("" if hosp else "<script src='https://checkout.culqi.com/js/v4'></script>")
-            + "<script>window.__mk=" + json.dumps(cfg, ensure_ascii=False) + ";</script><script>"
+            + "<script>window.__mk=" + ui.json_js(cfg, ensure_ascii=False) + ";</script><script>"
             + (sesion.JS_SESION if sesion.activo() else "") + (ph.JS_IR_PASARELA if hosp else "") + (r"""
 (function(){
   var C = window.__mk, $ = function(id){ return document.getElementById(id); };
@@ -386,7 +401,7 @@ def _js_culqi(cfg: dict) -> str:
       Culqi.settings({ title: '⟦MARCA⟧', currency: 'PEN', amount: montoC });
       Culqi.options({ lang: 'es', installments: false,
         paymentMethods: { yape: m === 'yape', tarjeta: m === 'tarjeta', bancaMovil: false, agente: false, billetera: false, cuotealo: false },
-        style: { logo: '', bannerColor: '#0F1B2D', buttonBackground: '#0E8F67', buttonText: 'Pagar', buttonTextColor: '#FFFFFF' } });
+        style: { logo: '', bannerColor: '#1B2140', buttonBackground: '#3056ED', buttonText: 'Pagar', buttonTextColor: '#FFFFFF' } });
       window.culqi = function(){
         if(Culqi.token){
           var body = Object.assign({token: Culqi.token.id, medio: (Culqi.token.iin && Culqi.token.iin.card_brand) ? 'tarjeta' : 'yape'}, C.cuerpo || {});
@@ -426,8 +441,8 @@ def pagina_marketplace(request: Request) -> HTMLResponse:
     ok = verificados([p["vendedor_email"] for p in prods])
     presentes = {p.get("categoria") or "otros" for p in prods}
     chips = "<button type='button' class='chip sel' data-cat=''>Todo</button>" + "".join(
-        f"<button type='button' class='chip' data-cat='{e(k)}'>{em} {e(n)}</button>"
-        for k, (n, em) in catalogos.CATEGORIAS_PRODUCTO.items() if k in presentes)
+        f"<button type='button' class='chip' data-cat='{e(k)}'>{_cat(k)[1]} {e(n)}</button>"
+        for k, (n, _em) in catalogos.CATEGORIAS_PRODUCTO.items() if k in presentes)
     tarjetas = []
     for p in prods:
         sim = _sim(p.get("moneda"))
@@ -444,18 +459,20 @@ def pagina_marketplace(request: Request) -> HTMLResponse:
             + ("<em class='vok' title='Vendedor verificado'>✓</em>" if p["vendedor_email"].lower() in ok else "")
             + "</div></a>")
     grid = (f"<div class='mk-grid' id='mkGrid'>{''.join(tarjetas)}</div>"
-            "<div class='mk-vacio' id='mkNada' style='display:none'><div class='em'>🔎</div><b>Sin resultados</b>Prueba con otra palabra o categoría.</div>"
+            f"<div class='mk-vacio' id='mkNada' style='display:none'><div class='em'>{_ic('lupa')}</div><b>Sin resultados</b>Prueba con otra palabra o categoría.</div>"
             if tarjetas else
-            "<div class='mk-vacio'><div class='em'>🏪</div><b>Aún no hay productos</b>"
-            "Cuando los locales publiquen raquetas, pelotas y más, aparecerán aquí.</div>")
+            f"<div class='mk-vacio'><div class='em'>{_ic('tienda')}</div><b>Aún no hay productos</b>"
+            "Cuando los locales y jugadores verificados publiquen raquetas, pelotas y más, aparecerán aquí."
+            "<div class='acciones'><a class='btn' href='/anfitrion/tienda'>Publicar producto</a></div></div>")
     cuerpo = (_CSS
               + f"<div class='mk-h'><div><h1>Marketplace {MARCA}</h1>"
               "<p class='sub'>Raquetas, pelotas e indumentaria de los locales y jugadores verificados. Pagas seguro y coordinas la entrega con el vendedor.</p></div>"
-              "<div class='acc'><a class='btn sec' href='/mis-ordenes'>🛍️ Mis compras</a></div></div>"
-              "<div class='mk-busca'><span>🔍</span><input id='mkQ' type='search' placeholder='Buscar producto o vendedor…' autocomplete='off' maxlength='60'></div>"
+              f"<div class='acc'><a class='btn sec' href='/mis-ordenes'>{_ic('tienda')} Mis compras</a>"
+              f"<a class='btn mk-vender' href='/anfitrion/tienda'>{_ic('mas')} Vender</a></div></div>"
+              f"<div class='mk-busca'><span>{_ic('lupa')}</span><input id='mkQ' type='search' aria-label='Buscar producto o vendedor' placeholder='Buscar producto o vendedor…' autocomplete='off' maxlength='60'></div>"
               + (f"<div class='mk-cats' id='mkCats'>{chips}</div>" if prods else "")
               + grid
-              + "<a class='btn mk-fab' href='/anfitrion/tienda'>🏷️ Vender</a>"
+              + f"<a class='btn mk-fab' href='/anfitrion/tienda'>{_ic('etiqueta')} Vender</a>"
               + r"""<script>(function(){
   var q = document.getElementById('mkQ'), cat = '', cards = [].slice.call(document.querySelectorAll('.mk-card'));
   var u = new URLSearchParams(location.search); if(u.get('q')) q.value = u.get('q'); cat = u.get('cat') || '';
@@ -492,7 +509,7 @@ def pagina_producto(request: Request, producto_id: str) -> HTMLResponse:
     precio = _monto(sim, p["precio"])
     av = (f"<img src='{e(perf['foto_url'])}' alt='' referrerpolicy='no-referrer'>" if perf.get("foto_url")
           else e((vend[:1] or "?").upper()))
-    ficha = (f"<div class='mk-foto'>{_foto_producto(p)}</div>"
+    ficha = (f"<div class='mk-foto'>{_foto_producto(p, grande=True)}</div>"
              f"<h1 style='margin-top:16px'>{e(p.get('nombre'))}</h1>"
              f"<div style='font-size:24px;font-weight:800;color:var(--esmeralda);margin-top:4px'>{e(precio)}</div>"
              f"<div style='display:flex;gap:8px;flex-wrap:wrap;margin-top:8px'><span class='pill'>{cat_em} {e(cat_n)}</span>"
@@ -501,7 +518,7 @@ def pagina_producto(request: Request, producto_id: str) -> HTMLResponse:
              + (f"<p style='margin-top:16px;line-height:1.55;white-space:pre-line'>{e(p.get('descripcion'))}</p>" if p.get("descripcion") else "")
              + f"<div class='mk-vend'><div class='mk-av'>{av}</div><div style='flex:1;min-width:0'><div class='sub' style='margin:0;font-size:12.5px'>Vendedor</div>"
              f"<b>{e(vend)}</b>" + (" <span class='vok'>Vendedor verificado ✓</span>" if verif else "") + "</div></div>"
-             f"<div class='mk-prot'><span>🛡️</span><span>Pago protegido por {MARCA}: el vendedor recibe tu pago recién cuando confirmas que te llegó el producto. "
+             f"<div class='mk-prot'><span>{_ic('escudo')}</span><span>Pago protegido por {MARCA}: el vendedor recibe tu pago recién cuando confirmas que te llegó el producto. "
              "Después de pagar coordinas la entrega con el vendedor.</span></div>")
     puede = _pago_web_disponible(iso) and p["precio"] >= 1
     from web import pago_hospedado as ph
@@ -531,26 +548,28 @@ def pagina_producto(request: Request, producto_id: str) -> HTMLResponse:
             panel = ("<div class='panel'><div class='sub' style='margin:0'>Total a pagar</div>"
                      f"<div style='font-size:26px;font-weight:800;margin-top:2px'>{e(precio)}</div>"
                      f"<div class='sub' style='margin-top:2px;font-size:13.5px'>{e(p.get('nombre'))} · 1 unidad</div>"
-                     + login
-                     + f"<div style='margin-top:14px'>{ph.selector(pas) if hosp else ui.selector_medio_pago()}</div>"
-                     f"<div style='margin-top:14px'><button class='btn lg' data-pagar>Comprar · {e(precio)}</button></div>"
-                     "<div class='estado bad' id='mkErr'></div>"
+                     # Sin sesión no hay "Comprar" ni medio de pago: primero, iniciar sesión.
+                     + (login or f"<div style='margin-top:14px'>{ph.selector(pas) if hosp else ui.selector_medio_pago()}</div>"
+                        f"<div style='margin-top:14px'><button class='btn lg' data-pagar>Comprar · {e(precio)}</button></div>"
+                        "<div class='estado bad' id='mkErr'></div>") +
                      f"<div class='sub' style='font-size:12.5px;margin-top:12px'>Al pagar, la compra queda en Mis compras (web y app). Dudas: "
                      f"<a href='mailto:{e(empresa.valores()['empresa_correo'])}'>{e(empresa.valores()['empresa_correo'])}</a>.</div></div>")
             barra = (f"<div class='barra-fija'><div><div class='sub' style='font-size:12px;margin:0'>Total</div><div class='t'>{e(precio)}</div></div>"
-                     f"{ui.medio_pago_mini(pas)}<button class='btn' data-pagar>Comprar</button></div>")
+                     + ("<a class='btn' href='#loginBox'>Inicia sesión</a></div>" if login else
+                        f"{ui.medio_pago_mini(pas)}<button class='btn' data-pagar>Comprar</button></div>"))
     cuerpo = (_CSS + "<div style='padding-top:18px'><a class='sub' href='/marketplace' style='text-decoration:none'>‹ Marketplace</a></div>"
               f"<div class='dos' style='margin-top:10px'><div>{ficha}</div><aside class='resumen'>{panel}</aside></div>{barra}")
     head = ""
-    if barra:
+    if barra and login:
+        head = sesion.GIS_SCRIPT
+        cuerpo += f"<script>{sesion.JS_SESION}</script>"
+    elif barra:
         cfg = {"url": "/web/marketplace/comprar", "cuerpo": {"producto_id": p["id"]}, "moneda": sim, "monto": round(p["precio"], 2),
                "linea": e(p.get("nombre")), "pk": "" if hosp else config.CULQI_PUBLIC_KEY, "login": sesion.activo(), "sesion": bool(ses),
                "pasarela": pas, "pasarelaNombre": ph.nombre_pasarela(pas) if hosp else "", "urlPasarela": "/web/marketplace/comprar-pasarela",
                "boton": f"Comprar · {precio}", "cargando": "Confirmando tu compra…",
                "nota": "El vendedor recibe el pago cuando confirmes que te llegó."}
         cuerpo += _js_culqi(cfg)
-        if sesion.activo() and not ses:
-            head = sesion.GIS_SCRIPT
     return ui.shell(p.get("nombre") or "Producto", cuerpo, sesion=ses, con_barra=bool(barra), extra_head=head,
                     desc=f"{p.get('nombre')} · {precio} · Marketplace {MARCA}",
                     og_image=p.get("foto_url") or "/marca/logo-og.png")
@@ -674,11 +693,11 @@ def venta_pagada(*, producto_id: str, producto_nombre: str, vendedor: str, vende
 # ── 3) MIS COMPRAS (órdenes con escrow) ──────────────────────────────────────
 
 _ESTADOS = {
-    "pagado": ("Pagado · retenido", "warn", "🛍️"),
-    "entregado": ("Entregado · por confirmar", "", "📦"),
-    "recibido": ("Completado · liberado", "ok", "✅"),
-    "disputado": ("En disputa", "bad", "⚠️"),
-    "reembolsado": ("Reembolsado", "gris", "↩️"),
+    "pagado": ("Pagado · retenido", "warn", f"{_ic('tienda')}"),
+    "entregado": ("Entregado · por confirmar", "", f"{_ic('paquete')}"),
+    "recibido": ("Completado · liberado", "ok", f"{_ic('check')}"),
+    "disputado": ("En disputa", "bad", f"{_ic('alerta')}"),
+    "reembolsado": ("Reembolsado", "gris", f"{_ic('deshacer')}"),
 }
 
 
@@ -715,10 +734,10 @@ def pagina_mis_ordenes(request: Request, nueva: str = "") -> HTMLResponse:
     for v in ventas:
         prod = prods.get(v.get("producto_id") or "")
         sim = _moneda_de_venta(v, prod)
-        et, cls, em = _ESTADOS.get(v["estado"], (v["estado"], "gris", "🧾"))
+        et, cls, em = _ESTADOS.get(v["estado"], (v["estado"], "gris", f"{_ic('recibo')}"))
         es_bono = not v.get("producto_id") and str(v.get("producto_nombre") or "").startswith("Bono ")
-        foto = (f"<img src='{e(prod['foto_url'])}' alt=''>" if prod and (prod.get("foto_url") or "").startswith("http")
-                else ("🎟️" if es_bono else em))
+        foto = (miniaturas.img(prod["foto_url"], sizes=miniaturas.SIZES_MINI, dims=False) if prod and (prod.get("foto_url") or "").startswith("http")
+                else (f"{_ic('bono')}" if es_bono else em))
         vend = v.get("vendedor_nombre") or perf.get(v["vendedor_email"], {}).get("nombre") or "—"
         try:
             fecha = datetime.fromisoformat(v["creado_en"]).strftime("%d/%m/%Y")
@@ -727,8 +746,8 @@ def pagina_mis_ordenes(request: Request, nueva: str = "") -> HTMLResponse:
         cel = perf.get(v["vendedor_email"], {}).get("celular") or ""
         wa = _wa_de(cel, _PAIS_POR_ISO[_iso(sim)])
         coord = (ui.boton_whatsapp(f"Hola {vend}, te compré \"{v.get('producto_nombre')}\" en {MARCA}. ¿Coordinamos la entrega?",
-                                   etiqueta="💬 WhatsApp del vendedor", clase="btn sec", tel=wa) if wa and v["estado"] in ("pagado", "entregado", "disputado")
-                 else "<button type='button' class='btn sec' data-chat>💬 Chat en la app</button>")
+                                   etiqueta="WhatsApp del vendedor", clase="btn sec", tel=wa) if wa and v["estado"] in ("pagado", "entregado", "disputado")
+                 else f"<button type='button' class='btn sec' data-chat>{_ic('chat')} Chat en la app</button>")
         acciones = ""
         if v["estado"] in ("pagado", "entregado"):
             acciones = (f"<button type='button' class='btn' data-recibido='{v['id']}' data-prod='{e(v.get('producto_nombre'))}' data-vend='{e(vend)}'>✓ Confirmar recepción</button>"
@@ -746,10 +765,10 @@ def pagina_mis_ordenes(request: Request, nueva: str = "") -> HTMLResponse:
             f"<div class='mt'>{e(_monto(sim, v['monto_soles']))}</div></div>"
             f"<div class='pie'><span class='pill {cls}'>{em} {e(et)}</span><span class='esp'></span>{coord}</div>"
             + (f"<div class='pie'>{acciones}</div>" if acciones else "") + nota
-            + ("<div class='pie'><a class='btn sec' href='/mis-bonos'>🎟️ Ver mis bonos</a></div>" if es_bono else "")
+            + (f"<div class='pie'><a class='btn sec' href='/mis-bonos'>{_ic('bono')} Ver mis bonos</a></div>" if es_bono else "")
             + "</div>")
     lista = "".join(tarjetas) if tarjetas else (
-        "<div class='mk-vacio'><div class='em'>🛍️</div><b>Aún no tienes compras</b>"
+        f"<div class='mk-vacio'><div class='em'>{_ic('tienda')}</div><b>Aún no tienes compras</b>"
         "Cuando compres algo en el Marketplace, aquí confirmas la recepción para liberar el pago."
         "<div style='margin-top:14px'><a class='btn' href='/marketplace'>Ir al Marketplace</a></div></div>")
     aviso_nueva = ""
@@ -764,7 +783,7 @@ def pagina_mis_ordenes(request: Request, nueva: str = "") -> HTMLResponse:
               + f"<div style='margin-top:14px'>{lista}</div></div>"
               + ("<script>(function(){\n"
               "try{ var av = sessionStorage.getItem('pcg_aviso'); if(av){ var el = document.getElementById('avisoMk'); el.textContent = av; el.style.display = 'block'; sessionStorage.removeItem('pcg_aviso'); } }catch(e){}\n"
-              f"var PLAY = {json.dumps(PLAY_URL)};\n"
+              f"var PLAY = {ui.json_js(PLAY_URL)};\n"
               r"""document.querySelectorAll('[data-chat]').forEach(function(b){ b.addEventListener('click', function(){
   pcgConfirmar({titulo: 'Chat con el vendedor', mensaje: 'El chat para coordinar la entrega está en la app ⟦MARCA⟧, con la misma cuenta.', icono: '💬', confirmar: 'Abrir la app', cancelar: 'Ahora no'})
    .then(function(ok){ if(ok) window.open(PLAY, '_blank', 'noopener'); }); }); });
@@ -853,7 +872,7 @@ def pagina_mis_bonos(request: Request, nuevo: str = "") -> HTMLResponse:
         pct = 0 if b["horas_total"] <= 0 else round(100 * b["horas_usadas"] / b["horas_total"])
         queda = "Sin saldo" if sin else ("Te queda 1 h" if b["saldo"] == 1 else f"Te quedan {b['saldo']} h")
         tarjetas.append(
-            f"<div class='bono{' sin' if sin else ''}{' nueva' if b['id'] == nuevo else ''}'><div class='cab'><div class='ic'>🎟️</div>"
+            f"<div class='bono{' sin' if sin else ''}{' nueva' if b['id'] == nuevo else ''}'><div class='cab'><div class='ic'>{_ic('bono')}</div>"
             f"<div class='tx'><b>{e(b['club'])}</b><div class='sub' style='margin:0;font-size:13px'>Compraste {b['horas_total']} h · {e(_monto(sim, b['precio']))}</div></div></div>"
             f"<div class='barra'><i style='width:{pct}%'></i></div>"
             f"<div class='fila'><span class='sub' style='margin:0'>Usaste {b['horas_usadas']} de {b['horas_total']} h</span>"
@@ -862,9 +881,10 @@ def pagina_mis_bonos(request: Request, nuevo: str = "") -> HTMLResponse:
                f"<a class='btn sec' style='padding:9px 14px;font-size:13.5px' href='/reservar/{e(c['id'])}'>Ver el local</a></div>" if c else "")
             + "</div>")
     lista = "".join(tarjetas) if tarjetas else (
-        "<div class='mk-vacio'><div class='em'>🎟️</div><b>Aún no tienes bonos</b>"
-        "Compra un pack de horas en la ficha de una cancha y ahorra: pagas por adelantado y reservas descontando de tu bono.</div>")
-    aviso = ("<div class='estado ok'>¡Bono activado! 🎟️ Tus horas ya están disponibles.</div>" if nuevo and any(b["id"] == nuevo for b in bonos) else "")
+        f"<div class='mk-vacio'><div class='em'>{_ic('bono')}</div><b>Aún no tienes bonos</b>"
+        "Compra un pack de horas en la ficha de una cancha y ahorra: pagas por adelantado y reservas descontando de tu bono."
+        "<div class='acciones'><a class='btn' href='/canchas'>Explorar canchas</a></div></div>")
+    aviso = (f"<div class='estado ok'>¡Bono activado! {_ic('bono')} Tus horas ya están disponibles.</div>" if nuevo and any(b["id"] == nuevo for b in bonos) else "")
     cuerpo = (_CSS + "<div class='mk-wrap'><div class='mk-h'><div><h1>Mis bonos</h1>"
               "<p class='sub'>Paquetes de horas que compraste. Los pagaste una sola vez; al reservar con tu bono descuentas de aquí, sin volver a pagar.</p></div></div>"
               + aviso + f"<div style='margin-top:14px'>{lista}</div>"
@@ -901,15 +921,15 @@ def pagina_bonos_local(request: Request, cancha_id: str) -> HTMLResponse:
                f"data-linea='{e(titulo)} · {e(club)}'>{e(_monto(sim, o['precio']))}</button>" if (puede and o["precio"] >= 1)
                else f"<span style='font-weight:800'>{e(_monto(sim, o['precio']))}</span>")
         packs.append(f"<div class='pack'><div class='h'>{o['horas']}h</div><div class='tx'><b>{e(titulo)}</b>"
-                     f"<div class='sub' style='margin:0;font-size:13px'>{e(_monto(sim, ph))}/hora" + (f" · ahorras {ahorro} %" if ahorro > 0 else "") + "</div></div>"
+                     f"<div class='sub' style='margin:0;font-size:13px'>{e(_monto(sim, ph))}/hora" + (f" · <span style='white-space:nowrap'>ahorras {ahorro} %</span>" if ahorro > 0 else "") + "</div></div>"
                      f"{btn}</div>")
     if not ofertas:
-        cuerpo_packs = "<div class='mk-vacio'><div class='em'>🎟️</div><b>Este local aún no ofrece bonos</b>Cuando publique packs de horas aparecerán aquí.</div>"
+        cuerpo_packs = f"<div class='mk-vacio'><div class='em'>{_ic('bono')}</div><b>Este local aún no ofrece bonos</b>Cuando publique packs de horas aparecerán aquí.</div>"
     else:
         cuerpo_packs = "".join(packs)
     nota = ""
     if mio:
-        nota = "<div class='estado warn'>Son los packs de tu local: así los ven los jugadores. Se administran desde la app (Mis canchas → Bonos).</div>"
+        nota = "<div class='estado warn'>Son los packs de tu local: así los ven los jugadores. <a href='/anfitrion/bonos'>Administrar mis bonos ›</a></div>"
     elif ofertas and not _pago_web_disponible(iso):
         nota = (f"<div class='estado warn'>Este local cobra en {e(sim)}: el pago en línea en esa moneda aún no está disponible en la web. "
                 f"<a href='{PLAY_URL}'>Compra tu bono en la app</a>.</div>")
@@ -920,7 +940,7 @@ def pagina_bonos_local(request: Request, cancha_id: str) -> HTMLResponse:
     login = _login_box(f"/bonos/{cancha_id}", "Como en la app: el bono queda a tu nombre y lo ves en Mis bonos.") if (puede and not ses and ofertas) else ""
     cuerpo = (_CSS + "<div class='mk-wrap'>"
               f"<div style='padding-top:18px'><a class='sub' href='/reservar/{e(cancha_id)}' style='text-decoration:none'>‹ {e(club)}</a></div>"
-              "<div class='mk-h'><div><h1>🎟️ Bonos de horas</h1>"
+              f"<div class='mk-h'><div><h1>{_ic('bono')} Bonos de horas</h1>"
               f"<p class='sub'>{e(club)} · Paga por adelantado y ahorra: cada bono te da horas para reservar aquí.</p></div></div>"
               + (f"<div class='saldo'>✓ Tienes {saldo} {'hora' if saldo == 1 else 'horas'} de bono en este local</div>" if saldo > 0 else "")
               + nota + login + cuerpo_packs

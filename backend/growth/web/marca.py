@@ -5,9 +5,8 @@ contacto, términos, cancelaciones, privacidad y el Libro de Reclamaciones.
 Viven en `legal/home.html` (texto legal que edita el equipo sin tocar Python;
 los datos de la empresa van como marcadores `{{EMPRESA}}`, `{{RUC}}`, `{{CORREO}}`…
 que `empresa.rellenar` sustituye con lo configurado en la torre)
-y aquí se EXTRAEN y se ANIDAN dentro de la página tipo Airbnb: el CSS de esa
-página se re-escribe con el prefijo `.marca` para que no pise el sistema de
-diseño de `web/ui.py` (`.card`, `.grid`, `label`, `input`, …).
+y aquí se insertan debajo de las canchas: su CSS se re-escribe con el prefijo
+`.marca` para que no pise el sistema de diseño de `web/ui.py` (`.card`, `.grid`…).
 
 Culqi / INDECOPI revisan la URL raíz del comercio: razón social, RUC,
 contacto, catálogo con foto+precio+botón, términos, política de cancelación
@@ -24,12 +23,16 @@ import empresa
 
 _HOME = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "legal", "home.html")
 
-_INICIO = "<!-- QUÉ OFRECEMOS -->"
-_FIN = "<footer>"
-# Reglas que NO tienen sentido anidadas (las define ui.py para toda la página).
-_DESCARTAR = {"*", "html", "body", "header.nav", ".nav-in", ".wm", ".wm svg", "nav.links",
-              "nav.links a", "nav.links a:hover", "nav.links a.ctan", ".hero", ".hero .pill",
-              ".hero h1", ".hero p.lead", ".hero .cta.sec", "footer", "footer .wrap", "footer a"}
+
+def _precio_pro() -> str:
+    """Precio de referencia de Pro en Perú (el de la torre, `pro_precio_soles`;
+    la tarjeta dice "precios de referencia en Lima"). Antes iba fijo en el HTML."""
+    try:
+        from db.store import stores
+        v = float(str(stores.cfg("pro_precio_soles") or "12").replace(",", "."))
+    except (ValueError, TypeError):
+        v = 12.0
+    return f"S/ {int(v)}" if v == int(v) else f"S/ {v:.2f}"
 
 
 def _leer() -> str:
@@ -48,10 +51,6 @@ def _scope_bloque(css: str, prefijo: str) -> str:
         cuerpo = m.group(2).strip()
         keep = []
         for s in selectores:
-            if s == ":root":
-                continue  # los tokens ya los define ui.py con los mismos valores
-            if s in _DESCARTAR:
-                continue
             keep.append(f"{prefijo} {s}")
         if keep and cuerpo:
             out.append(f"{', '.join(keep)}{{{cuerpo}}}")
@@ -85,20 +84,14 @@ def scope_css(css: str, prefijo: str = ".marca") -> str:
     return "".join(out)
 
 
-def secciones() -> tuple[str, str, str]:
-    """(css_scoped, html_secciones, js) de la home de marca; vacíos si falta."""
+def secciones() -> tuple[str, str]:
+    """(css, html) de las secciones de comercio; vacíos si falta el archivo.
+    El Libro de Reclamaciones es el MISMO formulario de `/libro-de-reclamaciones`."""
+    from legal import router as legal
     doc = empresa.rellenar(_leer())
-    if not doc:
-        return "", "", ""
-    css = ""
     m = re.search(r"<style>(.*?)</style>", doc, flags=re.S)
-    if m:
-        css = scope_css(m.group(1))
-    a = doc.find(_INICIO)
-    b = doc.find(_FIN)
-    html = doc[a:b] if a >= 0 and b > a else ""
-    js = ""
-    for s in re.finditer(r"<script>(.*?)</script>", doc, flags=re.S):
-        if "lr-form" in s.group(1):
-            js = s.group(1)
-    return css, html, js
+    if not m:
+        return "", ""
+    html = (doc[m.end():].replace("{{PRO_PRECIO}}", _precio_pro()).replace("{{VIGENCIA}}", legal.VIGENCIA)
+            .replace("{{LIBRO_FORMULARIO}}", legal.libro_formulario()))
+    return scope_css(m.group(1)) + legal.LIBRO_CSS, html

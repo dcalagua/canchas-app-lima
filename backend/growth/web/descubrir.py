@@ -27,6 +27,7 @@ import urllib.request
 import config
 
 RADIO_M = 8000.0
+RADIO_OSM_MIN, RADIO_OSM_MAX = 5000.0, 30000.0
 TTL_SEG = 6 * 3600
 MAX_RESULTADOS = 60
 
@@ -118,7 +119,7 @@ def a_cancha(p: dict) -> dict | None:
     if not dep:
         return None
     fotos = [str(u) for u in (p.get("fotos") or []) if str(u).startswith("http")]
-    return {"id": f"gp_{pid}", "nombre": str(nombre), "direccion": p.get("formattedAddress") or "",
+    return {"id": f"gp_{pid}", "nombre": str(nombre), "direccion": _dir_legible(p.get("formattedAddress") or ""),
             "lat": lat, "lng": lng, "deporte": dep, "fotos": fotos[:3]}
 
 
@@ -369,7 +370,7 @@ def leer_cosecha(lat: float, lng: float, radio_m: float = RADIO_M) -> list[dict]
     for f in filas:
         if not f[0] or not f[1] or f[3] is None or f[4] is None:
             continue
-        out.append({"id": str(f[0]), "nombre": str(f[1]), "direccion": str(f[2] or ""),
+        out.append({"id": str(f[0]), "nombre": str(f[1]), "direccion": _dir_legible(str(f[2] or "")),
                     "lat": float(f[3]), "lng": float(f[4]), "deporte": str(f[5] or "futbol"),
                     "fotos": []})
     return out
@@ -400,13 +401,22 @@ def _celda(lat: float, lng: float) -> tuple[int, int]:
     return (math.floor(lat / 0.02), math.floor(lng / 0.02))
 
 
+def _radio_osm(radio_m: float) -> float:
+    try:
+        r = float(radio_m or 0)
+    except (TypeError, ValueError):
+        r = 0.0
+    return max(RADIO_OSM_MIN, min(RADIO_OSM_MAX, r)) if r > 0 else float(RADIO_M)
+
+
 def descubrir_cerca(lat: float, lng: float, region: str = "PE", fotos: bool = False,
-                    registradas: list[dict] | None = None) -> list[dict]:
+                    registradas: list[dict] | None = None, radio_m: float = 0) -> list[dict]:
     """Canchas de Google alrededor de (lat, lng), ya filtradas por la heurística,
     sin duplicar las REGISTRADAS en Pichangol (mismo nombre a <120 m), ordenadas
     por distancia. Cosecha primero; Google solo para zonas sin consultar (ver
     arriba). `fotos` se ignora: las fotos van por /web/foto (una por tarjeta
-    visible, guardadas 30 días)."""
+    visible, guardadas 30 días). `radio_m` (el radio que eligió el visitante,
+    acotado a 5-30 km) solo amplía OpenStreetMap: a Google se le pide lo mismo."""
     try:
         lat, lng = float(lat), float(lng)
     except (TypeError, ValueError):
@@ -455,7 +465,10 @@ def descubrir_cerca(lat: float, lng: float, region: str = "PE", fotos: bool = Fa
     # las registradas (≤150 m o mismo nombre). Nunca piden nada a Google.
     try:
         from web import osm
-        extra = osm.sin_duplicar(osm.cerca(lat, lng, RADIO_M), list(lista) + list(registradas or []))
+        radio = _radio_osm(radio_m)
+        # El tope crece con la distancia: ampliar a 20-30 km sí muestra más locales.
+        tope = int(osm.MAX_OSM * max(1.0, radio / 10000.0))
+        extra = osm.sin_duplicar(osm.cerca(lat, lng, radio), list(lista) + list(registradas or []), tope=tope)
     except Exception as ex:  # noqa: BLE001
         print(f"[osm] no se pudieron sumar en la web: {ex}", flush=True)
         extra = []
@@ -549,7 +562,7 @@ def buscar_lugares(q: str, lat: float | None, lng: float | None, region: str = "
             continue
         if not pid or not nombre:
             continue
-        out.append({"id": f"gp_{pid}", "nombre": str(nombre), "direccion": p.get("formattedAddress") or "",
+        out.append({"id": f"gp_{pid}", "nombre": str(nombre), "direccion": _dir_legible(p.get("formattedAddress") or ""),
                     "lat": plat, "lng": plng, "deporte": deporte_de(str(nombre), p.get("types") or []) or "",
                     "km": round(_km(la, ln, plat, plng), 1) if la is not None else None})
     _busq_cache[key] = (ahora, out)
@@ -732,3 +745,8 @@ def limpiar_cache() -> None:
         _sin_foto_visto.clear()
         _fotos_edge.clear()
         _edge_cosechadas.clear()
+
+
+def _dir_legible(t: str) -> str:
+    from web.ui import direccion_legible
+    return direccion_legible(t)

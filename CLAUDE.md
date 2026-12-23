@@ -11,7 +11,7 @@ backends **FastAPI/Python**. Producto de **EBIM** (marca endosante; en la app de
 jugador es 100% Pichangol, EBIM solo aparece discreto como respaldo).
 
 - Director / contacto: Dennis Calagua (dcalagua@ebim.pe).
-- Repo GitHub: `dcalagua/canchas-app-lima`. Paquete Flutter: `canchas_lima`.
+- Repo GitHub ÚNICO y oficial: `dcalagua/canchas-app-lima` (`origin = https://github.com/dcalagua/canchas-app-lima.git`). Paquete Flutter: `canchas_lima`. **PROHIBIDO** trabajar, configurar remotos, pushear o abrir PRs contra el fork obsoleto `edumorenoebim/canchas-app-lima`. Antes de cualquier `git push` o `gh pr`, verificar siempre `git remote -v` apunta exclusivamente a `dcalagua/canchas-app-lima`.
 
 ## Reglas de trabajo
 
@@ -223,6 +223,215 @@ fija la marca vieja por env en `tests/conftest.py`;
 `test_marca_configurable.py` prueba los defaults nuevos y
 `test_dominio_raiz.py` la redirección. Las referencias a "pichangol.app" de
 más abajo son históricas.
+
+## REDISEÑO AZUL de la web (9-nov-2026, rama `feat/web-rediseno-azul`)
+
+PDF del diseñador ("Soluciones EBIM", 7 frames). Detalle y pendientes:
+`docs/plan/REDISENO_AZUL.md`. Solo web (el APK sigue con su paleta).
+- **Paleta** (`web/ui.py::TOKENS`): azul `#3056ED` (CTA, barra, pie) · `#2442C4`
+  (hover) · `#7E98FF` SOLO decoración (con texto blanco no llega a AA) · tinte
+  `#E3E8FF` · texto `#333333`. Los nombres viejos (`--esmeralda`, `--noche`,
+  `--tinte`) apuntan a estos valores; el verde queda SOLO para estados (`--ok-*`).
+  **No escribir verdes de marca a mano** en pantallas nuevas.
+- **CSS del rediseño** en `web/estilos_rediseno.py`, al FINAL de `ui.CSS`.
+- **Cabecera** = barra azul fija + pastillas por deporte + franja celeste con el
+  buscador (`ui.cabecera(extra_banda=)`); el `<header>` es `display:contents`
+  (solo la barra es sticky; quien mida la cabecera suma sus franjas).
+- **Íconos de línea** en `web/iconos.py` (`iconos.svg("futbol")`, `currentColor`).
+- **Logo**: `static/brand/cl_*`; `ui.wordmark(color="blanco"|"azul")` y
+  `ui.logo_apilado()` usan el del diseñador solo si la marca es CanchaLibre y la
+  torre no tiene logo propio. `marca_logo` cae a `logo_canchalibre.png`.
+- **Portada**: los estilos de sus secciones viven en `legal/home.html` (bajo
+  `.marca`); el precio de Pro sale de `pro_precio_soles` (`{{PRO_PRECIO}}`).
+  Las tarjetas de servicios conservan `class="prod"` (Culqi: ≥5 servicios).
+  Orden: canchas → Qué ofrecemos → Servicios → Cómo funciona → Pagos →
+  "Compra segura" (Términos/Devoluciones/Privacidad/Libro en 4 tarjetas con
+  desplegables; el formulario del Libro sigue integrado en la raíz) → Contacto.
+- Test `tests/test_rediseno_azul.py`; barrido e2e en verde (204 pantallas).
+
+## REDISEÑO WEB v3 (21-dic-2026, rama `feat/web-rediseno-v3`)
+
+Aprobado por gerencia. Plan: `docs/plan/PLAN_EJECUCION_REDISENO_V3.md`; capturas
+antes/después: `docs/rediseno-v3/`. Solo web + torre. REEMPLAZA lo visual del
+rediseño azul y del anfitrión donde se contradigan (barra azul, banner, pie azul,
+5 desplegables); las reglas de datos, pagos y permisos de esas secciones siguen.
+- **Paleta** (`ui.TOKENS`): azul `#3056ED` · hover `#2442C4` · tinte `#E3E8FF` ·
+  suave `#F3F5FF` · tinta `#1B2140` · secundario `#5A6278` · bordes `#E5E9F5` /
+  `#CFD7EC` · superficie `#F6F8FC` · verde `#16804A` solo estados · ámbar
+  `#9A4F08` sobre `#FFF4E5` (AA). Cero colores de otras marcas.
+- **Hojas** al FINAL de `ui.CSS`: `web/estilos_v3.py` (cabecera, pie, explorador,
+  ficha, comprobante, academia), `estilos_v3_jugador.py`, `estilos_v3_anfitrion.py`.
+- **Cabecera pública**: barra BLANCA fija con filo azul de 3 px, logo azul,
+  secciones al centro (`ui._cab_links`), pastilla "Modo anfitrión", mensajes y
+  avisos (`a.cab-ic`), pastilla ☰ + avatar (`#btnMenu.usr-pill`). Sin banner:
+  buscador flotante + categorías con subrayado azul + `<h1>` VISIBLE
+  (`.expl-cab`). Las páginas interiores ya no tienen `.cl-banda`.
+- **Celular**: barra inferior fija `ui.barra_movil()` (no en la ficha con
+  `con_barra`, ni en el chat, ni en el anfitrión). El `<body>` NO lleva clase
+  nueva: el espacio lo da `.tabbar-esp`.
+- **Pie** claro en 4 columnas + fila legal (razón social, RUC, Términos,
+  Privacidad, Devoluciones, Libro).
+- **Explorador**: tarjetas sin caja 4/3/2/1 columnas, foto 4:3, mapa dividido.
+- **Ficha** (`web/ficha.py`): `_ficha_cab` (título + galería de mosaico
+  `comun._galeria`: 5 fotos `bento`, 3-4 normal, 2 `par`, 1 `una`) +
+  `_ficha_info` (anfitrión, 3 datos clave, servicios en 2 columnas) + pasos +
+  tarjeta fija `.fx-dos .resumen`; reseñas con barras. Comprobante con código
+  corto + QR. Academia con el mismo esqueleto `.fx`.
+- **Jugador**: íconos de `web/iconos.py` vía `web/jugador_ui.py`; dentro de JS,
+  `<i class=jgi-nombre>`. **Anfitrión** (`nav_anfitrion.py`): Hoy · Calendario ·
+  Ingresos · Publicar cancha · Módulos (panel con `GRUPOS_MENU`). **Torre**:
+  barra lateral blanca 248 px; íconos con el marcador `⟦i:nombre⟧`.
+- **Emojis**: fuera de la interfaz. Se conservan los que son DATO (emoji del
+  catálogo de servicios extra, reacciones de canales, textos de push/WhatsApp).
+- Tests `tests/test_rediseno_v3.py`; barrido e2e en verde (206 pantallas).
+
+## MEJORAS WEB v3.5 (21-dic-2026, rama `feat/web-mejoras-v35`)
+
+Plan: `docs/plan/PLAN_MEJORAS_FASE2_V35.md`; resultado y capturas: `docs/rediseno-v35/`.
+Solo web + correos. Test `tests/test_mejoras_v35.py`.
+- **Íconos en JS:** `pcgIcono('nombre', tam)` / `pcgIconoDe(emojiONombre)` (mismos trazos de
+  `web/iconos.py`, inyectados en `ui.JS_NAV`). `pcgConfirmar/pcgAvisar({icono})` aceptan el
+  nombre del ícono (o un emoji viejo, que se traduce con `ui._ICONO_DE_EMOJI`). **No poner
+  emojis en la interfaz**; `ui.boton_whatsapp` ya trae el ícono por defecto.
+- **Comportamientos por atributo (en `JS_NAV`, sin manejadores en línea):** `data-compartir`
+  (compartir / copiar enlace), `data-fav='<id>'` (favorito optimista con reversión),
+  `.galeria[data-fotos]` (visor de fotos: `comun.galeria_visor(clase, partes, fotos)`; tras
+  pintar una galería por JS llamar `pcgGaleria()`), doble envío bloqueado en todo `<form>`
+  (`data-enviando` + `aria-busy`; `data-reenviable` lo excluye) y `pcgOcupado(btn, on)`.
+- **Explorador:** conteo `#resCuenta` (`aria-live`), orden `#selOrden` (cerca · precio ·
+  calificación) y páginas de 12 (`PAG`; con búsqueda o filtros se muestra todo).
+- **Ficha:** `#btnSiguiente` "Siguiente turno libre hoy" (si hoy no queda nada, salta a mañana).
+- **Mensajes:** `/mensajes` = dos columnas (340 px + chat) desde 900 px; el chat se abre sin
+  recargar con `GET /web/mensajes/panel?k=` (`_panel_chat(h1=False)`: título en `<h2>`) y
+  `window.mjChat(cfg)` (re-entrante: devuelve su cierre). En el celular, la lista y el chat a
+  pantalla completa como antes.
+- **Anfitrión · Hoy:** pastillas Todas / Pagadas / Por cobrar con contador y botón
+  `data-cobrar` (solo si `permisos.canchas_para(email, MARCAR_PAGO)` incluye la cancha) →
+  `pcgConfirmar` → `POST /anfitrion/reserva/{id}/pagado` y refresco de cifras en sitio.
+- **Anfitrión · Calendario:** tras reservar, bloquear o quitar se refresca la grilla en sitio
+  (`refrescar()` en `_JS_MC`; los datos van en `#mcCalJ` / `#mcResJ`), foco atrapado en el modal.
+- **Correos (`correos.py`):** paleta de la web (`_AZUL`, `_TINTA`, `_TENUE`, `_BORDE`, `_FONDO`),
+  filo superior azul, montos tabulares. Verde SOLO en la pastilla de pago confirmado
+  (`_pastilla(etiqueta)`); avisos y recordatorios van en azul.
+- **CSS:** se quitaron 257 reglas sin uso (307 → 288 KB). Antes de borrar una clase "sin uso",
+  ojo con las que se arman por partes (`mc-n{n}`, `n{nivel}`, `p{pct}`).
+
+## MEJORAS WEB v4 (21-dic-2026, rama `feat/web-auditoria-v4`)
+
+Plan: `docs/plan/AUDITORIA_Y_PLAN_V4_PG.md`. Solo web, correos y torre; sin SQL. Tests
+`tests/test_mejoras_v4.py` (lo crítico) y `test_mejoras_v4_{publicas,jugador,anfitrion,torre}.py`.
+- **Cortacircuitos de Postgres** (`db/pg.py`): tras un fallo de conexión el pool no reintenta
+  durante `PG_PAUSA_SEG` (15; 0 = apagado) y responde al instante con `BaseEnPausa`; al terminar
+  la pausa UN hilo prueba. `PG_CONNECT_TIMEOUT` = 4 s. `/health` trae `db_error_hace_seg`.
+- **País en el navegador:** `pcgPaisDe(lat, lng)` (en `ui.JS_NAV`, cajas de `paises._CAJAS`).
+  Nunca escribir otra función de país en una página.
+- **Portada:** la 1.ª tarjeta arranca a ≤320 px (PC) / ≤280 px (celular). Una franja
+  `.expl-barra` (ubicación + km · conteo + orden), sin chips rápidos (todo va en Filtros). UN solo
+  estado vacío: `_sin_publicados()` si no hay nada publicado, `#vacio` (`pintarAviso`) si el radio o
+  los filtros lo dejan fuera. En el celular el buscador se abre desde `#busqMov`. El radio elegido
+  llega a OSM (`/web/descubrir?radio_m=`, 5-30 km; Google no cambia).
+- **OSM** (`web/osm.py`): `NO_DEPORTIVOS` (palabras completas) e `IDS_EXCLUIDOS`; al cambiar reglas
+  subir `REGLAS` para que se vuelva a sembrar la tabla del APK.
+- **`legal/home.html`** son solo las secciones de comercio (estilo claro). El formulario del Libro es
+  UNO: `legal.router.libro_formulario()` (portada y página propia). `/legal/*` usan `ui.shell`.
+- **Mapa de las fichas:** un componente, `web/mapa_ficha.py` (Leaflet se carga al usarse).
+- **`/entrar`:** el acceso de revisión va plegado en `<details id='revision'>` (`#revision` lo abre).
+- **Mensajes en escritorio:** abre sola la conversación más reciente (y queda leída).
+- **Anfitrión:** los montos usan `total_con_extras`; la ocupación cuenta solo turnos que el club
+  ofrece; Clientes pagina en el servidor (`POST /anfitrion/clientes/ficha`); conectar Culqi y medios
+  de cobro es SOLO del dueño.
+- **Correos:** `_pastilla` roja si el pago no salió; el monto va en la moneda del pago.
+- **Torre** (`propiedad/panel.py`): todo dato va con `esc()`; dentro de un `onclick`, con `jsa()`; los
+  enlaces, con `urlSegura()`. Diálogos solo con `modalConfirmar()`. Sección en el hash
+  (`#cobros/libro`), listas con buscador + páginas, montos por moneda sin sumarlos (`Venta.moneda`),
+  Consultas de canchas y reservas de solo lectura (`propiedad/consultas.py`).
+- **Barrido:** rol `torre` (`E2E_ADMIN` = token de la torre).
+
+## MODO ANFITRIÓN v4.1 (21-dic-2026)
+
+Jerarquía y color semántico (REEMPLAZA "íconos sobre tinte" de v3). Solo web; tests en
+`tests/test_mejoras_v4_anfitrion.py`.
+- **Color de los íconos:** azul `#3056ED` agenda · verde `#16804A` plata cobrada · ámbar `#D97706`
+  pendiente · índigo `#4F46E5` métrica · rojo `#C13515` deuda; trazo blanco. Lo secundario sigue en
+  tinte (`suave`, `claro`, `tinta`). En Negocio `_cifra` elige el color por su ícono (`_COLOR_CIFRA`).
+  El ámbar sólido NO es para texto: texto ámbar = `#B45309` / `#9A4F08`.
+- **Hoy:** saludo → comprobantes → 4 cifras → `.ai-grid` (calendario | pendientes, ingresos, accesos) y
+  las reservas del día DEBAJO del calendario. No intercalar nada entre las cifras y el calendario.
+  Sin canchas: `_bienvenida` en dos columnas ("Yape" solo en Perú).
+- **Barra:** suma Reportes (dueños); una sola fila hasta 861 px (textos cortos en ≤1360 px).
+  Grupo nuevo de módulos = agregarlo a `nav_anfitrion.COLOR_GRUPO`.
+
+## PULIDO WEB v4.2 (21-dic-2026)
+
+Solo web y torre. Tests al final de `tests/test_mejoras_v4.py` y `test_mejoras_v4_anfitrion.py`.
+- **`<select>` del anfitrión:** una sola flecha para todos (`body.pcg-anf select` en
+  `estilos_v3_anfitrion.py`); no dibujar otra ni pisar su `padding-right` (34 px).
+- **Barra del anfitrión ≤900 px:** "Módulos" va tercero y es `sticky`: siempre a la vista.
+- **Tiras deslizables:** se suman a la lista de `bordesTabs()` (`ui.JS_NAV`) y a la regla
+  `.mas-der/.mas-izq` de `estilos_v3_jugador.py`; el borde se desvanece solo si hay más.
+- **Academia:** fotos primero, logo al final; `.con-logo` solo si el logo es la única imagen.
+- **`/partidos`:** el botón flotante sube solo cuando va a tapar otro botón o enlace del pie.
+- **Correr pytest sin las variables del servidor local** (`DATABASE_URL`…): si están exportadas, falla.
+
+## FOTOS DE EJEMPLO v4.3 (21-dic-2026)
+
+Solo web. Tests al final de `tests/test_mejoras_v4.py`.
+- **Foto referencial:** un local REGISTRADO sin fotos muestra `static/brand/fotos/<deporte>.webp` (< 100 KB) con la
+  etiqueta "Foto referencial". Siempre vía `comun.ref_attr(dep)` (`data-ref` + etiqueta), nunca una sin la otra. Lo no
+  registrado (`.lst.pend`, `/lugar`) NO lleva foto. Los `cancha_*.svg` siguen como respaldo.
+- Las URLs de esa carpeta guardadas en una cancha (demos de QAS, `docs/piloto/qas_fotos_ejemplo_canchas.sql`) no cuentan
+  como fotos propias, llevan la etiqueta y desaparecen con la primera foto real (`comun.sin_referenciales`).
+- **Mapa:** `pinYo()` = punto azul debajo de los precios. **Ficha:** sin turno, el botón lleva a `#reservar`.
+  **Marketplace:** sin sesión no hay "Comprar", se pide iniciar sesión.
+
+## REDISEÑO DEL MODO ANFITRIÓN (16-nov-2026, rama `feat/web-rediseno-anfitrion`)
+
+40 capturas del diseñador (`Downloads/Soluciones EBIM_2`). Inventario, errores
+del diseño que NO se copian, decisiones por defecto y fases F0–F8:
+`docs/plan/REDISENO_ANFITRION.md`. Solo web.
+- **F0 hecha: barra BLANCA con 5 desplegables** (`web/nav_anfitrion.py`:
+  HTML + CSS + JS). Los grupos salen de `anfitrion.GRUPOS_MENU` (el diseño los
+  calca); cada módulo tiene color + ícono de línea (`ICONOS`, `iconos.py`) y
+  texto corto sin jerga de un país (`DESC`). `ui.shell()` la pone sola en TODA
+  ruta `/anfitrion/*` con sesión (usa `ui.RUTA_REQUEST`, que fija el middleware
+  `_SeoAmbiente` de `main.py`) y agrega `body.pcg-anf` (fondo celeste);
+  `ui.cabecera(modo="anfitrion")` delega en `nav_anfitrion.barra()`. Las
+  pestañas Hoy/Calendario/… van como sub-navegación (`.anf-subtabs`) hasta F2.
+  Recepción (solo encargado) no ve `permisos.MENU_SOLO_DUENO` ni Encargados.
+  Celular (≤1100 px): botón "Menú" + acordeón. Pastilla "Modo anfitrión" →
+  modo jugador; el avatar abre el menú de la cuenta. **Módulo nuevo del
+  anfitrión = agregarlo a `GRUPOS_MENU` + `nav_anfitrion.ICONOS`** (el test
+  `tests/test_nav_anfitrion.py` lo exige). Logo de la barra = APILADO azul
+  (`cl_apilado_azul.png`, variante que eligió el usuario).
+- **F1 hecha: `/anfitrion` = TABLERO** (`web/anfitrion_inicio.py`; reemplaza al
+  menú de tarjetas, que ahora vive en la barra). Cifras reales: Reservas de hoy,
+  Pagos por confirmar (`cobro_directo_web.pendientes_operables`), Cobrado hoy
+  POR MONEDA (`anfitrion_negocio.caja_dia`; otra moneda va como "+ $ 20", nunca
+  se suman) y Ocupación; calendario semanal compacto de una cancha (`?cancha=`,
+  4 días antes → 2 después; en celular 4 días) con la misma regla de turnos que
+  el calendario operativo (reglas del club + fecha real de madrugada);
+  Pendientes de hoy; Ingresos 7 días; Accesos rápidos. Recepción no ve plata.
+  Sin canchas: bienvenida "Registra tu primera cancha". Test
+  `tests/test_inicio_anfitrion.py`.
+- **F2–F8 hechas (16-nov-2026): TODAS las vistas** sobre el kit
+  `web/vista_anfitrion.py` (`cabecera`, `kpi(s)`, `panel`, `pasos`, `pill`,
+  `segmentado`, `vacio`, `aviso`, `lista_lateral`, `tabla`, `vista`; tokens
+  `--anf-*` en `ui.TOKENS`) y una hoja por grupo `web/estilos_v_<canchas|club|
+  negocio|comercio|academia|perfil>.py` (prefijos de clase propios: `vmc`/`mc-`,
+  `vcl-`, `vn-`, `vc-`…, para no chocar). **Toda vista nueva del anfitrión usa
+  el kit.** Mis canchas unificado (`/anfitrion/mis-canchas` = `/calendario` =
+  `/canchas`: lista de locales + calendario Semana/Día + menú contextual;
+  `POST /anfitrion/bloqueo-dia`), asistente Agregar local (mismo POST,
+  borrador en localStorage), copiar reglas (`POST /anfitrion/reglas/{id}/
+  copiar`), sugerencias de ocupación, `POST /anfitrion/disponibilidad/lote`,
+  `GET /anfitrion/fijas/vista-previa`, `POST /anfitrion/cobros/recordar-todos`,
+  Mi perfil `/anfitrion/perfil` con **preferencias de avisos**
+  (`prefs_avisos.py`; Novedades nace APAGADA por consentimiento; recibos,
+  devoluciones y cancelaciones siempre salen; los títulos clasificados están
+  amarrados por test) y **cerrar sesión en todos los dispositivos** (época por
+  correo en `sesion.py`, `stores.sesion_epocas`). Detalle y pendientes de
+  decisiones en `docs/plan/REDISENO_ANFITRION.md` §8 (Llenar cancha conserva el
+  mensaje LIBRE con sugerencias; no-show/cobrar-en-cancha NO se implementan).
 
 ## Dominio oficial: `pichangol.app`
 
@@ -1942,6 +2151,33 @@ para la API del APK.
   Playwright `$SP/pw_preload.js`. **HECHO 1-oct-2026 (autorizado):**
   `pg-backend-prd` movido a **us-east4 (Virginia)** (~115 ms a São Paulo,
   más cerca de Lima) y el arreglo pasado a PRD (`prd` = 420be2a).
+  **Ronda 3 (30-oct-2026, rama `feat/web-r3-velocidad`): MENOS VIAJES.** (1)
+  Medidor por request (`pg.medir_request`, ContextVar): la línea `[perf]` dice
+  `sql=N viajes/M ms` y `PERF_SQL=1` lo registra en toda request (`[sql] …`) +
+  cabecera `Server-Timing`. (2) **Memoria de lecturas de la request** (solo
+  GET/HEAD): `pg.memo_leer(clave, fn)` / `pg.memo_por_clave(prefijo, claves,
+  leer)` / `memo_guardar`; se vacía sola con CUALQUIER escritura (`_abrir`) y
+  con `datos.invalidar_canchas()`. La usan `datos.cancha`, `canchas_de_dueno`,
+  `reservas_de_usuario`, `niveles_de`, `esta_verificado`, `tiene_matriculas`,
+  `boleador`, `puntos_de`, `ocupados`/`descuentos`, `canjes_web_de_ref`,
+  `puntos_canje_neto`, perfiles (`jugador_liga.perfiles`), agenda/prefs/
+  locales/academias del chat y pasarela + medios del club (`RepoPG`). (3)
+  **Precargas en UNA consulta** (con respaldo: si fallan, cada función lee
+  como antes): `precargar_perfil`, `precargar_canjes_web` +
+  `precargar_puntos_canjes` (Mis reservas: eran 2 consultas POR reserva),
+  `precargar_dia` (reservas + bloqueos + descuentos), `canchas_por_ids`,
+  `jugador_mensajes.precargar_bandeja` (academias, grupos, agenda, prefs y el
+  resumen de hilos en un viaje); `puntos_de` en una consulta. (4)
+  `pg.conexion(atomica=False)` = una sentencia de escritura sin BEGIN/COMMIT
+  (marcar leído/entregados y `guardar_prefs` con `unnest`: antes N+2 viajes).
+  (5) Portada: estrellas y academias con la caché corta de canchas
+  (`datos._publico`). (6) Culqi (billetera) y Leaflet (portada) ya NO van en
+  `<head>`: se piden tras el `load` / al abrir el mapa. Antes → después (100 ms
+  por viaje simulados): Mis reservas 92→7 viajes, Perfil 8→2, Billetera 4→2,
+  Mensajes 16→4-6, chat 24→7-9, `/mensajes/nuevo` 8→2. Test
+  `tests/test_velocidad_viajes.py` (equivalencia contra Postgres real con
+  `TEST_DATABASE_URL`). **Regla:** página nueva = contar sus viajes con
+  `PERF_SQL=1`; nada de consultas dentro de un `for`.
 - **APARTADOS WEB VENCIDOS NO OCUPAN (caso real PRD, 1-oct-2026: las 20:00
   de "Campo deportivo Edu Jr." salían "Ocupado" sin ningún pago; era un
   apartado `web_hold` de 10 min que el cliente abandonó y que solo se borraba
@@ -2986,6 +3222,13 @@ off → redeploy inmediato en cada push). URL pública:
     APAGADO (`ai_mkt_activo`) y en modo `aprobar`: se enciende en la torre de
     PRD → Marketing IA. CAMBIÓ `lib/` → APK/AAB de PRD = run 1594
     (`workflow_dispatch`, `ref=prd`, `entorno=prod`).
+    **Pase del 22-oct-2026 (autorizado: "pasar a prd"):** `prd` = 5ff55e8
+    (marca CanchaLibre en www.canchalibre.pe + modo anfitrión web sin canchas).
+    Sin SQL ni Edge. Hecho durante la caída de Railway: el conector no estaba
+    autorizado, así que NO se tocaron variables de `pg-backend-prd`
+    (`PUBLIC_BASE_URL`/`LANDING_BASE_URL` siguen en pichangol.app y
+    `DOMINIOS_VIEJOS` vacía hasta que `www.canchalibre.pe` tenga SSL). CAMBIÓ
+    `lib/` → APK/AAB de PRD = run 1601.
     **Culqi en PRD (22-sep-2026, decisión del director):** mientras Culqi
     entrega las llaves live, `pg-backend-prd` lleva `CULQI_PUBLIC_KEY` y
     `CULQI_SECRET_KEY` como REFERENCIAS a QAS (`${{pg-backend.CULQI_*}}`,
@@ -4006,6 +4249,158 @@ Reemplaza al calendario fijo de `agente_redes.py` (al activarlo se apaga
   apuntarla a QAS ni PRD):
   `AGENTE_IA_PG_URL=postgresql://... python3 -m pytest tests/test_agente_ia.py -k pg`
   (crear antes las tablas base con `tests/fixtures/pichangol_base.sql` + el SQL).
+
+## Noche CanchaLibre (27-oct-2026, rama `feat/noche-canchalibre`)
+
+Decisiones del usuario: el dinero de la reserva va **DIRECTO al club** (su Culqi
+o sus medios manuales) y la plataforma vive **solo de la comisión por reserva**.
+Detalle y acciones pendientes: `docs/plan/BITACORA_NOCHE.md`.
+- **Migraciones versionadas:** `backend/growth/migraciones/NNNN_*.sql` +
+  `python -m db.migrar [--estado|--local]` (tabla `cl_schema_migraciones`). Postgres
+  local: `docker-compose.dev.yml` (55432). Tests de integración con
+  `TEST_DATABASE_URL` (fixture `tests/conftest_pg.py`; sin la variable se saltan).
+- **Identidad:** `auth_usuario.py` — `requiere_usuario` (ID token de Google
+  `X-User-Token` o cookie web) para TODO endpoint nuevo; `correo_del_cliente`
+  para legados que reciben `email` (`AUTH_USUARIO_ESTRICTO=1` exige token).
+- **Reglas de reserva:** `reservas/reglas.py` (columna `reglas_reserva`, 0002) →
+  "cancha efectiva del día" que usan `horarios.slots_de`/`precio_turno_de`;
+  endpoints `/reservas/politica|reglas`; el APK pide el día al servidor si la
+  cancha tiene reglas (`AppState.cargarDiaServidor`).
+- **Cobro directo:** `pagos/cobro_directo.py` + `web/cobro_directo_web.py`
+  (0003): Culqi del club con sk cifrada (`PAGOS_ENC_KEY`, fail-closed),
+  `culqi.*(llave=)`, vouchers (`/web/voucher`, `/club/pagos/*`, cron de
+  vencimiento), webhook `/pagos/culqi/webhook/club/{ref}`, comisión desde saldo
+  o `comision_deuda` (se salda en `stores.acreditar`; tope
+  `comision_deuda_tope_<ISO>` suspende cobros directos). `/web/asegurar` y
+  `/web/pagar` aceptan el token del APK (mismo flujo server-side).
+- **Seguridad:** `config_publica.py` (lista blanca de `/config/incentivos`);
+  liquidaciones solo con cobro real (`liq_exige_cargo`, sin cargo → en revisión);
+  `/pagos/reembolso-app`; 0004 impide a anon tocar `verificada`/`dueno`.
+- **APK:** sistema de diseño `lib/ui/ds.dart` (usar SIEMPRE en pantallas nuevas),
+  CTA `#0B7A57` (AA), **DM Sans** única (los `TextStyle` del tema heredan la
+  familia), `doradoTexto` para texto dorado. Pantallas: `club_pagos_screen`,
+  `pagos_por_confirmar_screen`, `reglas_reserva_screen`, `checkout_directo_screen`.
+  Goldens: `flutter test --update-goldens test/goldens` (tag `golden`, CI los excluye).
+- **CI:** job `backend` (Python 3.11 + Postgres + migraciones + pytest) y
+  `flutter test --exclude-tags golden`.
+- **Web (noche 28-oct, `docs/plan/BITACORA_NOCHE_WEB.md`):** la ficha cobra
+  con la llave pública DEL CLUB o con comprobante (`pcgVoucher`); el anfitrión
+  web tiene `/anfitrion/cobros-club`, `/pagos-por-confirmar` y `/reglas/{id}`
+  (`web/anfitrion_cobros_club.py`, lógica compartida en `cobro_directo_web.py`).
+  **Reglas:** todo JSON dentro de `<script>` va con `ui.json_js` (XSS); CSS y
+  `JS_NAV` se sirven versionados desde `/web/a/` (no en línea: en tests,
+  `conftest.con_assets`); `web/seguridad_web.py` = gzip, anti-iframe, CSP
+  solo-reporte, CSRF por origen y límites por IP (apagados en la suite);
+  colores = tokens del APK (`--esmeralda #0B7A57`), nunca hex sueltos nuevos.
+- **Web ronda 2 (29-oct, `docs/plan/PLAN_MEJORAS_WEB_2.md`):** 404/500 con la
+  marca para el navegador (`web/errores.py`; la API sigue en JSON);
+  `datos.canchas_publicas()` con caché de 30 s (`CANCHAS_TTL`, se borra en cada
+  escritura vía `@_invalida_canchas`; en tests va en 0); pestañas, títulos,
+  `/tenis` y pie salen de los deportes activos de la torre (`catalogos.
+  frase_deportes`, `titulo_raquetas`); **favoritos en la cuenta**
+  (`web/jugador_favoritos.py`, `stores.favoritos_web` en el snapshot,
+  `/mis-favoritos`); **calificar desde la web** (`web/jugador_resenas.py`, misma
+  `pichangol_resenas` del APK, solo si jugaste en el local, estrellas + chips sin
+  texto libre); `ui.monto`, `ui.unir_lugar`, `ui.codigo_corto`.
+  Ronda 2b: **lista de espera** (`web/jugador_espera.py`, misma `pichangol_espera`
+  del APK; turno ocupado → "Avísame", push al cancelar desde la web),
+  **notificaciones** (`/notificaciones`, lee `pichangol_avisos`), **`/ayuda`**
+  (FAQ + JSON-LD), **SEO** (`/sitemap.xml`, `/canchas/{deporte}/{zona}`),
+  **manifest** instalable, **mover el pin** del local ≤ 300 m (Editar local),
+  **agenda iCal** del dueño (`/anfitrion/agenda/<token>.ics`, token HMAC),
+  **reprogramar** (`/reserva/{ref}/cambiar`: misma cancha, mismo precio, con la
+  anticipación de cancelación; mueve las mismas filas con `datos.mover_reservas`)
+  y `[js]` en los logs con los errores de JavaScript de los usuarios.
+- **Encargados del local · rol único "Recepción" (ronda 3, solo web):** el
+  dueño invita por correo de Google en `/anfitrion/encargados?local=<cancha_id>`
+  (menú "Mi club" y Editar local → Encargados; el correo es el único texto
+  libre, tope 10 por local); la persona acepta/rechaza en `/anfitrion` (push +
+  correo `aviso`). Alcance = el LOCAL (`fidelidad.local_key` + canchas ancla:
+  sigue un renombre; una cancha que cambia de dueño sale sola). Recepción
+  PUEDE: Hoy/Calendario/Reservas del local, reserva manual (y quitarla),
+  bloquear, marcar cobrada/por cobrar, no-show y Pagos por confirmar (aprobar
+  o rechazar; `resuelto_por` = quien lo hizo). NO puede: ingresos, reportes,
+  caja, clientes, editar cancha/local, reglas, cobros del club, cancelar con
+  devolución, invitar. **Autorización en UN lugar:** `web/permisos.py`
+  (`canchas_para(email, accion)`, `puede`, `es_solo_encargado`, `auditar`);
+  `_contexto(..., accion=)` y `_canchas_sesion(request, accion)` de
+  `anfitrion.py` lo usan; sin `accion` siguen siendo solo del dueño y quien solo
+  es encargado recibe `sin_permiso` (403). El Pro de reserva manual/bloqueo es
+  el del DUEÑO. Datos en `web/encargados.py`; páginas y JSON en
+  `web/anfitrion_encargados.py`; migración `0005_encargados.sql`
+  (`cl_encargados` + bitácora `cl_encargados_acciones`, RLS sin políticas); sin
+  la migración todo queda oculto. Test `tests/test_web_encargados.py`.
+  Pendiente: APK (rol en "Mis canchas", vouchers y agenda del encargado).
+- **Web ronda 3 · barrido en CI + CSP en bloqueo (30-oct):** workflow
+  `.github/workflows/web-e2e.yml` levanta el backend contra un Postgres de CI con
+  `tests/e2e/semilla.sql` (fechas relativas a hoy; `tests/e2e/preparar_db.py`
+  crea las tablas extra de `docs/piloto/`) y corre `tests/e2e/barrido.mjs`
+  (Playwright, ~100 pantallas públicas/jugador/anfitrión a 390 y 1440 px + flujo
+  ficha → "Resumen de tu pago"). FALLA ante HTTP inesperado, error de JS,
+  diálogo del navegador, desborde horizontal, página sin `<h1>`, sin cabecera
+  CSP o con violación de CSP. **Toda pantalla web nueva se agrega a `RUTAS`
+  del barrido** (y sus datos a la semilla). La CSP ahora BLOQUEA
+  (`Content-Security-Policy`); corte de emergencia `WEB_CSP_MODO=reporte`. Sigue
+  con `'unsafe-inline'` (scripts/estilos en línea por todas partes: pasar a
+  nonces es aparte). Un recurso de un dominio nuevo (script, iframe, fuente)
+  hay que sumarlo a `seguridad_web.CSP` o el navegador lo bloquea. "No
+  encontrada" (`router._no_encontrada`) responde 404 de verdad, no 200.
+- **`web/router.py` partido en módulos (ronda 3, 30-oct):** `router.py` (136
+  líneas) solo compone y RE-EXPORTA los nombres de siempre (`wr._pais_de`,
+  `from web.router import …` siguen valiendo). El código vive en `web/comun.py`
+  (constantes, país/moneda, fotos, `_no_encontrada`), `explorador.py` (`/`,
+  `/canchas`, zonas, descubrir), `entrar.py` (sesión), `lugares.py`,
+  `disponibilidad.py`, `ficha.py` (`/reservar`, `/lugar`), `reserva_pago.py`
+  (asegurar/pagar/liberar, `confirmar_reserva_pagada`, `soltar_bloque`),
+  `cancelacion.py`, `mis_reservas.py`, `perfil.py` y `comprobante.py`.
+  **Para parchear en un test, parchea el módulo que DEFINE la función**, no
+  `router` (el re-export es otra referencia y el parche no surte efecto).
+  Las menciones `web/router.py::X` de este documento son históricas.
+- **Ronda 3 · velocidad (30-oct):** medidor de viajes a la base por request
+  (la línea `[perf]` termina en `sql=N viajes/M ms`; `PERF_SQL=1` imprime `[sql]`
+  y `Server-Timing`), memo de lecturas por request GET (`pg.memo_leer`, se borra
+  en cualquier escritura), precargas de una consulta (`precargar_perfil`,
+  `precargar_bandeja`, `canchas_por_ids`…) y `pg.conexion(atomica=False)` para
+  escrituras de una sola sentencia. Culqi v4 y Leaflet ya no bloquean la
+  billetera ni la portada (se cargan al usarse). Mis reservas pasó de 92 a 7
+  viajes. Las miniaturas de fotos: `web/miniaturas.py` (`/web/mini`, WebP en
+  `canchas/mini/`, solo nuestro Storage; Google solo cambia el ancho de la URL;
+  `WEB_MINIATURAS=0` lo apaga).
+- **Cada uno paga su parte (ronda 3, 30-oct-2026):** pago DIVIDIDO de una
+  reserva web entre amigos, dinero DIRECTO al club. `pagos/division.py` (reglas,
+  plata, `RepoPG`/`RepoMemoria`) + `web/dividir_pago.py` (ficha, `/dividir/{token}`,
+  `/web/dividir/{token}/estado|tomar|soltar|pagar|voucher|cancelar`, sección
+  "Pagos divididos" de Mis reservas, `/anfitrion/cobros-club/devoluciones`).
+  Migración `0006_dividir_pago.sql` (`cl_division_pago` + `cl_division_partes`,
+  RLS sin políticas; únicos: una división viva por reserva, un cobro = una
+  parte, un amigo = una parte viva). Solo clubes con cobro directo y sin seña,
+  bono, puntos, fidelidad ni boleador (oculto y rechazado en `/web/asegurar
+  {dividir: N}`). Reparto en céntimos: cada amigo ⌊total/N⌋, el organizador el
+  resto; cada parte ≥ S/ 3 · $ 3 · Bs 3. Hold `medio_pago = 'division'`: plazo =
+  min(2 h, inicio − 60 min) (`dividir_horas`, `dividir_margen_min`; < 30 min no
+  se ofrece), tope SQL 2 h 10 (`datos.HOLD_DIVISION_MAX_SEGUNDOS`). Cada uno
+  TOMA una parte (15 min) y la paga con el Culqi del club (`chr_…#n`) o voucher
+  (ref `div_…#n`, misma bandeja Pagos por confirmar; plazo = el de la división).
+  Un voucher en revisión NO cuenta. Todas pagadas (decidido con `FOR UPDATE`
+  de la división) → `confirmar_directo` UNA vez: mismas filas (`medio_pago =
+  'dividido'`, `usuario` = organizador), `cobro_directo` total `div:<id>`, una
+  comisión al dueño; sin cargo por servicio (el cobro directo no lo lleva).
+  Vence/cancela → se suelta el horario; Culqi → reembolso con la llave del club;
+  voucher aprobado o sin revisar → `devolver` (el club marca "Ya lo devolví" /
+  "No recibí ese pago"). Aviso al organizador 30 min antes ("Pagar lo que
+  falta"). Reserva confirmada que se cancela → `devolver_por_cancelacion`
+  (proporcional por parte, resto mayor y nunca más de lo que pagó cada parte;
+  un solo reembolso por cargo base). Cron: `division.barrer` en el de 1 min de
+  `main.py` (cada división con su try/except; retoma cierres cortados a mitad).
+  **Reglas tras la revisión (30-oct):** una lectura fallida NUNCA se toma como
+  "apartado perdido" (`datos.reservas_de(estricto=True)` → se reintenta);
+  `confirmar_directo` verifica que las filas quedaron confirmadas antes de
+  registrar el cobro y la comisión; el webhook de Culqi exige el MISMO club,
+  PEN y cargo capturado, e ignora cargos ya devueltos
+  (`cl_division_cargos_devueltos`); un voucher subido tarde retoma la parte o
+  queda como "pago fuera de plazo" para devolver (`cl_division_tardios`).
+  Migración `0007_dividir_pago_devoluciones.sql` (sin ella la opción no se
+  ofrece). APK: pendiente. Test `tests/test_web_dividir_pago.py`.
 
 ## Pendientes / backlog
 

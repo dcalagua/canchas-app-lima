@@ -58,13 +58,13 @@ from web.academia import _iso as _iso_academia
 from web.academia import _moneda as _moneda_academia
 from web.academia import _wa as _wa_academia
 from web.router import PLAY_URL, _pago_web_disponible, _pasarela_web, e
+from web.jugador_ui import ic as _ic, ic_deporte as _ic_dep  # íconos de línea (rediseño v3)
 from config import MARCA  # noqa: E402 — nombre y dominio de marca (un solo lugar)
 
 router = APIRouter()
 
 MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "set", "oct", "nov", "dic"]
-EMOJI_DEP = {"tenis": "🎾", "padel": "🎾", "futbol": "⚽", "futsal": "⚽", "voley": "🏐", "basquet": "🏀",
-             "natacion": "🏊", "pickleball": "🏓", "frontenis": "🎾"}
+
 
 # Un pago a la vez por cuenta: dos pestañas no pueden cobrar las mismas cuotas.
 _candados: dict[str, threading.Lock] = {}
@@ -182,7 +182,7 @@ def marcar_cuotas_pagadas(alumno_id: str, email: str, marcas: dict[str, dict], r
                 conn.rollback()
                 return []
             cur.execute("UPDATE pichangol_matriculas SET data = %s::jsonb, updated_at = now() WHERE id = %s",
-                        (json.dumps(data), alumno_id))
+                        (ui.json_js(data), alumno_id))
             conn.commit()
             return hechas
     except Exception as ex:  # noqa: BLE001
@@ -307,57 +307,58 @@ def _vista(email: str) -> tuple[list[dict], dict[str, dict]]:
 _CSS = """
 .mcl{width:100%;max-width:760px;margin:18px auto 110px;box-sizing:border-box}
 .mcl h1{font-size:30px;margin:0 0 4px;letter-spacing:-.3px}
-.mcl .intro{color:#6a6a6a;margin:0 0 18px}
-.mc-card{background:#fff;border:1px solid #EBEBEB;border-radius:18px;margin-bottom:16px;overflow:hidden;box-shadow:0 6px 20px rgba(0,0,0,.06)}
-.mc-cab{display:flex;gap:12px;align-items:center;padding:16px;background:#EEF8E8}
+.mcl .intro{color:#5A6278;margin:0 0 18px}
+.mc-card{background:#fff;border:1px solid #E5E9F5;border-radius:18px;margin-bottom:16px;overflow:hidden;box-shadow:0 6px 20px rgba(0,0,0,.06)}
+.mc-cab{display:flex;gap:12px;align-items:center;padding:16px;background:#F3F5FF}
 .mc-logo{width:48px;height:48px;border-radius:12px;flex:none;background:#fff;display:flex;align-items:center;justify-content:center;font-size:24px;overflow:hidden}
 .mc-logo img{width:100%;height:100%;object-fit:cover}
-.mc-cab b{display:block;color:#067A38;font-size:16px;line-height:1.25;overflow-wrap:anywhere}
-.mc-cab small{color:#6a6a6a;font-size:12.5px;overflow-wrap:anywhere}
+.mc-cab b{display:block;color:#2442C4;font-size:16px;line-height:1.25;overflow-wrap:anywhere}
+.mc-cab small{color:#5A6278;font-size:12.5px;overflow-wrap:anywhere}
 .mc-cab .tx{min-width:0;flex:1}
 .mc-body{padding:12px 16px 16px}
 .mc-prog{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 8px}
-.mc-prog span{background:#F4F7FA;border-radius:99px;padding:5px 10px;font-size:12.5px;font-weight:600;overflow-wrap:anywhere;max-width:100%}
-.mc-tot{font-weight:800;color:#0B8A3E;font-size:14px}
-.mc-sus{display:flex;gap:10px;align-items:center;background:#EEF8E8;border-radius:12px;padding:10px 12px;margin-top:10px;font-size:13px;color:#067A38}
+.mc-prog span{background:#F6F8FC;border-radius:99px;padding:5px 10px;font-size:12.5px;font-weight:600;overflow-wrap:anywhere;max-width:100%}
+.mc-tot{font-weight:800;color:#3056ED;font-size:14px}
+.mc-sus{display:flex;gap:10px;align-items:center;background:#F3F5FF;border-radius:12px;padding:10px 12px;margin-top:10px;font-size:13px;color:#2442C4}
 .mc-sus .tx{flex:1;min-width:0}
-.mc-sus button{border:0;background:none;color:#B3261E;font-weight:700;cursor:pointer;font:inherit;font-weight:700}
+.mc-sus button{border:0;background:none;color:#C13515;font-weight:700;cursor:pointer;font:inherit;font-weight:700}
 .mc-h{font-weight:800;font-size:13.5px;margin:14px 0 2px}
-.mc-hs{color:#6a6a6a;font-size:12px;margin-bottom:4px}
+.mc-hs{color:#5A6278;font-size:12px;margin-bottom:4px}
 .mc-f{display:flex;align-items:center;gap:10px;padding:7px 4px;border-radius:10px;cursor:pointer}
-.mc-f:hover{background:#F7F7F7}
-.mc-f input{width:18px;height:18px;flex:none;accent-color:#0B8A3E;margin:0}
+.mc-f:hover{background:#F6F8FC}
+.mc-f input{width:18px;height:18px;flex:none;accent-color:#3056ED;margin:0}
 .mc-f .tx{flex:1;min-width:0}
 .mc-f .tx b{display:block;font-size:13.5px;font-weight:600;overflow-wrap:anywhere}
-.mc-f .tx small{color:#6a6a6a;font-size:12px}
-.mc-f .tx small.venc{color:#B3261E;font-weight:700}
-.mc-f .m{font-weight:800;font-size:13.5px;white-space:nowrap;color:#B3261E}
-.mc-f .m.ok{color:#0B8A3E}
+.mc-f .tx small{color:#5A6278;font-size:12px}
+.mc-f .tx small.venc{color:#C13515;font-weight:700}
+.mc-f .m{font-weight:800;font-size:13.5px;white-space:nowrap;color:#C13515}
+.mc-f .m.ok{color:#3056ED}
 .mc-f.bloq{cursor:default;opacity:.8}
 .mc-f.comp .ic{font-size:16px;flex:none}
-.mc-cargo{display:flex;justify-content:space-between;gap:10px;font-size:13px;margin-top:8px;color:#444}
-.mc-ahorro{font-size:12.5px;color:#0B7A55;margin-top:4px}
+.mc-cargo{display:flex;justify-content:space-between;gap:10px;font-size:13px;margin-top:8px;color:#1B2140}
+.mc-ahorro{font-size:12.5px;color:#3056ED;margin-top:4px}
 .mc-pagar{width:100%;margin-top:10px}
-.mc-nota{color:#6a6a6a;font-size:11.5px;margin-top:6px}
+.mc-nota{color:#5A6278;font-size:12px;margin-top:6px}
 .mc-acc{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
 .mc-acc .btn{flex:1 1 auto}
-.mc-fam .mc-cab{background:#EEF8E8}
+.mc-fam .mc-cab{background:#F3F5FF}
 .mc-per{font-weight:800;font-size:13px;margin-top:10px;overflow-wrap:anywhere}
 .mc-vacio{text-align:center;padding:40px 20px}
 .mc-vacio .em{font-size:52px}
 .mc-medio{margin-top:6px}
-.mc-info{border:1px solid #E4E4E4;background:#fff;border-radius:50%;width:20px;height:20px;line-height:18px;font-size:12px;cursor:pointer;padding:0;margin-left:4px;vertical-align:middle}
+.mc-info{border:1px solid #E5E9F5;background:#fff;border-radius:50%;width:20px;height:20px;line-height:18px;font-size:12px;cursor:pointer;padding:0;margin-left:4px;vertical-align:middle}
 @media(max-width:600px){.mcl h1{font-size:24px}.mc-acc .btn{flex:1 1 100%}}
 """
 
 
 def _logo(a: dict | None) -> str:
     url = str((a or {}).get("logoUrl") or "")
+    ico = _ic_dep(str((a or {}).get("deporte") or ""), 24, "academias")
     if url.startswith("http"):
-        emo = EMOJI_DEP.get(str((a or {}).get('deporte') or '').lower(), '🎓')
+        # Si el logo no carga se quita la imagen y queda el ícono del deporte (`.mc-logo img~svg` lo oculta mientras).
         return (f"<div class='mc-logo'><img src='{e(url)}' alt='' loading='lazy' referrerpolicy='no-referrer' "
-                f"onerror=\"this.parentNode.textContent='{emo}'\"></div>")
-    return f"<div class='mc-logo'>{EMOJI_DEP.get(str((a or {}).get('deporte') or '').lower(), '🎓')}</div>"
+                f"onerror=\"this.remove()\">{ico}</div>")
+    return f"<div class='mc-logo'>{ico}</div>"
 
 
 def _fila_pend(c: dict, sim: str, hoy: str, sus: dict | None, grupo: str, alumno_id: str, puede: bool) -> str:
@@ -369,7 +370,7 @@ def _fila_pend(c: dict, sim: str, hoy: str, sus: dict | None, grupo: str, alumno
             else f"Vence {_fecha_txt(c.get('vencimiento'))}"))
     if not sub.startswith("<small"):
         sub = f"<small>{sub}</small>"
-    caja = ("<span style='width:18px;flex:none;text-align:center'>🔁</span>" if bloq else
+    caja = (f"<span style='width:18px;flex:none;text-align:center'>{_ic('intercambio')}</span>" if bloq else
             "<span style='width:18px;flex:none'></span>" if not puede else
             f"<input type='checkbox' checked data-g='{e(grupo)}' data-al='{e(alumno_id)}' data-cu='{e(c['id'])}' data-m='{c['monto']:.2f}'>")
     tag = "div" if (bloq or not puede) else "label"
@@ -427,7 +428,7 @@ def _tarjeta_familia(g: dict, hoy: str, k: int) -> str:
         m, a = lista[0][1], lista[0][2]
         filas += f"<div class='mc-per'>{e(m.get('nombre'))}{e(_quien_corto(m))} · {e(a.get('nombre'))}</div>"
         filas += "".join(_fila_pend(c, sim, hoy, None, grupo, m["id"], puede) for c, _m, _a in lista)
-    return (f"<div class='mc-card mc-fam' id='familia-{k}'><div class='mc-cab'><div class='mc-logo'>👨‍👩‍👧</div><div class='tx'>"
+    return (f"<div class='mc-card mc-fam' id='familia-{k}'><div class='mc-cab'><div class='mc-logo'>{_ic('usuarios')}</div><div class='tx'>"
             f"<b>Mi familia · un solo pago</b><small>{len(por_persona)} personas · {len(g['items'])} cuotas pendientes. "
             "Paga todo junto en un solo pago.</small></div></div>"
             f"<div class='mc-body' data-grupo='{grupo}' data-mon='{e(sim)}' data-dep=''>{filas}{_bloque_pago(grupo, sim, puede, iso, familia=True)}</div></div>")
@@ -452,7 +453,7 @@ def _grupos_academia(ms: list[dict], acs: dict[str, dict]) -> list[dict]:
 def _tarjeta_familia_directa(g: dict) -> str:
     from web import academia_plan_web as apw
     a = g["academia"]
-    return (f"<div class='mc-card mc-fam'><div class='mc-cab'><div class='mc-logo'>👨‍👩‍👧</div><div class='tx'>"
+    return (f"<div class='mc-card mc-fam'><div class='mc-cab'><div class='mc-logo'>{_ic('usuarios')}</div><div class='tx'>"
             f"<b>Mi familia · {e(a.get('nombre') or 'Academia')}</b><small>{len(g['items'])} personas con cuotas por pagar. "
             "Un solo yapeo a la academia por todas.</small></div></div><div class='mc-body'>"
             + apw.bloque_pago_directo(a, g["items"], titulo="Paga todo junto a la academia")
@@ -474,8 +475,8 @@ def _tarjeta_matricula(m: dict, a: dict | None, email: str, hoy: str, directo: b
     prog, horario = _programa(m, a)
     grupo = f"al-{m['id']}"
     chips = "".join(f"<span>{x}</span>" for x in (
-        (f"📚 {e(prog)}" if prog else ""), (f"🕒 {e(horario)}" if horario else ""),
-        (f"📍 {e(' · '.join(x for x in ((a or {}).get('sedeClub'), (a or {}).get('zona')) if x))}" if (a or {}).get("sedeClub") or (a or {}).get("zona") else "")) if x)
+        (f"{_ic('libro')} {e(prog)}" if prog else ""), (f"{_ic('reloj')} {e(horario)}" if horario else ""),
+        (f"{_ic('pin')} {e(ui.unir_lugar((a or {}).get('sedeClub'), (a or {}).get('zona'), sep=' · '))}" if (a or {}).get("sedeClub") or (a or {}).get("zona") else "")) if x)
     h = (f"<div class='mc-card' id='m-{e(m['id'])}'><div class='mc-cab'>{_logo(a)}<div class='tx'><b>{e(nombre_aca)}</b>"
          f"<small>Alumno: {e(m.get('nombre'))}{e(_quien(m))}</small></div></div><div class='mc-body' data-grupo='{e(grupo)}' "
          f"data-mon='{e(sim)}' data-dep='{e(str((a or {}).get('deporte') or ''))}'>"
@@ -483,7 +484,7 @@ def _tarjeta_matricula(m: dict, a: dict | None, email: str, hoy: str, directo: b
          + f"<div class='mc-tot'>Total pagado: {e(sim)} {total_pagado:.2f}</div>")
     if sus:
         paga = (m.get("email") or "").strip().lower() == email
-        h += (f"<div class='mc-sus'><span>🔁</span><span class='tx'>Mes a mes activo: {e(sim)} {int(sus.get('monto_centimos') or 0) / 100:.2f} automático cada mes."
+        h += (f"<div class='mc-sus'><span>{_ic('intercambio')}</span><span class='tx'>Mes a mes activo: {e(sim)} {int(sus.get('monto_centimos') or 0) / 100:.2f} automático cada mes."
               + (f" Próximo cobro: {_fecha_txt(sus.get('proximo_cobro'))}." if sus.get("proximo_cobro") else "") + "</span>"
               + (f"<button type='button' data-cancelar-sus='{e(m['id'])}'>Cancelar</button>" if paga else "") + "</div>")
     if proximas and a and directo:
@@ -510,13 +511,13 @@ def _tarjeta_matricula(m: dict, a: dict | None, email: str, hoy: str, directo: b
                "moneda": sim, "logo": str((a or {}).get("logoUrl") or ""),
                "url": f"/mis-clases/comprobante/{m['id']}/{c['id']}"}
         h += (f"<button type='button' class='mc-f comp' style='width:100%;border:0;background:none;font:inherit;text-align:left;color:inherit' "
-              f"data-comp='{e(json.dumps(det, ensure_ascii=False))}'><span class='ic'>🧾</span><span class='tx'><b>{e(c.get('concepto'))}</b>"
+              f"data-comp='{e(ui.json_js(det, ensure_ascii=False))}'><span class='ic'>{_ic('recibo')}</span><span class='tx'><b>{e(c.get('concepto'))}</b>"
               f"<small>Pagado {_fecha_txt(c.get('fechaPago') or c.get('vencimiento'))}</small></span>"
               f"<span class='m ok'>{e(sim)} {c['monto']:.2f}</span></button>")
     tel = _wa_academia(a) if a else ""
     acc = ""
     if tel:
-        acc += f"<a class='btn sec' href='{e(ui.enlace_whatsapp('Hola, soy ' + str(m.get('nombre') or '') + ', alumno de ' + nombre_aca + f'. Te escribo desde {MARCA}.', tel))}' target='_blank' rel='noopener'>💬 WhatsApp</a>"
+        acc += f"<a class='btn sec' href='{e(ui.enlace_whatsapp('Hola, soy ' + str(m.get('nombre') or '') + ', alumno de ' + nombre_aca + f'. Te escribo desde {MARCA}.', tel))}' target='_blank' rel='noopener'>{_ic('chat')} WhatsApp</a>"
     if a:
         acc += f"<a class='btn sec' href='/academia/{e(m['academiaId'])}'>Ver academia</a>"
         acc += f"<a class='btn sec' href='/academia/{e(m['academiaId'])}/matricula/{e(m['id'])}'>Mi matrícula</a>"
@@ -539,7 +540,7 @@ def pagina_mis_clases(request: Request, pagado: str = "") -> HTMLResponse:
     hoy = horarios.ahora_local("PE").date().isoformat()
     if not ms:
         cuerpo = (f"<style>{_CSS}</style><div class='mcl'><h1>Mis clases y pagos</h1>"
-                  "<div class='mc-card mc-vacio'><div class='em'>🎓</div><h2 style='margin:8px 0 4px'>Aún no tienes clases</h2>"
+                  f"<div class='mc-card mc-vacio'><div class='em'>{_ic('academias')}</div><h2 style='margin:8px 0 4px'>Aún no tienes clases</h2>"
                   "<p class='sub'>Entra a «Academias» en Explorar y matricúlate, o únete con el código de tu profe en la app.</p>"
                   "<div class='acciones' style='justify-content:center'><a class='btn' href='/?deporte=academias'>Ver academias</a></div></div></div>")
         return ui.shell("Mis clases y pagos", cuerpo, sesion=ses, titulo_tab=f"Mis clases y pagos · {MARCA}")
@@ -556,7 +557,7 @@ def pagina_mis_clases(request: Request, pagado: str = "") -> HTMLResponse:
     n_hosp = html_pagos.count("data-pasarela=")
     hay_culqi = n_pagar > n_hosp
     medio = (f"<div class='mc-card mc-medio' style='padding:14px 16px'>{ui.selector_medio_pago()}</div>" if hay_culqi else "")
-    cfg = json.dumps({"pk": config.CULQI_PUBLIC_KEY, "cargo": _cs.activo("academias"),
+    cfg = ui.json_js({"pk": config.CULQI_PUBLIC_KEY, "cargo": _cs.activo("academias"),
                       "correo": empresa.valores()["empresa_correo"]}, ensure_ascii=False)
     # Volvió de la pasarela con el pago aplicado: aviso con el N.º de operación.
     aviso_ok = ""
@@ -567,7 +568,7 @@ def pagina_mis_clases(request: Request, pagado: str = "") -> HTMLResponse:
             aviso_ok = str(o.get("mensaje") or "Pago registrado. ¡Gracias!")
     cuerpo = (f"<style>{_CSS}</style><div class='mcl'><h1>Mis clases y pagos</h1>"
               "<p class='intro'>Tus academias, tus cuotas y tus comprobantes. Lo mismo que ves en la app.</p>"
-              f"<div class='estado' id='mcAviso' style='{'display:block' if aviso_ok else 'display:none'};background:#EEF8E8;color:#067A38;margin-bottom:14px'>{e(aviso_ok)}</div>"
+              f"<div class='estado' id='mcAviso' style='{'display:block' if aviso_ok else 'display:none'};background:#EAF7EF;color:#2442C4;margin-bottom:14px'>{e(aviso_ok)}</div>"
               f"{familia}{medio}{tarjetas}</div>"
               f"<script>window.__misClases={cfg};</script>"
               + ("<script src='https://checkout.culqi.com/js/v4'></script>" if hay_culqi else "")
@@ -622,8 +623,8 @@ _JS = (r"""
   }
   function htmlDesglose(c, mon){
     var h = '<div style="text-align:left;display:grid;gap:8px">';
-    (c.desglose || []).forEach(function(x){ h += '<div style="display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid #eee;padding:6px 0"><div><b>' + esc(x.nombre) + '</b><div style="color:#717171;font-size:12.5px">' + esc(x.detalle) + '</div></div><span style="white-space:nowrap;font-weight:700">' + fmt(mon, x.monto_centimos / 100) + '</span></div>'; });
-    return h + '<div style="color:#717171;font-size:12px">' + esc(c.regla || '') + '. Un solo cargo por todo el pago. Lo de cada cuota va completo a la academia, menos su comisión.</div></div>';
+    (c.desglose || []).forEach(function(x){ h += '<div style="display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid #E5E9F5;padding:6px 0"><div><b>' + esc(x.nombre) + '</b><div style="color:#5A6278;font-size:12.5px">' + esc(x.detalle) + '</div></div><span style="white-space:nowrap;font-weight:700">' + fmt(mon, x.monto_centimos / 100) + '</span></div>'; });
+    return h + '<div style="color:#5A6278;font-size:12px">' + esc(c.regla || '') + '. Un solo cargo por todo el pago. Lo de cada cuota va completo a la academia, menos su comisión.</div></div>';
   }
   function pintar(g){
     var b = body(g), s = sel(g), btn = document.querySelector('[data-pagar="' + g + '"]'); if(!btn) return;
@@ -633,7 +634,7 @@ _JS = (r"""
     var lc = document.querySelector('[data-cargo="' + g + '"]'), la = document.querySelector('[data-ahorro="' + g + '"]');
     if(C.cargo && s.length){ lc.hidden = false; lc.innerHTML = '<span>Cargo por servicio ⟦MARCA⟧<button type="button" class="mc-info" data-info="' + g + '" aria-label="Qué incluye">ⓘ</button></span><b>' + (cg ? fmt(mon, cargo) : '…') + '</b>'; }
     else if(lc){ lc.hidden = true; }
-    if(la){ var ah = cg && cg.ahorro_centimos > 0; la.hidden = !ah; if(ah) la.textContent = '🎉 Ahorras ' + fmt(mon, cg.ahorro_centimos / 100) + ' en el cargo por pagar en familia (un solo cobro).'; }
+    if(la){ var ah = cg && cg.ahorro_centimos > 0; la.hidden = !ah; if(ah) la.textContent = 'Ahorras ' + fmt(mon, cg.ahorro_centimos / 100) + ' en el cargo por pagar en familia (un solo cobro).'; }
     btn.disabled = !s.length || btn.dataset.ocupado === '1';
     var fam = btn.dataset.fam === '1';
     btn.textContent = btn.dataset.ocupado === '1' ? 'Procesando…' : (!s.length ? 'Marca al menos una cuota' :
@@ -652,13 +653,13 @@ _JS = (r"""
     if(p){ pagar(p.dataset.pagar); }
   });
   function comprobante(d){
-    var f = function(k, v, fuerte){ return '<div style="display:flex;gap:10px;padding:3px 0"><span style="width:110px;flex:none;color:#717171">' + k + '</span><span style="flex:1;min-width:0;overflow-wrap:anywhere;' + (fuerte ? 'font-weight:900;font-size:16px;color:#0B8A3E' : 'font-weight:600;color:#222') + '">' + v + '</span></div>'; };
+    var f = function(k, v, fuerte){ return '<div style="display:flex;gap:10px;padding:3px 0"><span style="width:110px;flex:none;color:#5A6278">' + k + '</span><span style="flex:1;min-width:0;overflow-wrap:anywhere;' + (fuerte ? 'font-weight:900;font-size:16px;color:#3056ED' : 'font-weight:600;color:#1B2140') + '">' + v + '</span></div>'; };
     var h = '<div style="text-align:left;font-size:13.5px">' + (d.logo ? '<div style="text-align:center;margin-bottom:10px"><img src="' + esc(d.logo) + '" alt="" style="width:48px;height:48px;border-radius:10px;object-fit:cover" onerror="this.parentNode.remove()"></div>' : '');
     h += f('Academia', esc(d.academia)) + f('Alumno', esc(d.alumno)) + f('Concepto', esc(d.concepto)) + f('Fecha y hora', esc(d.fecha));
     if(d.op) h += f('N.º operación', esc(d.op));
-    h += '<hr style="border:0;border-top:1px solid #eee;margin:8px 0">' + f('Monto', fmt(d.moneda, d.monto), !(d.cargo > 0));
-    if(d.cargo > 0){ h += f('Cargo por servicio ⟦MARCA⟧', fmt(d.moneda, d.cargo)); if(d.personas > 1) h += '<div style="color:#717171;font-size:12px">Un solo cargo por las ' + d.personas + ' personas de ese pago.</div>'; h += f('Total pagado', fmt(d.moneda, d.monto + d.cargo), true); }
-    h += '<div style="color:#717171;font-size:12px;margin-top:8px">Pago procesado por ⟦MARCA⟧.</div></div>';
+    h += '<hr style="border:0;border-top:1px solid #E5E9F5;margin:8px 0">' + f('Monto', fmt(d.moneda, d.monto), !(d.cargo > 0));
+    if(d.cargo > 0){ h += f('Cargo por servicio ⟦MARCA⟧', fmt(d.moneda, d.cargo)); if(d.personas > 1) h += '<div style="color:#5A6278;font-size:12px">Un solo cargo por las ' + d.personas + ' personas de ese pago.</div>'; h += f('Total pagado', fmt(d.moneda, d.monto + d.cargo), true); }
+    h += '<div style="color:#5A6278;font-size:12px;margin-top:8px">Pago procesado por ⟦MARCA⟧.</div></div>';
     pcgConfirmar({titulo: 'Comprobante de pago', html: h, icono: '🧾', confirmar: 'Imprimir / PDF', cancelar: 'Cerrar'}).then(function(ok){ if(ok) window.open(d.url, '_blank', 'noopener'); });
   }
   function cancelarSus(id){
@@ -707,7 +708,7 @@ _JS = (r"""
         Culqi.publicKey = C.pk;
         Culqi.settings({title: '⟦MARCA⟧', currency: 'PEN', amount: montoC});
         Culqi.options({lang: 'es', installments: false, paymentMethods: {yape: medio === 'yape', tarjeta: medio === 'tarjeta', bancaMovil: false, agente: false, billetera: false, cuotealo: false},
-                       style: {logo: '', bannerColor: '#0F1B2D', buttonBackground: '#0E8F67', buttonText: 'Pagar', buttonTextColor: '#FFFFFF'}});
+                       style: {logo: '', bannerColor: '#1B2140', buttonBackground: '#3056ED', buttonText: 'Pagar', buttonTextColor: '#FFFFFF'}});
         window.culqi = function(){
           if(Culqi.token){
             var token = Culqi.token.id, m = (Culqi.token.iin && Culqi.token.iin.card_brand) ? 'tarjeta' : 'yape';
@@ -1022,7 +1023,7 @@ def marcar_cuotas_atomico(email: str, pedidas: list[dict], sus_activas: set[str]
                 return res
             for aid in res["cambiadas"]:
                 cur.execute("UPDATE pichangol_matriculas SET data = %s::jsonb, updated_at = now() WHERE id = %s",
-                            (json.dumps(filas[aid]), aid))
+                            (ui.json_js(filas[aid]), aid))
             conn.commit()
             return res
     except Exception as ex:  # noqa: BLE001
@@ -1183,8 +1184,8 @@ def comprobante_cuota(request: Request, alumno_id: str, cuota_id: str) -> HTMLRe
 
     def li(k: str, v: str, fuerte: bool = False) -> str:
         return (f"<div class='cp-l'><span>{k}</span><b{' class=fuerte' if fuerte else ''}>{v}</b></div>")
-    cuerpo = ("<style>.cp{max-width:520px;margin:24px auto 80px}.cp-l{display:flex;gap:12px;padding:6px 0;border-bottom:1px solid #F0F0F0}"
-              ".cp-l span{width:130px;flex:none;color:#6a6a6a}.cp-l b{flex:1;min-width:0;overflow-wrap:anywhere;font-weight:600}.cp-l b.fuerte{font-weight:900;font-size:17px;color:#0B8A3E}"
+    cuerpo = ("<style>.cp{max-width:520px;margin:24px auto 80px}.cp-l{display:flex;gap:12px;padding:6px 0;border-bottom:1px solid #F6F8FC}"
+              ".cp-l span{width:130px;flex:none;color:#5A6278}.cp-l b{flex:1;min-width:0;overflow-wrap:anywhere;font-weight:600}.cp-l b.fuerte{font-weight:900;font-size:17px;color:#3056ED}"
               ".cp-cab{display:flex;gap:12px;align-items:center;margin-bottom:6px}.cp-cab img{width:48px;height:48px;border-radius:10px;object-fit:cover}"
               "@media print{header,footer,.cab,.no-print,.barra-fija,#abrirApp{display:none!important}.cp{margin:0}}</style>"
               "<div class='cp panel'><div class='cp-cab'>"
